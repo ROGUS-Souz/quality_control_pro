@@ -1,0 +1,1487 @@
+import React, { useState } from 'react';
+import { 
+  Flame, 
+  Save, 
+  Calendar, 
+  BookOpen, 
+  AlertTriangle, 
+  CheckCircle2, 
+  Clock,
+  Truck,
+  FileCheck,
+  Check,
+  Plus,
+  Trash2,
+  Droplet,
+  ExternalLink,
+  ShieldAlert,
+  Settings,
+  Layers,
+  ChevronRight,
+  UploadCloud,
+  FileText,
+  UserCheck
+} from 'lucide-react';
+import EvidenceUploader from '../components/EvidenceUploader';
+import { useAuth } from '../../../context/AuthContext';
+
+export default function OleoChecklistPage() {
+  const { user, roleAtiva } = useAuth();
+  const isManipulador = roleAtiva === 'manipulador';
+  const isNutri = roleAtiva === 'nutricionista';
+  const isGestor = roleAtiva === 'gestor';
+
+  const [currentDate] = useState(new Date().toLocaleDateString('pt-BR', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  }));
+
+  // =========================================================================
+  // 1. CONFIGURAÇÃO DA BOMBONA DE DESCARTE DA UNIDADE
+  // =========================================================================
+  const [capacidadeBombona, setCapacidadeBombona] = useState(100); // 50, 60, 100, 150, 200 Litros
+  const [volumeBombonaBase, setVolumeBombonaBase] = useState(25.0); // Litros acumulados de dias anteriores
+
+  // =========================================================================
+  // 1.1 EMPRESAS PARCEIRAS DE COLETA (COLETORES HOMOLOGADOS & DESTINATÁRIOS)
+  // Cadastrados pelo nutricionista/gestor para facilitar a emissão do MTR
+  // =========================================================================
+  const [coletoresHomologados, setColetoresHomologados] = useState([
+    {
+      id: 1,
+      nomeFantasia: 'PAC Óleo Reciclagem e Coleta Ambiental',
+      cnpj: '12.345.678/0001-90',
+      licencaAmbiental: 'IN054921/2024 - INEA',
+      veiculoTransporte: 'Caminhão VUC Baú Isotérmico',
+      placa: 'RIO-2A19',
+      motorista: 'Sebastião Mendonça'
+    },
+    {
+      id: 2,
+      nomeFantasia: 'EcoGordura Logística Reversa & Sustentabilidade',
+      cnpj: '98.765.432/0001-11',
+      licencaAmbiental: 'IN049182/2023 - INEA',
+      veiculoTransporte: 'Furgão Utilitário Coleta Especial',
+      placa: 'KZT-4482',
+      motorista: 'Jorge Albuquerque'
+    }
+  ]);
+
+  const [destinatariosFinaisHomologados, setDestinatariosFinaisHomologados] = useState([
+    {
+      id: 1,
+      nomeFantasia: 'Reveg Biodiesel e Saboaria Industrial S/A',
+      cnpj: '33.987.654/0001-22',
+      licencaAmbiental: 'LO-029410/2024 - INEA'
+    },
+    {
+      id: 2,
+      nomeFantasia: 'Bioleste Biocombustíveis & Refino Verde',
+      cnpj: '55.123.456/0001-88',
+      licencaAmbiental: 'LO-018274/2023 - INEA'
+    }
+  ]);
+
+  const [modalParceirosAberto, setModalParceirosAberto] = useState(false);
+  const [abaModalParceiros, setAbaModalParceiros] = useState('lista'); // 'lista' | 'novo'
+  const [novoParceiroTipo, setNovoParceiroTipo] = useState('coletor'); // 'coletor' | 'destinatario'
+  const [formNovoParceiro, setFormNovoParceiro] = useState({
+    nomeFantasia: '',
+    cnpj: '',
+    licencaAmbiental: '',
+    veiculoTransporte: '',
+    placa: '',
+    motorista: ''
+  });
+
+  // Modal para registrar coleta externa com MTR emitido no INEA
+  const [modalColetaAberto, setModalColetaAberto] = useState(false);
+  const [dadosColeta, setDadosColeta] = useState({
+    numeroMTR: '',
+    dataColeta: new Date().toISOString().split('T')[0],
+    coletorId: '1',
+    transportador: 'PAC Óleo Reciclagem e Coleta Ambiental',
+    cnpjTransportador: '12.345.678/0001-90',
+    licencaInea: 'IN054921/2024 - INEA',
+    veiculoTransporte: 'Caminhão VUC Baú Isotérmico',
+    placa: 'RIO-2A19',
+    motorista: 'Sebastião Mendonça',
+    destinatarioId: '1',
+    destinatarioFinal: 'Reveg Biodiesel e Saboaria Industrial S/A',
+    cnpjDestinatario: '33.987.654/0001-22',
+    licencaDestinatario: 'LO-029410/2024 - INEA',
+    volumeColetado: 45.0,
+    responsavelAcompanhamento: user?.name || 'Manipulador Operacional',
+    arquivoMTR: null
+  });
+
+  // =========================================================================
+  // 2. ACOMPANHAMENTO DE MTRs (EMITIDOS NO INEA) E PRAZO DE CDF (45 DIAS)
+  // =========================================================================
+  const [historicoMTRs, setHistoricoMTRs] = useState([
+    {
+      id: 'MTR-INEA-2026-08841',
+      dataColeta: '2026-09-20',
+      volumeLitros: 100.0,
+      transportador: 'PAC Óleo Reciclagem e Coleta Ambiental',
+      licencaInea: 'IN054921/2024 - INEA',
+      veiculo: 'Caminhão VUC (Placa RIO-2A19 - Mot. Sebastião)',
+      destinatarioFinal: 'Reveg Biodiesel S/A (LO-029410/2024)',
+      responsavelAcompanhamento: 'Carlos Souza (Manipulador)',
+      arquivoMTR: 'mtr_inea_08841_assinado.pdf',
+      statusCDF: 'concluido', // 'pendente' | 'concluido'
+      numeroCDF: 'CDF-2026-0941',
+      dataCDF: '2026-10-05',
+      prazoLimiteCDF: '2026-11-04',
+      diasRestantesCDF: 14,
+      arquivoCDF: 'cdf_oleo_set26.pdf'
+    },
+    {
+      id: 'MTR-INEA-2026-09210',
+      dataColeta: '2026-10-02',
+      volumeLitros: 80.0,
+      transportador: 'EcoGordura Logística Reversa',
+      licencaInea: 'IN049182/2023 - INEA',
+      veiculo: 'Furgão Utilitário (Placa KZT-4482 - Mot. Jorge)',
+      destinatarioFinal: 'Bioleste Biocombustíveis (LO-018274/2023)',
+      responsavelAcompanhamento: 'Juliana RT (Nutricionista)',
+      arquivoMTR: 'mtr_inea_09210.pdf',
+      statusCDF: 'pendente',
+      numeroCDF: '',
+      dataCDF: '',
+      prazoLimiteCDF: '2026-11-16',
+      diasRestantesCDF: 26,
+      arquivoCDF: null
+    }
+  ]);
+
+  // =========================================================================
+  // 3. FRITADEIRAS: 2 AFERIÇÕES NO DIA (ALMOÇO E JANTAR) + 1 AÇÃO NO FECHAMENTO
+  // =========================================================================
+  const [blocos, setBlocos] = useState([
+    {
+      id: 1,
+      equipamento: 'Fritadeira Elétrica 01 (Batatas & Petiscos)',
+      capacidadeCubaLitros: 18,
+      // 1ª Aferição (Almoço / 1º Turno)
+      afericao1: {
+        hora: '11:30',
+        temperatura: '174.0',
+        status: 'Conforme',
+        medidaCorretiva: '',
+        responsável: 'João Silva',
+        foto: null
+      },
+      // 2ª Aferição (Jantar / 2º Turno)
+      afericao2: {
+        hora: '19:45',
+        temperatura: '176.5',
+        status: 'Conforme',
+        medidaCorretiva: '',
+        responsável: 'Marcos Oliveira',
+        foto: null
+      },
+      // Ação única realizada ao dia (Encerramento)
+      acaoDiaria: 'Filtragem', // 'Filtragem' | 'Descarte'
+      volumeDescarte: '18',
+      responsavelAcao: 'Carlos Souza',
+      despejadoNaBombona: false
+    },
+    {
+      id: 2,
+      equipamento: 'Fritadeira Elétrica 02 (Proteínas & Empanados)',
+      capacidadeCubaLitros: 20,
+      // 1ª Aferição (Almoço / 1º Turno)
+      afericao1: {
+        hora: '11:45',
+        temperatura: '178.0',
+        status: 'Conforme',
+        medidaCorretiva: '',
+        responsável: 'Carlos Souza',
+        foto: null
+      },
+      // 2ª Aferição (Jantar / 2º Turno)
+      afericao2: {
+        hora: '20:10',
+        temperatura: '177.0',
+        status: 'Conforme',
+        medidaCorretiva: '',
+        responsável: 'Carlos Souza',
+        foto: null
+      },
+      // Ação única realizada ao dia (Encerramento)
+      acaoDiaria: 'Descarte',
+      volumeDescarte: '20',
+      responsavelAcao: 'Carlos Souza',
+      despejadoNaBombona: true
+    }
+  ]);
+
+  // Atualizar dados de aferição (1 ou 2)
+  const updateAfericao = (blocoIndex, afericaoKey, field, value) => {
+    const updated = [...blocos];
+    updated[blocoIndex][afericaoKey][field] = value;
+
+    // Se temperatura > 180°C, vira Não Conforme
+    if (field === 'temperatura') {
+      const tempNum = parseFloat(value);
+      if (!isNaN(tempNum)) {
+        if (tempNum > 180.0) {
+          updated[blocoIndex][afericaoKey].status = 'Não Conforme';
+        } else if (updated[blocoIndex][afericaoKey].status === 'Não Conforme' && tempNum <= 180.0) {
+          updated[blocoIndex][afericaoKey].status = 'Conforme';
+        }
+      }
+    }
+
+    setBlocos(updated);
+  };
+
+  // Atualizar ação diária consolidada
+  const updateAcaoDiaria = (blocoIndex, field, value) => {
+    const updated = [...blocos];
+    updated[blocoIndex][field] = value;
+
+    if (field === 'acaoDiaria' && value === 'Descarte') {
+      if (!updated[blocoIndex].volumeDescarte) {
+        updated[blocoIndex].volumeDescarte = updated[blocoIndex].capacidadeCubaLitros.toString();
+      }
+    }
+
+    setBlocos(updated);
+  };
+
+  // Cálculo automático do volume de descarte de hoje e do nível total da bombona
+  const volumeDescartesHoje = blocos.reduce((total, b) => {
+    if (b.acaoDiaria === 'Descarte') {
+      return total + (parseFloat(b.volumeDescarte) || 0);
+    }
+    return total;
+  }, 0);
+
+  const volumeBombonaAtual = volumeBombonaBase + volumeDescartesHoje;
+
+  // Salvar registro de coleta externa com MTR
+  const handleConfirmarColetaMTR = (e) => {
+    e.preventDefault();
+    if (!dadosColeta.numeroMTR) {
+      alert('Por favor, informe o número do MTR gerado no sistema do INEA!');
+      return;
+    }
+
+    const volColetado = parseFloat(dadosColeta.volumeColetado) || volumeBombonaAtual;
+
+    // Data limite do CDF: 45 dias a partir da coleta
+    const dataColetaObj = new Date(dadosColeta.dataColeta);
+    const dataLimiteCDF = new Date(dataColetaObj);
+    dataLimiteCDF.setDate(dataLimiteCDF.getDate() + 45);
+
+    const novoRegistro = {
+      id: dadosColeta.numeroMTR,
+      dataColeta: dadosColeta.dataColeta,
+      volumeLitros: volColetado,
+      transportador: dadosColeta.transportador,
+      licencaInea: dadosColeta.licencaInea,
+      veiculo: `${dadosColeta.veiculoTransporte || 'Veículo Homologado'} (Placa ${dadosColeta.placa || '-'} • Motorista: ${dadosColeta.motorista || '-'})`,
+      destinatarioFinal: `${dadosColeta.destinatarioFinal} (${dadosColeta.licencaDestinatario || '-'})`,
+      responsavelAcompanhamento: dadosColeta.responsavelAcompanhamento || user?.name || 'Manipulador Operacional',
+      arquivoMTR: dadosColeta.arquivoMTR ? 'mtr_upload.pdf' : 'mtr_declarado.pdf',
+      statusCDF: 'pendente',
+      numeroCDF: '',
+      dataCDF: '',
+      prazoLimiteCDF: dataLimiteCDF.toISOString().split('T')[0],
+      diasRestantesCDF: 45,
+      arquivoCDF: null
+    };
+
+    setHistoricoMTRs([novoRegistro, ...historicoMTRs]);
+
+    // Esvazia a bombona da unidade ao registrar a coleta
+    setVolumeBombonaBase(0);
+    const blocosReset = blocos.map(b => b.acaoDiaria === 'Descarte' ? { ...b, volumeDescarte: '' } : b);
+    setBlocos(blocosReset);
+
+    setModalColetaAberto(false);
+    alert(`Coleta de ${volColetado} Litros registrada! Acompanhamento do MTR ${dadosColeta.numeroMTR} iniciado com prazo de 45 dias para recebimento do CDF.`);
+  };
+
+  // Anexar CDF a um MTR existente
+  const handleAnexarCDF = (mtrId) => {
+    const numero = prompt('Informe o número do Certificado de Destinação Final (CDF) emitido pelo destinador:');
+    if (!numero) return;
+
+    const updated = historicoMTRs.map((item) => {
+      if (item.id === mtrId) {
+        return {
+          ...item,
+          statusCDF: 'concluido',
+          numeroCDF: numero,
+          dataCDF: new Date().toISOString().split('T')[0],
+          arquivoCDF: 'cdf_anexado_comprovante.pdf'
+        };
+      }
+      return item;
+    });
+
+    setHistoricoMTRs(updated);
+    alert(`CDF ${numero} vinculado com sucesso ao MTR! Conformidade ambiental quitada.`);
+  };
+
+  const handleSalvarTudo = (e) => {
+    e.preventDefault();
+    alert('Monitoramento diário de temperatura do óleo (2 turnos) e ações de encerramento salvas com sucesso!');
+  };
+
+  // Cálculos da Bombona
+  const porcentagemOcupada = Math.min(100, Math.round((volumeBombonaAtual / capacidadeBombona) * 100));
+  const litrosRestantes = Math.max(0, capacidadeBombona - volumeBombonaAtual);
+
+  const getStatusBombona = () => {
+    if (porcentagemOcupada >= 90) {
+      return {
+        label: 'CRÍTICA - Capacidade Máxima Próxima',
+        corBadge: 'bg-rose-100 text-rose-800 border-rose-300',
+        alertaCor: 'border-rose-400 bg-rose-50/70',
+        texto: 'Capacidade quase esgotada! Acione imediatamente a empresa coletora licenciada para evitar transbordamento e infração sanitária.'
+      };
+    }
+    if (porcentagemOcupada >= 70) {
+      return {
+        label: 'ALERTA - Agendar Coleta',
+        corBadge: 'bg-amber-100 text-amber-800 border-amber-300',
+        alertaCor: 'border-amber-300 bg-amber-50/60',
+        texto: 'Bombona atingiu mais de 70% de capacidade. Recomendado agendar a coleta preventiva junto à transportadora credenciada no INEA.'
+      };
+    }
+    return {
+      label: 'CAPACIDADE NORMAL',
+      corBadge: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+      alertaCor: 'border-emerald-200 bg-emerald-50/40',
+      texto: 'Nível seguro de armazenamento. O óleo descartado é acumulado até atingir volume operacional para retirada.'
+    };
+  };
+
+  const statusBombona = getStatusBombona();
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-6 pb-12">
+      {/* Topo do Módulo */}
+      <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span className="badge-legal bg-amber-50 text-[#b86e00] border border-amber-200/70">
+            Controle Térmico (2x ao dia) & Custódia de MTR / CDF (INEA / SINIR)
+          </span>
+          <h1 className="text-xl font-extrabold text-slate-900 mt-1 tracking-tight">
+            Temperatura e Gestão de Óleo de Fritura
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            2 aferições obrigatórias de temperatura por dia, 1 ação diária no encerramento e acúmulo em bombona para descarte
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 bg-[#faf8f5] px-3.5 py-1.5 rounded-xl border border-slate-200 self-start md:self-auto">
+          <Calendar size={14} className="text-[#b86e00]" />
+          <span className="capitalize">{currentDate}</span>
+        </div>
+      </div>
+
+      {/* Caixa de Referência Regulatória */}
+      <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 space-y-2">
+        <div className="flex items-center gap-2 text-xs font-bold text-[#b86e00]">
+          <BookOpen size={16} />
+          <span>Diretrizes Sanitárias e Ambientais Obrigatórias:</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px] text-amber-950/90 leading-relaxed">
+          <div className="p-2.5 bg-white/80 rounded-lg border border-amber-100">
+            <strong>RDC 216/2004 & CVS 5/13:</strong> Aferição térmica de <strong>2x ao dia</strong> (almoço e jantar). Temperatura máxima: <strong>180°C</strong>. Acima desse limite ocorrem polimerização e substâncias tóxicas (acroleína).
+          </div>
+          <div className="p-2.5 bg-white/80 rounded-lg border border-amber-100">
+            <strong>Portaria S/IVISA-RIO 002/20:</strong> Ação realizada <strong>1x ao dia</strong> (filtragem ou descarte no fechamento). Descarte obrigatório em caso de odor rançoso, fumaça ou alteração visual.
+          </div>
+          <div className="p-2.5 bg-white/80 rounded-lg border border-amber-100">
+            <strong>INEA / Lei 9.605/98:</strong> O óleo é acumulado na bombona até volume comercial. A coleta exige <strong>MTR emitido no site do INEA</strong> e <strong>CDF emitido pelo destinador em até 45 dias</strong>.
+          </div>
+        </div>
+      </div>
+
+      {/* =========================================================================
+          WIDGET EXCLUSIVO: MINI BOMBONA DE DESCARTE DA UNIDADE
+      ========================================================================= */}
+      <div className={`p-5 rounded-2xl border ${statusBombona.alertaCor} shadow-2xs space-y-4`}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-200/60 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#b86e00] text-white flex items-center justify-center shadow-xs">
+              <Droplet size={20} className="fill-white" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="font-extrabold text-slate-900 text-sm">
+                  Bombona de Descarte de Óleo da Unidade
+                </h3>
+                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${statusBombona.corBadge}`}>
+                  {statusBombona.label}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500">
+                Armazenamento intermediário na área de resíduos até atingir volume para coleta
+              </p>
+            </div>
+          </div>
+
+          {/* Configuração de Capacidade e Ação de Coleta */}
+          <div className="flex items-center gap-2">
+            {isManipulador ? (
+              <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-200 text-xs shadow-2xs">
+                <Droplet size={13} className="text-[#b86e00]" />
+                <span className="text-[11px] text-slate-600 font-medium">Capacidade:</span>
+                <span className="font-extrabold text-slate-900">{capacidadeBombona} L</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-200 text-xs">
+                <Settings size={13} className="text-slate-400" />
+                <span className="text-[11px] text-slate-600 font-medium">Capacidade:</span>
+                <select
+                  value={capacidadeBombona}
+                  onChange={(e) => setCapacidadeBombona(Number(e.target.value))}
+                  className="font-bold text-slate-800 outline-none bg-transparent cursor-pointer"
+                  title="Configuração de capacidade permitida apenas para Nutricionista ou Gestor"
+                >
+                  <option value={50}>50 L</option>
+                  <option value={60}>60 L</option>
+                  <option value={100}>100 L</option>
+                  <option value={150}>150 L</option>
+                  <option value={200}>200 L</option>
+                </select>
+              </div>
+            )}
+
+            {!isManipulador && (
+              <button
+                type="button"
+                onClick={() => setModalParceirosAberto(true)}
+                className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs rounded-xl border border-slate-200 transition-all flex items-center gap-1 cursor-pointer shadow-2xs"
+                title="Cadastrar empresas parceiras de coleta homologadas e destinatários finais"
+              >
+                <UserCheck size={13} className="text-[#b86e00]" />
+                <span>Coletores Homologados</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setDadosColeta(prev => ({ 
+                  ...prev, 
+                  volumeColetado: volumeBombonaAtual,
+                  responsavelAcompanhamento: user?.name || (isManipulador ? 'Manipulador de Cozinha' : 'Nutricionista RT')
+                }));
+                setModalColetaAberto(true);
+              }}
+              className="px-3.5 py-1.5 bg-[#b86e00] hover:bg-[#995b00] text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <Truck size={14} /> Registrar Coleta & MTR
+            </button>
+          </div>
+        </div>
+
+        {/* Visual da Bombona Enchendo + Métricas */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+          {/* Bombona Gráfica */}
+          <div className="md:col-span-4 flex items-center justify-center p-3 bg-white/70 rounded-xl border border-amber-200/50">
+            <div className="flex items-center gap-5">
+              {/* Ilustração SVG de Bombona Industrial */}
+              <div className="relative w-24 h-36 flex flex-col items-center">
+                {/* Tampa e Bocal da Bombona */}
+                <div className="w-8 h-3 bg-slate-700 rounded-t-sm shadow-xs border-b border-slate-800" />
+                <div className="w-12 h-2.5 bg-slate-600 rounded-sm" />
+
+                {/* Corpo Cilíndrico da Bombona */}
+                <div className="relative w-24 h-30 bg-slate-800 rounded-2xl overflow-hidden border-2 border-slate-700 shadow-md flex flex-col justify-end">
+                  {/* Estrias Horizontais Industriais */}
+                  <div className="absolute inset-0 pointer-events-none flex flex-col justify-between py-2.5 opacity-25">
+                    <div className="w-full h-0.5 bg-white" />
+                    <div className="w-full h-0.5 bg-white" />
+                    <div className="w-full h-0.5 bg-white" />
+                    <div className="w-full h-0.5 bg-white" />
+                  </div>
+
+                  {/* Nível do Líquido (Óleo Âmbar Dourado com Animação) */}
+                  <div 
+                    className="w-full transition-all duration-700 ease-out bg-gradient-to-t from-amber-600 via-amber-500 to-amber-400 relative"
+                    style={{ height: `${porcentagemOcupada}%` }}
+                  >
+                    {/* Superfície do Líquido */}
+                    <div className="w-full h-1.5 bg-amber-300 opacity-80" />
+                  </div>
+
+                  {/* Texto do Percentual Sobreposto */}
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="text-lg font-black text-white drop-shadow-md">
+                      {porcentagemOcupada}%
+                    </span>
+                  </div>
+                </div>
+
+                {/* Base da Bombona */}
+                <div className="w-20 h-1.5 bg-slate-700 rounded-b-md" />
+              </div>
+
+              {/* Indicadores Numéricos */}
+              <div className="space-y-1.5">
+                <div>
+                  <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">Volume Atual</span>
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-2xl font-black text-slate-900">{volumeBombonaAtual.toFixed(1)}</span>
+                    <span className="text-xs font-bold text-slate-600">/ {capacidadeBombona} L</span>
+                  </div>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">Espaço Restante</span>
+                  <span className="text-xs font-bold text-amber-900 bg-amber-100/90 px-2 py-0.5 rounded-md inline-block">
+                    Faltam {litrosRestantes.toFixed(1)} L
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Orientações e Regras de Operação */}
+          <div className="md:col-span-8 space-y-2 text-xs text-slate-700 leading-relaxed">
+            <p className="font-semibold text-slate-800">
+              {statusBombona.texto}
+            </p>
+            <div className="p-3 bg-white/90 rounded-xl border border-amber-200 text-[11px] space-y-1.5">
+              <div className="flex items-start gap-1.5">
+                <CheckCircle2 size={13} className="text-emerald-700 shrink-0 mt-0.5" />
+                <span><strong>Descarte Diário:</strong> O óleo retirado das fritadeiras é despejado nesta bombona ao final do expediente. Não é necessário emitir MTR para cada descarte de 10L ou 20L.</span>
+              </div>
+              <div className="flex items-start gap-1.5">
+                <CheckCircle2 size={13} className="text-emerald-700 shrink-0 mt-0.5" />
+                <span><strong>Acompanhamento INEA:</strong> Ao atingir a capacidade, a empresa coletora retira a bombona, emite o MTR no portal do INEA e nós registramos aqui o número e o anexo para contagem do prazo do CDF.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* =========================================================================
+          LISTA DE FRITADEIRAS: 2 AFERIÇÕES NO DIA + 1 AÇÃO NO FECHAMENTO
+      ========================================================================= */}
+      <form onSubmit={handleSalvarTudo} className="space-y-5">
+        {blocos.map((bloco, index) => {
+          const temp1Num = parseFloat(bloco.afericao1.temperatura);
+          const temp2Num = parseFloat(bloco.afericao2.temperatura);
+          const naoConforme1 = temp1Num > 180 || bloco.afericao1.status === 'Não Conforme';
+          const naoConforme2 = temp2Num > 180 || bloco.afericao2.status === 'Não Conforme';
+          const isDescarte = bloco.acaoDiaria === 'Descarte';
+
+          return (
+            <div 
+              key={bloco.id}
+              className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4"
+            >
+              {/* Cabeçalho do Equipamento */}
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-6 h-6 rounded-lg bg-[#b86e00] text-white flex items-center justify-center font-bold text-[11px]">
+                    {index + 1}
+                  </span>
+                  <div>
+                    <h3 className="font-bold text-slate-800 text-sm">{bloco.equipamento}</h3>
+                    <span className="text-[10px] text-slate-400">Capacidade da cuba: {bloco.capacidadeCubaLitros} Litros</span>
+                  </div>
+                </div>
+                <span className="badge-legal bg-amber-50 text-[#b86e00] border border-amber-200/70">
+                  2 Aferições Diárias Obrigatórias
+                </span>
+              </div>
+
+              {/* GRID DAS 2 AFERIÇÕES DIÁRIAS (TURNO 1 E TURNO 2) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* 1ª AFERIÇÃO: ALMOÇO / 1º TURNO */}
+                <div className={`p-4 rounded-xl border space-y-3 ${naoConforme1 ? 'bg-rose-50/20 border-rose-300' : 'bg-[#faf8f5] border-slate-200/70'}`}>
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                    <span className="flex items-center gap-1.5 text-[#b86e00]">
+                      <Clock size={13} /> 1ª Aferição (Almoço / 1º Turno)
+                    </span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${naoConforme1 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                      {naoConforme1 ? 'Não Conforme (> 180°C)' : 'Conforme'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Horário *</label>
+                      <input 
+                        type="time" 
+                        required
+                        value={bloco.afericao1.hora}
+                        onChange={(e) => updateAfericao(index, 'afericao1', 'hora', e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg outline-none bg-white text-slate-800"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Temperatura (°C) *</label>
+                      <input 
+                        type="number" 
+                        step="0.1" 
+                        required
+                        placeholder="Ex: 174.0"
+                        value={bloco.afericao1.temperatura}
+                        onChange={(e) => updateAfericao(index, 'afericao1', 'temperatura', e.target.value)}
+                        className={`w-full px-2.5 py-1.5 text-xs font-bold border rounded-lg outline-none bg-white ${
+                          naoConforme1 ? 'border-rose-400 text-rose-800' : 'border-slate-300'
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Status / Parecer *</label>
+                    <select 
+                      value={bloco.afericao1.status}
+                      onChange={(e) => updateAfericao(index, 'afericao1', 'status', e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white font-semibold outline-none"
+                    >
+                      <option value="Conforme">Conforme (≤ 180°C, sem odor estranho)</option>
+                      <option value="Não Conforme">Não Conforme (&gt; 180°C ou fumaça densa)</option>
+                    </select>
+                  </div>
+
+                  {naoConforme1 && (
+                    <div className="space-y-1 p-2 bg-rose-50 rounded-lg border border-rose-200">
+                      <label className="block text-[10px] font-bold text-rose-800">
+                        Medida Corretiva Obrigatória *
+                      </label>
+                      <input 
+                        type="text" 
+                        required
+                        placeholder="Ex: Regulagem do termostato e resfriamento..."
+                        value={bloco.afericao1.medidaCorretiva}
+                        onChange={(e) => updateAfericao(index, 'afericao1', 'medidaCorretiva', e.target.value)}
+                        className="w-full px-2 py-1 text-xs border border-rose-300 rounded bg-white outline-none"
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Responsável *</label>
+                    <input 
+                      type="text" 
+                      required
+                      placeholder="Nome do operador"
+                      value={bloco.afericao1.responsável}
+                      onChange={(e) => updateAfericao(index, 'afericao1', 'responsável', e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+
+                  <EvidenceUploader 
+                    label="Foto do Termômetro (1º Turno) *"
+                    currentPreview={bloco.afericao1.foto?.previewUrl}
+                    onImageSelected={(foto) => updateAfericao(index, 'afericao1', 'foto', foto)}
+                  />
+                </div>
+
+                {/* 2ª AFERIÇÃO: JANTAR / 2º TURNO */}
+                <div className={`p-4 rounded-xl border space-y-3 ${naoConforme2 ? 'bg-rose-50/20 border-rose-300' : 'bg-[#faf8f5] border-slate-200/70'}`}>
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                    <span className="flex items-center gap-1.5 text-[#b86e00]">
+                      <Clock size={13} /> 2ª Aferição (Jantar / 2º Turno)
+                    </span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${naoConforme2 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                      {naoConforme2 ? 'Não Conforme (> 180°C)' : 'Conforme'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Horário *</label>
+                      <input 
+                        type="time" 
+                        required
+                        value={bloco.afericao2.hora}
+                        onChange={(e) => updateAfericao(index, 'afericao2', 'hora', e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg outline-none bg-white text-slate-800"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Temperatura (°C) *</label>
+                      <input 
+                        type="number" 
+                        step="0.1" 
+                        required
+                        placeholder="Ex: 176.0"
+                        value={bloco.afericao2.temperatura}
+                        onChange={(e) => updateAfericao(index, 'afericao2', 'temperatura', e.target.value)}
+                        className={`w-full px-2.5 py-1.5 text-xs font-bold border rounded-lg outline-none bg-white ${
+                          naoConforme2 ? 'border-rose-400 text-rose-800' : 'border-slate-300'
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Status / Parecer *</label>
+                    <select 
+                      value={bloco.afericao2.status}
+                      onChange={(e) => updateAfericao(index, 'afericao2', 'status', e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white font-semibold outline-none"
+                    >
+                      <option value="Conforme">Conforme (≤ 180°C, sem odor estranho)</option>
+                      <option value="Não Conforme">Não Conforme (&gt; 180°C ou fumaça densa)</option>
+                    </select>
+                  </div>
+
+                  {naoConforme2 && (
+                    <div className="space-y-1 p-2 bg-rose-50 rounded-lg border border-rose-200">
+                      <label className="block text-[10px] font-bold text-rose-800">
+                        Medida Corretiva Obrigatória *
+                      </label>
+                      <input 
+                        type="text" 
+                        required
+                        placeholder="Ex: Filtragem imediata ou descarte antecipado..."
+                        value={bloco.afericao2.medidaCorretiva}
+                        onChange={(e) => updateAfericao(index, 'afericao2', 'medidaCorretiva', e.target.value)}
+                        className="w-full px-2 py-1 text-xs border border-rose-300 rounded bg-white outline-none"
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Responsável *</label>
+                    <input 
+                      type="text" 
+                      required
+                      placeholder="Nome do operador"
+                      value={bloco.afericao2.responsável}
+                      onChange={(e) => updateAfericao(index, 'afericao2', 'responsável', e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+
+                  <EvidenceUploader 
+                    label="Foto do Termômetro (2º Turno) *"
+                    currentPreview={bloco.afericao2.foto?.previewUrl}
+                    onImageSelected={(foto) => updateAfericao(index, 'afericao2', 'foto', foto)}
+                  />
+                </div>
+              </div>
+
+              {/* AÇÃO REALIZADA 1X AO DIA (NO ENCERRAMENTO) */}
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-xs font-black text-slate-800 uppercase tracking-wide">
+                    <Flame size={14} className="text-[#b86e00]" />
+                    <span>Ação Diária Consolidada (Encerramento do Expediente - 1x ao dia)</span>
+                  </div>
+                  <span className="text-[10px] text-slate-400 font-medium">Portaria S/IVISA-RIO 002/20</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Ação Executada *</label>
+                    <select
+                      value={bloco.acaoDiaria}
+                      onChange={(e) => updateAcaoDiaria(index, 'acaoDiaria', e.target.value)}
+                      className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white font-bold text-[#b86e00] outline-none cursor-pointer"
+                    >
+                      <option value="Filtragem">Filtragem Diária Mecânica</option>
+                      <option value="Descarte">Troca / Descarte Total do Óleo</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Responsável pela Ação *</label>
+                    <input 
+                      type="text" 
+                      required
+                      placeholder="Nome do encarregado"
+                      value={bloco.responsavelAcao}
+                      onChange={(e) => updateAcaoDiaria(index, 'responsavelAcao', e.target.value)}
+                      className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+
+                  {/* Se for descarte, solicita o volume e direciona diretamente para a bombona */}
+                  {isDescarte ? (
+                    <div>
+                      <label className="block text-[11px] font-bold text-amber-950 mb-1">
+                        Volume Descartado (Litros) *
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <div className="relative flex-1">
+                          <input 
+                            type="number" 
+                            step="0.5" 
+                            required
+                            placeholder="Ex: 20"
+                            value={bloco.volumeDescarte}
+                            onChange={(e) => updateAcaoDiaria(index, 'volumeDescarte', e.target.value)}
+                            className="w-full px-2.5 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white text-slate-900 outline-none pr-7"
+                          />
+                          <span className="absolute right-2.5 top-1.5 text-xs font-bold text-amber-800">L</span>
+                        </div>
+
+                        <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-lg flex items-center gap-1 shrink-0">
+                          <CheckCircle2 size={13} className="text-emerald-700" />
+                          Na Bombona ({bloco.volumeDescarte || 0} L)
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-2 bg-white rounded-lg border border-slate-200 text-[11px] text-slate-500 flex items-center gap-1.5">
+                      <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
+                      <span>Óleo filtrado e apto para operação do dia seguinte.</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+
+        {/* =========================================================================
+            MÓDULO DE ACOMPANHAMENTO DO MTR (SISTEMA INEA) & CDF (45 DIAS)
+        ========================================================================= */}
+        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <Truck size={17} className="text-[#b86e00]" />
+                <h4 className="text-sm font-extrabold text-slate-900">
+                  Acompanhamento de MTRs (Emitidos no INEA) e CDFs
+                </h4>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Custódia e controle dos manifestos oficiais do INEA/SINIR e cobrança do prazo de 45 dias para emissão do CDF
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <a 
+                href="https://mtr.inea.rj.gov.br" 
+                target="_blank" 
+                rel="noreferrer"
+                className="text-xs font-bold text-slate-600 hover:text-[#b86e00] flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 transition-all"
+              >
+                <ExternalLink size={12} /> Acessar Portal MTR-Rio (INEA)
+              </a>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setDadosColeta(prev => ({ ...prev, volumeColetado: volumeBombonaAtual }));
+                  setModalColetaAberto(true);
+                }}
+                className="px-3 py-1 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-lg transition-all flex items-center gap-1 cursor-pointer"
+              >
+                <Plus size={13} /> Cadastrar Coleta Realizada
+              </button>
+            </div>
+          </div>
+
+          {/* Tabela de Manifestos em Acompanhamento */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                  <th className="py-2.5 px-3">Nº MTR (INEA)</th>
+                  <th className="py-2.5 px-3">Data Coleta</th>
+                  <th className="py-2.5 px-3">Volume</th>
+                  <th className="py-2.5 px-3">Coletor Homologado & Veículo</th>
+                  <th className="py-2.5 px-3">Destinatário Final</th>
+                  <th className="py-2.5 px-3">Acompanhamento</th>
+                  <th className="py-2.5 px-3">Status CDF (45 dias)</th>
+                  <th className="py-2.5 px-3 text-right">Ação / Arquivos</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {historicoMTRs.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50/70 transition-all">
+                    <td className="py-2.5 px-3 font-bold text-slate-900">
+                      <div className="flex items-center gap-1.5">
+                        <FileText size={13} className="text-[#b86e00]" />
+                        <span>{item.id}</span>
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-600">{item.dataColeta}</td>
+                    <td className="py-2.5 px-3 font-bold text-amber-950">{item.volumeLitros} L</td>
+                    <td className="py-2.5 px-3 text-slate-700">
+                      <span className="font-bold">{item.transportador}</span>
+                      <span className="block text-[10px] text-slate-500">{item.veiculo}</span>
+                      <span className="block text-[9px] text-slate-400">Licença: {item.licencaInea}</span>
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-700">
+                      <span className="font-medium text-xs">{item.destinatarioFinal}</span>
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-600">
+                      <span className="bg-slate-100 px-2 py-0.5 rounded text-[11px] font-semibold text-slate-700">
+                        {item.responsavelAcompanhamento}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      {item.statusCDF === 'concluido' ? (
+                        <span className="badge-legal bg-emerald-50 text-emerald-800 border-emerald-200 flex items-center gap-1 w-fit">
+                          <CheckCircle2 size={12} /> CDF: {item.numeroCDF}
+                        </span>
+                      ) : (
+                        <div className="space-y-0.5">
+                          <span className={`badge-legal flex items-center gap-1 w-fit ${
+                            item.diasRestantesCDF <= 10 ? 'bg-rose-100 text-rose-800 border-rose-300' : 'bg-amber-100 text-amber-800 border-amber-300'
+                          }`}>
+                            <Clock size={12} /> Aguardando CDF ({item.diasRestantesCDF} dias)
+                          </span>
+                          <span className="text-[10px] text-slate-400 block">Limite: {item.prazoLimiteCDF}</span>
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      {item.statusCDF === 'pendente' ? (
+                        <button
+                          type="button"
+                          onClick={() => handleAnexarCDF(item.id)}
+                          className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] rounded border border-slate-300 transition-all cursor-pointer"
+                        >
+                          Anexar CDF
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-emerald-700 font-bold flex items-center justify-end gap-1">
+                          <Check size={12} /> Arquivado
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Botão de Salvar Diário */}
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex justify-end">
+          <button
+            type="submit"
+            className="w-full sm:w-auto px-6 py-2.5 brand-gradient hover:opacity-95 text-white font-bold rounded-xl text-xs shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Save size={15} /> Salvar Monitoramento Diário do Óleo (2 Turnos)
+          </button>
+        </div>
+      </form>
+
+      {/* =========================================================================
+          MODAL 1: REGISTRAR COLETA COM MTR EMITIDO NO INEA (FACILITADO)
+      ========================================================================= */}
+      {modalColetaAberto && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <Truck size={18} className="text-[#b86e00]" />
+                <h3 className="font-extrabold text-slate-900 text-base">
+                  Registrar Coleta de Óleo & MTR (Facilitado)
+                </h3>
+              </div>
+              <button 
+                type="button"
+                onClick={() => setModalColetaAberto(false)}
+                className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Selecione os parceiros homologados cadastrados pelo nutricionista. Os dados de CNPJ, Licença Ambiental e Veículo são preenchidos automaticamente.
+            </p>
+
+            <form onSubmit={handleConfirmarColetaMTR} className="space-y-3.5">
+              {/* 1. SELEÇÃO DO COLETOR HOMOLOGADO */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  1. Empresa Coletora Homologada *
+                </label>
+                <select
+                  value={dadosColeta.coletorId}
+                  onChange={(e) => {
+                    const cId = e.target.value;
+                    const coletorSel = coletoresHomologados.find(c => String(c.id) === String(cId));
+                    if (coletorSel) {
+                      setDadosColeta(prev => ({
+                        ...prev,
+                        coletorId: cId,
+                        transportador: coletorSel.nomeFantasia,
+                        cnpjTransportador: coletorSel.cnpj,
+                        licencaInea: coletorSel.licencaAmbiental,
+                        veiculoTransporte: coletorSel.veiculoTransporte,
+                        placa: coletorSel.placa,
+                        motorista: coletorSel.motorista
+                      }));
+                    }
+                  }}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none font-bold text-slate-800 bg-white cursor-pointer"
+                >
+                  {coletoresHomologados.map(c => (
+                    <option key={c.id} value={c.id}>
+                      {c.nomeFantasia} (CNPJ: {c.cnpj})
+                    </option>
+                  ))}
+                </select>
+
+                {/* Card de visualização do veículo cadastrado da transportadora */}
+                <div className="mt-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-[11px] space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Licença Ambiental:</span>
+                    <strong className="text-slate-800">{dadosColeta.licencaInea}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Veículo / Tipo:</span>
+                    <strong className="text-slate-800">{dadosColeta.veiculoTransporte}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Placa do Veículo:</span>
+                    <strong className="text-slate-800">{dadosColeta.placa}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Motorista Cadastrado:</span>
+                    <strong className="text-slate-800">{dadosColeta.motorista}</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. SELEÇÃO DO DESTINATÁRIO FINAL HOMOLOGADO */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  2. Destinatário Final Homologado (Sem veículo) *
+                </label>
+                <select
+                  value={dadosColeta.destinatarioId}
+                  onChange={(e) => {
+                    const dId = e.target.value;
+                    const destSel = destinatariosFinaisHomologados.find(d => String(d.id) === String(dId));
+                    if (destSel) {
+                      setDadosColeta(prev => ({
+                        ...prev,
+                        destinatarioId: dId,
+                        destinatarioFinal: destSel.nomeFantasia,
+                        cnpjDestinatario: destSel.cnpj,
+                        licencaDestinatario: destSel.licencaAmbiental
+                      }));
+                    }
+                  }}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none font-bold text-slate-800 bg-white cursor-pointer"
+                >
+                  {destinatariosFinaisHomologados.map(d => (
+                    <option key={d.id} value={d.id}>
+                      {d.nomeFantasia} (CNPJ: {d.cnpj})
+                    </option>
+                  ))}
+                </select>
+                <span className="block text-[10px] text-slate-400 mt-0.5">
+                  Licença Destinatário: {dadosColeta.licencaDestinatario}
+                </span>
+              </div>
+
+              {/* 3. NÚMERO DO MTR */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  3. Número do MTR emitido no INEA / SINIR *
+                </label>
+                <input 
+                  type="text" 
+                  required
+                  placeholder="Ex: MTR-INEA-2026-10492"
+                  value={dadosColeta.numeroMTR}
+                  onChange={(e) => setDadosColeta({ ...dadosColeta, numeroMTR: e.target.value })}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none font-bold text-slate-900 focus:border-[#b86e00]"
+                />
+              </div>
+
+              {/* 4. DADOS DA COLETA (DATA E VOLUME) */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Data da Coleta *
+                  </label>
+                  <input 
+                    type="date" 
+                    required
+                    value={dadosColeta.dataColeta}
+                    onChange={(e) => setDadosColeta({ ...dadosColeta, dataColeta: e.target.value })}
+                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none text-slate-800"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Volume Coletado (Litros) *
+                  </label>
+                  <input 
+                    type="number" 
+                    step="1"
+                    required
+                    value={dadosColeta.volumeColetado}
+                    onChange={(e) => setDadosColeta({ ...dadosColeta, volumeColetado: e.target.value })}
+                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none font-bold text-amber-950"
+                  />
+                </div>
+              </div>
+
+              {/* 5. QUEM ACOMPANHOU A COLETA (MANIPULADOR OU NUTRICIONISTA) */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Responsável pelo Acompanhamento da Coleta *
+                </label>
+                <input 
+                  type="text" 
+                  required
+                  placeholder="Ex: Carlos Souza (Manipulador) ou Juliana RT"
+                  value={dadosColeta.responsavelAcompanhamento}
+                  onChange={(e) => setDadosColeta({ ...dadosColeta, responsavelAcompanhamento: e.target.value })}
+                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none text-slate-800"
+                />
+              </div>
+
+              <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-[11px] text-amber-900">
+                <strong>Prazo Legal do CDF:</strong> A partir desta data, o destinador final homologado tem até <strong>45 dias</strong> para emitir o Certificado de Destinação Final (CDF). O sistema esvaziará a bombona e iniciará o acompanhamento.
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setModalColetaAberto(false)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-800 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-[#b86e00] hover:bg-[#995b00] text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                >
+                  <Check size={14} /> Confirmar Coleta & Esvaziar Bombona
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          MODAL 2: CADASTRO DE PARCEIROS HOMOLOGADOS (NUTRICIONISTA / GESTOR)
+      ========================================================================= */}
+      {modalParceirosAberto && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <UserCheck size={18} className="text-[#b86e00]" />
+                <h3 className="font-extrabold text-slate-900 text-base">
+                  Empresas Parceiras Homologadas (Coleta & Destino)
+                </h3>
+              </div>
+              <button 
+                type="button"
+                onClick={() => setModalParceirosAberto(false)}
+                className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600">
+              Gerencie os coletores e destinatários homologados para que o manipulador ou o nutricionista possam lançar os MTRs sem redigitar dados cadastrais.
+            </p>
+
+            {/* Abas: Lista de Empresas vs Novo Cadastro */}
+            <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setAbaModalParceiros('lista')}
+                className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
+                  abaModalParceiros === 'lista' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
+                }`}
+              >
+                Empresas Cadastradas ({coletoresHomologados.length + destinatariosFinaisHomologados.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setAbaModalParceiros('novo')}
+                className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
+                  abaModalParceiros === 'novo' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
+                }`}
+              >
+                + Cadastrar Nova Empresa
+              </button>
+            </div>
+
+            {abaModalParceiros === 'lista' ? (
+              <div className="space-y-4">
+                {/* 1. Coletores Homologados */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                      <Truck size={14} className="text-[#b86e00]" />
+                      Coletores Homologados (Transportadores com Veículo)
+                    </span>
+                    <span className="text-[10px] bg-slate-100 text-slate-600 font-bold px-2 py-0.5 rounded-md">
+                      {coletoresHomologados.length} cadastrados
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    {coletoresHomologados.map((col) => (
+                      <div key={col.id} className="p-3 bg-slate-50 border border-slate-200/90 rounded-xl space-y-1.5 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="font-extrabold text-slate-900 block">{col.nomeFantasia}</span>
+                            <span className="text-[11px] text-slate-500 font-mono">CNPJ: {col.cnpj}</span>
+                          </div>
+                          {coletoresHomologados.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (window.confirm(`Deseja remover o coletor "${col.nomeFantasia}"?`)) {
+                                  setColetoresHomologados(prev => prev.filter(c => c.id !== col.id));
+                                }
+                              }}
+                              className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer transition-colors"
+                              title="Remover Coletor"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-600 space-y-0.5 border-t border-slate-200/60 pt-1.5">
+                          <div><strong className="text-slate-700">Licença Ambiental:</strong> {col.licencaAmbiental}</div>
+                          <div><strong className="text-slate-700">Veículo:</strong> {col.veiculoTransporte} • <strong className="text-slate-700">Placa:</strong> {col.placa} • <strong className="text-slate-700">Motorista:</strong> {col.motorista}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 2. Destinatários Finais Homologados */}
+                <div className="space-y-2 pt-2 border-t border-slate-100">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                      <FileCheck size={14} className="text-emerald-700" />
+                      Destinatários Finais Homologados (Sem Veículo de Transporte)
+                    </span>
+                    <span className="text-[10px] bg-slate-100 text-slate-600 font-bold px-2 py-0.5 rounded-md">
+                      {destinatariosFinaisHomologados.length} cadastrados
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    {destinatariosFinaisHomologados.map((dest) => (
+                      <div key={dest.id} className="p-3 bg-slate-50 border border-slate-200/90 rounded-xl space-y-1.5 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="font-extrabold text-slate-900 block">{dest.nomeFantasia}</span>
+                            <span className="text-[11px] text-slate-500 font-mono">CNPJ: {dest.cnpj}</span>
+                          </div>
+                          {destinatariosFinaisHomologados.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (window.confirm(`Deseja remover o destinatário final "${dest.nomeFantasia}"?`)) {
+                                  setDestinatariosFinaisHomologados(prev => prev.filter(d => d.id !== dest.id));
+                                }
+                              }}
+                              className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer transition-colors"
+                              title="Remover Destinatário Final"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-600 border-t border-slate-200/60 pt-1.5 flex justify-between items-center">
+                          <div><strong className="text-slate-700">Licença Ambiental:</strong> {dest.licencaAmbiental}</div>
+                          <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded font-bold">Disposição / Refino Final</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setModalParceirosAberto(false)}
+                    className="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-800 cursor-pointer"
+                  >
+                    Fechar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAbaModalParceiros('novo')}
+                    className="px-4 py-2 brand-gradient text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Plus size={14} /> Cadastrar Nova Empresa
+                  </button>
+                </div>
+              </div>
+            ) : (
+              /* Formulário de Cadastro */
+              <form onSubmit={(e) => {
+                e.preventDefault();
+                if (!formNovoParceiro.nomeFantasia || !formNovoParceiro.cnpj) {
+                  alert('Informe Nome Fantasia e CNPJ da empresa.');
+                  return;
+                }
+                if (novoParceiroTipo === 'coletor') {
+                  const novo = {
+                    id: Date.now(),
+                    nomeFantasia: formNovoParceiro.nomeFantasia,
+                    cnpj: formNovoParceiro.cnpj,
+                    licencaAmbiental: formNovoParceiro.licencaAmbiental || 'Licença Ambiental em dia',
+                    veiculoTransporte: formNovoParceiro.veiculoTransporte || 'Caminhão Baú Coletor',
+                    placa: formNovoParceiro.placa || 'Sem placa',
+                    motorista: formNovoParceiro.motorista || 'Motorista Homologado'
+                  };
+                  setColetoresHomologados(prev => [...prev, novo]);
+                  alert(`Coletor Homologado "${novo.nomeFantasia}" cadastrado com sucesso!`);
+                } else {
+                  const novo = {
+                    id: Date.now(),
+                    nomeFantasia: formNovoParceiro.nomeFantasia,
+                    cnpj: formNovoParceiro.cnpj,
+                    licencaAmbiental: formNovoParceiro.licencaAmbiental || 'Licença Ambiental de Operação'
+                  };
+                  setDestinatariosFinaisHomologados(prev => [...prev, novo]);
+                  alert(`Destinatário Final Homologado "${novo.nomeFantasia}" cadastrado com sucesso!`);
+                }
+                setFormNovoParceiro({ nomeFantasia: '', cnpj: '', licencaAmbiental: '', veiculoTransporte: '', placa: '', motorista: '' });
+                setAbaModalParceiros('lista');
+              }} className="space-y-3">
+                {/* Alternador de Tipo de Parceiro */}
+                <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setNovoParceiroTipo('coletor')}
+                    className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
+                      novoParceiroTipo === 'coletor' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
+                    }`}
+                  >
+                    Coletor Homologado (com Veículo)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNovoParceiroTipo('destinatario')}
+                    className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
+                      novoParceiroTipo === 'destinatario' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
+                    }`}
+                  >
+                    Destinatário Final (sem Veículo)
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Nome Fantasia *</label>
+                  <input 
+                    type="text" 
+                    required
+                    placeholder="Ex: Rio Óleo Coleta & Reciclagem Ltda"
+                    value={formNovoParceiro.nomeFantasia}
+                    onChange={(e) => setFormNovoParceiro({ ...formNovoParceiro, nomeFantasia: e.target.value })}
+                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">CNPJ *</label>
+                    <input 
+                      type="text" 
+                      required
+                      placeholder="00.000.000/0001-00"
+                      value={formNovoParceiro.cnpj}
+                      onChange={(e) => setFormNovoParceiro({ ...formNovoParceiro, cnpj: e.target.value })}
+                      className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Licença Ambiental *</label>
+                    <input 
+                      type="text" 
+                      required
+                      placeholder="Ex: IN054921/2024 - INEA"
+                      value={formNovoParceiro.licencaAmbiental}
+                      onChange={(e) => setFormNovoParceiro({ ...formNovoParceiro, licencaAmbiental: e.target.value })}
+                      className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Se for coletor, exige campos de veículo de transporte */}
+                {novoParceiroTipo === 'coletor' && (
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
+                    <span className="text-xs font-extrabold text-slate-800 block">
+                      Veículo de Transporte Cadastrado (Coletor)
+                    </span>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Tipo de Veículo *</label>
+                      <input 
+                        type="text" 
+                        required
+                        placeholder="Ex: Caminhão VUC Baú / Utilitário Furgão"
+                        value={formNovoParceiro.veiculoTransporte}
+                        onChange={(e) => setFormNovoParceiro({ ...formNovoParceiro, veiculoTransporte: e.target.value })}
+                        className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none bg-white"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">Placa do Veículo *</label>
+                        <input 
+                          type="text" 
+                          required
+                          placeholder="Ex: RIO-2A19"
+                          value={formNovoParceiro.placa}
+                          onChange={(e) => setFormNovoParceiro({ ...formNovoParceiro, placa: e.target.value })}
+                          className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none bg-white uppercase"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">Nome do Motorista *</label>
+                        <input 
+                          type="text" 
+                          required
+                          placeholder="Ex: Sebastião Mendonça"
+                          value={formNovoParceiro.motorista}
+                          onChange={(e) => setFormNovoParceiro({ ...formNovoParceiro, motorista: e.target.value })}
+                          className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none bg-white"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setAbaModalParceiros('lista')}
+                    className="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-800 cursor-pointer"
+                  >
+                    Voltar para Lista
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 brand-gradient text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Plus size={14} /> Cadastrar Parceiro Homologado
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
