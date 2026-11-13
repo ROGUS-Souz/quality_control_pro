@@ -431,15 +431,15 @@ export default function OleoChecklistPage() {
           </div>
 
           {/* Configuração de Capacidade e Ação de Coleta */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             {isManipulador ? (
-              <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-200 text-xs shadow-2xs">
+              <div className="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs shadow-2xs">
                 <Droplet size={13} className="text-[#b86e00]" />
                 <span className="text-[11px] text-slate-600 font-medium">Capacidade:</span>
                 <span className="font-extrabold text-slate-900">{capacidadeBombona} L</span>
               </div>
             ) : (
-              <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-200 text-xs">
+              <div className="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs shadow-2xs">
                 <Settings size={13} className="text-slate-400" />
                 <span className="text-[11px] text-slate-600 font-medium">Capacidade:</span>
                 <select
@@ -479,9 +479,9 @@ export default function OleoChecklistPage() {
                 }));
                 setModalColetaAberto(true);
               }}
-              className="px-3.5 py-1.5 bg-[#b86e00] hover:bg-[#995b00] text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+              className="w-full sm:w-auto px-3.5 py-2 sm:py-1.5 bg-[#b86e00] hover:bg-[#995b00] active:scale-98 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
             >
-              <Truck size={14} /> Registrar Coleta & MTR
+              <Truck size={14} /> <span>Registrar Coleta & MTR</span>
             </button>
           </div>
         </div>

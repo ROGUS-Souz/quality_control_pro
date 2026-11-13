@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { 
   Trash2, 
   AlertTriangle, 
@@ -27,6 +28,7 @@ import { useAuth } from '../../../context/AuthContext';
 export default function DescartePage() {
   const { user, roleAtiva } = useAuth();
   const isManipulador = roleAtiva === 'manipulador';
+  const location = useLocation();
 
   const [periodoFiltro, setPeriodoFiltro] = useState('mes_atual');
   const [motivoFiltro, setMotivoFiltro] = useState('todos');
@@ -154,6 +156,24 @@ export default function DescartePage() {
     responsavel: user?.name || 'Manipulador de Plantão',
     acaoPreventiva: ''
   });
+
+  // Preenchimento automático caso venha encaminhado do Módulo de Rendimento de Proteínas
+  useEffect(() => {
+    if (location.state?.prefill) {
+      const p = location.state.prefill;
+      setNovoDescarte(prev => ({
+        ...prev,
+        item: p.item || prev.item,
+        categoria: p.categoria || prev.categoria,
+        quantidade: p.quantidade || prev.quantidade,
+        unidade: p.unidade || prev.unidade,
+        custoUnitario: p.custoUnitario || prev.custoUnitario,
+        motivoId: p.motivoId || prev.motivoId,
+        acaoPreventiva: p.observacao || prev.acaoPreventiva
+      }));
+      setMostrarModalNovoDescarte(true);
+    }
+  }, [location.state]);
 
   const custoTotalCalculadoNovo = useMemo(() => {
     const q = parseFloat(novoDescarte.quantidade) || 0;
@@ -493,27 +513,27 @@ export default function DescartePage() {
       {/* MODAL: NOVO REGISTRO DE DESCARTE */}
       {mostrarModalNovoDescarte && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 my-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 shadow-2xl border border-slate-200 space-y-3.5 my-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center font-bold border border-rose-200">
+                <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center font-bold border border-rose-200 shrink-0">
                   <Trash2 size={17} />
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-rose-700 uppercase tracking-wider">Qualidade Sanitária & Estoque</span>
-                  <h3 className="text-base font-extrabold text-slate-900">Novo Registro de Descarte</h3>
+                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900 leading-tight">Novo Registro de Descarte</h3>
                 </div>
               </div>
               <button 
                 type="button" 
                 onClick={() => setMostrarModalNovoDescarte(false)}
-                className="text-slate-400 hover:text-slate-700 font-bold cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 font-bold p-1 cursor-pointer"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleSalvarDescarte} className="space-y-3.5">
+            <form onSubmit={handleSalvarDescarte} className="space-y-3">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Item / Alimento Descartado *</label>
                 <input 
@@ -522,17 +542,17 @@ export default function DescartePage() {
                   placeholder="Ex: Salmão Fresco Eviscerado ou Molho Bechamel"
                   value={novoDescarte.item}
                   onChange={(e) => setNovoDescarte({...novoDescarte, item: e.target.value})}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none font-bold text-slate-900"
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none font-bold text-slate-900 focus:border-rose-500"
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Categoria *</label>
                   <select 
                     value={novoDescarte.categoria}
                     onChange={(e) => setNovoDescarte({...novoDescarte, categoria: e.target.value})}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none bg-white font-medium"
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg outline-none bg-white font-medium"
                   >
                     <option value="Proteínas / Carnes">Proteínas / Carnes</option>
                     <option value="Pescados">Pescados</option>
@@ -550,7 +570,7 @@ export default function DescartePage() {
                   <select 
                     value={novoDescarte.turno}
                     onChange={(e) => setNovoDescarte({...novoDescarte, turno: e.target.value})}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none bg-white font-medium"
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg outline-none bg-white font-medium"
                   >
                     <option value="Manhã">Manhã</option>
                     <option value="Almoço">Almoço</option>
@@ -560,7 +580,8 @@ export default function DescartePage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Quantidade, Unidade e Custo Organizados em Grid Responsivo */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Quantidade *</label>
                   <input 
@@ -579,16 +600,16 @@ export default function DescartePage() {
                   <select 
                     value={novoDescarte.unidade}
                     onChange={(e) => setNovoDescarte({...novoDescarte, unidade: e.target.value})}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none bg-white font-medium"
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg outline-none bg-white font-medium"
                   >
-                    <option value="kg">kg (Quilogramas)</option>
+                    <option value="kg">kg (Quilos)</option>
                     <option value="L">L (Litros)</option>
                     <option value="porções">porções</option>
                     <option value="unidades">unidades</option>
                   </select>
                 </div>
 
-                <div>
+                <div className="col-span-2 sm:col-span-1">
                   <label className="block text-xs font-bold text-slate-700 mb-1">Custo Unitário (R$) *</label>
                   <input 
                     type="number" 
@@ -603,7 +624,7 @@ export default function DescartePage() {
               </div>
 
               {/* Cálculo em tempo real do custo total da perda */}
-              <div className="p-3 bg-rose-50 rounded-xl border border-rose-200 flex items-center justify-between text-xs">
+              <div className="p-3 bg-rose-50/80 rounded-xl border border-rose-200 flex items-center justify-between text-xs">
                 <span className="font-bold text-rose-950">Prejuízo Calculado deste Descarte:</span>
                 <span className="text-base font-black text-rose-700">
                   R$ {custoTotalCalculadoNovo.toFixed(2)}
@@ -615,7 +636,7 @@ export default function DescartePage() {
                 <select 
                   value={novoDescarte.motivoId}
                   onChange={(e) => setNovoDescarte({...novoDescarte, motivoId: e.target.value})}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none bg-white font-bold text-slate-800"
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none bg-white font-bold text-slate-800"
                 >
                   {motivosPadronizados.map(m => (
                     <option key={m.id} value={m.id}>{m.rotulo}</option>
@@ -630,11 +651,11 @@ export default function DescartePage() {
                   placeholder="Ex: Ajustar tamanho do lote de cocção para 1,5kg; checar termostato da câmara fria."
                   value={novoDescarte.acaoPreventiva}
                   onChange={(e) => setNovoDescarte({...novoDescarte, acaoPreventiva: e.target.value})}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
+                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none resize-none"
                 />
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+              <div className="pt-2 border-t border-slate-100 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setMostrarModalNovoDescarte(false)}
@@ -644,7 +665,7 @@ export default function DescartePage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs shadow-2xs cursor-pointer"
+                  className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs shadow-2xs cursor-pointer active:scale-98 transition-transform"
                 >
                   Salvar Descarte
                 </button>

@@ -40,7 +40,7 @@ export default function Header({ onToggleSidebar, sidebarOpen }) {
 
   return (
     <>
-      <header className="h-16 bg-white border-b border-[#ffefd6] px-3 sm:px-6 md:px-8 flex items-center justify-between shadow-2xs relative z-30">
+      <header className="sticky top-0 z-40 shrink-0 h-16 bg-white/95 backdrop-blur-md border-b border-[#ffefd6] px-3 sm:px-6 md:px-8 flex items-center justify-between shadow-xs">
         {/* Botão de Alternar Menu Lateral + Data do Dia */}
         <div className="flex items-center gap-3">
           <button
