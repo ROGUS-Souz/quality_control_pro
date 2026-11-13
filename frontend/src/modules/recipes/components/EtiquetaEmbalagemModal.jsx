@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { X, Printer, Barcode, ShieldAlert, Sparkles, Building2, SlidersHorizontal, Info, Check } from 'lucide-react';
 import TabelaNutricionalAnvisa from './TabelaNutricionalAnvisa';
+import LupaAnvisaOficial from './LupaAnvisaOficial';
 
 /**
  * Modal de Emissão & Impressão de Etiqueta Adesiva de Validade & Rótulo RDC 429/727
@@ -211,6 +212,19 @@ export default function EtiquetaEmbalagemModal({
                 <span className="text-[10px] font-mono">LOTE: <strong>{new Date().toISOString().slice(2, 10).replace(/-/g, '')}-A</strong></span>
               </div>
             </div>
+
+            {/* Rotulagem Frontal Oficial ANVISA (Metade Superior do Painel - IN 75/2020) */}
+            {receita.lupaRotulagem && (receita.lupaRotulagem.altoAcucar || receita.lupaRotulagem.altoGorduraSaturada || receita.lupaRotulagem.altoSodio) && (
+              <div className="py-1.5 flex justify-center border-y border-dashed border-slate-300 my-1 bg-white">
+                <LupaAnvisaOficial
+                  altoAcucar={receita.lupaRotulagem.altoAcucar}
+                  altoGorduraSaturada={receita.lupaRotulagem.altoGorduraSaturada}
+                  altoSodio={receita.lupaRotulagem.altoSodio}
+                  permitirAlternar={false}
+                  formato="auto"
+                />
+              </div>
+            )}
 
             {/* Datas Críticas de Validade e Conservação */}
             <div className="grid grid-cols-2 gap-2 p-2 bg-slate-50 border border-slate-300 rounded text-[11px] font-semibold">

@@ -44,6 +44,7 @@ import {
 } from '../data/tabelasNutricionais';
 
 import TabelaNutricionalAnvisa from '../components/TabelaNutricionalAnvisa';
+import LupaAnvisaOficial from '../components/LupaAnvisaOficial';
 import GraficoMargensCMV from '../components/GraficoMargensCMV';
 import EtiquetaEmbalagemModal from '../components/EtiquetaEmbalagemModal';
 import BancoInsumosTab from '../components/BancoInsumosTab';
@@ -2399,17 +2400,14 @@ export default function FichasTecnicasPage() {
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[#ff9d0a] flex items-center gap-1">
                         <Sparkles size={12} /> Prévia da Informação Nutricional (RDC 429/20)
                       </span>
-                      <div className="flex gap-1.5">
-                        {nutricaoCalculada.lupaRotulagem.altoSodio && (
-                          <span className="bg-black border border-white text-[8px] font-black px-1.5 py-0.5 rounded">
-                            ALTO EM SÓDIO
-                          </span>
-                        )}
-                        {nutricaoCalculada.lupaRotulagem.altoGorduraSaturada && (
-                          <span className="bg-black border border-white text-[8px] font-black px-1.5 py-0.5 rounded">
-                            ALTO EM GORD. SATURADA
-                          </span>
-                        )}
+                      <div className="scale-75 origin-right">
+                        <LupaAnvisaOficial
+                          altoAcucar={nutricaoCalculada.lupaRotulagem.altoAcucar}
+                          altoGorduraSaturada={nutricaoCalculada.lupaRotulagem.altoGorduraSaturada}
+                          altoSodio={nutricaoCalculada.lupaRotulagem.altoSodio}
+                          permitirAlternar={false}
+                          formato="horizontal"
+                        />
                       </div>
                     </div>
 

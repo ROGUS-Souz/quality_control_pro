@@ -8,6 +8,7 @@ import {
   CheckCircle2, 
   Info 
 } from 'lucide-react';
+import LupaAnvisaOficial from './LupaAnvisaOficial';
 
 /**
  * Componente oficial de Tabela Nutricional & Lupa Frontal (FOPL)
@@ -130,68 +131,18 @@ export default function TabelaNutricionalAnvisa({
               <span className="w-2 h-2 rounded-full bg-black"></span>
               Rotulagem Nutricional Frontal Obrigatória (IN 75/2020 • Padrão Oficial Preto e Branco)
             </span>
-
-            <div className="flex items-center gap-2 text-[10px]">
-              <span className="text-slate-500 font-semibold">Formato da Lupa:</span>
-              <button
-                type="button"
-                onClick={() => setOrientacaoLupa(orientacaoLupa === 'horizontal' ? 'vertical' : 'horizontal')}
-                className="font-bold text-[#b86e00] hover:underline cursor-pointer bg-amber-50 px-2 py-0.5 rounded border border-amber-200"
-              >
-                {orientacaoLupa === 'horizontal' ? 'Horizontal (Alternar p/ Vertical)' : 'Vertical (Alternar p/ Horizontal)'}
-              </button>
-            </div>
+            <span className="text-[10px] text-slate-400 font-medium">
+              Gabarito Oficial Anexo XVII
+            </span>
           </div>
 
-          <div className="flex justify-center py-1">
-            {/* Símbolo Oficial da Lupa ANVISA (Fundo Estritamente Branco, Contorno Preto 100% K - Sem cores secundárias) */}
-            <div 
-              className={`bg-white text-black p-2.5 rounded-lg border-2 border-black inline-flex shadow-xs select-none ${
-                orientacaoLupa === 'horizontal' 
-                  ? 'flex-row items-center gap-3.5' 
-                  : 'flex-col items-center gap-2'
-              }`}
-            >
-              {/* Bloco da Lupa com texto ALTO EM */}
-              <div 
-                className={`flex items-center gap-1.5 font-black text-xs tracking-tight uppercase ${
-                  orientacaoLupa === 'horizontal' 
-                    ? 'border-r-2 border-black pr-3' 
-                    : 'border-b-2 border-black pb-1.5 w-full justify-center'
-                }`}
-              >
-                <svg className="w-5 h-5 shrink-0 text-black stroke-[3]" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                  <circle cx="10.5" cy="10.5" r="6.5" />
-                  <line x1="21" y1="21" x2="15.5" y2="15.5" />
-                </svg>
-                <span className="font-extrabold text-[12px] tracking-tight">ALTO EM</span>
-              </div>
-
-              {/* Nutrientes em Destaque conforme Anexo XVII da IN 75/2020 */}
-              <div 
-                className={`flex ${
-                  orientacaoLupa === 'horizontal' 
-                    ? 'flex-row items-center gap-1.5' 
-                    : 'flex-col items-stretch gap-1 w-full'
-                } text-center font-black text-[10px] uppercase`}
-              >
-                {lupaRotulagem.altoAcucar && (
-                  <span className="bg-black text-white px-2 py-1 rounded-[3px] border border-black font-extrabold tracking-wide">
-                    AÇÚCAR ADICIONADO
-                  </span>
-                )}
-                {lupaRotulagem.altoGorduraSaturada && (
-                  <span className="bg-black text-white px-2 py-1 rounded-[3px] border border-black font-extrabold tracking-wide">
-                    GORDURA SATURADA
-                  </span>
-                )}
-                {lupaRotulagem.altoSodio && (
-                  <span className="bg-black text-white px-2 py-1 rounded-[3px] border border-black font-extrabold tracking-wide">
-                    SÓDIO
-                  </span>
-                )}
-              </div>
-            </div>
+          <div className="flex justify-center py-2 overflow-x-auto">
+            <LupaAnvisaOficial
+              altoAcucar={lupaRotulagem.altoAcucar}
+              altoGorduraSaturada={lupaRotulagem.altoGorduraSaturada}
+              altoSodio={lupaRotulagem.altoSodio}
+              permitirAlternar={true}
+            />
           </div>
 
           <p className="text-[10px] text-center text-slate-500">
