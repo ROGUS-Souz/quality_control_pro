@@ -10,13 +10,14 @@ import {
   ChevronDown,
   ChefHat,
   Award,
-  Building2
+  Building2,
+  LogOut
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
 export default function Header({ onToggleSidebar, sidebarOpen }) {
-  const { user, roleAtiva, alternarPerfil, perfisDisponiveis, activeRestaurant } = useAuth();
+  const { user, roleAtiva, alternarPerfil, perfisDisponiveis, activeRestaurant, logout } = useAuth();
   const [menuPerfilAberto, setMenuPerfilAberto] = useState(false);
   const navigate = useNavigate();
 
@@ -169,6 +170,19 @@ export default function Header({ onToggleSidebar, sidebarOpen }) {
           >
             <Bell size={18} />
             <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-rose-500 rounded-full" />
+          </button>
+
+          {/* Trocar de Conta / Tela 3D Inicial */}
+          <button 
+            type="button"
+            onClick={() => {
+              logout();
+              navigate('/login');
+            }}
+            title="Sair para a Tela Inicial 3D"
+            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+          >
+            <LogOut size={17} />
           </button>
         </div>
       </header>

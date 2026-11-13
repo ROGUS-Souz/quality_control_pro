@@ -20,6 +20,8 @@ import FichasTecnicasPage from './modules/recipes/pages/FichasTecnicasPage';
 import DocumentosPage from './modules/documents/pages/DocumentosPage';
 import DescartePage from './modules/checklists/pages/DescartePage';
 import RendimentoProteinasPage from './modules/recipes/pages/RendimentoProteinasPage';
+import SimuladorFiscalizacaoPage from './modules/audit/pages/SimuladorFiscalizacaoPage';
+import LoginPage from './pages/LoginPage';
 
 // Redirecionador Inteligente baseado no Perfil Ativo
 function HomeRedirect() {
@@ -38,6 +40,9 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          {/* Tela de Login 3D Independente */}
+          <Route path="/login" element={<LoginPage />} />
+
           <Route path="/" element={<Layout />}>
             {/* Rota inicial com redirecionamento dinâmico conforme perfil */}
             <Route index element={<HomeRedirect />} />
@@ -45,6 +50,7 @@ export default function App() {
             {/* 1. Dashboards Especializados */}
             <Route path="dashboard-gestao" element={<DashboardGestaoPage />} />
             <Route path="dashboard-qualidade" element={<DashboardQualidadePage />} />
+            <Route path="simulador-fiscalizacao" element={<SimuladorFiscalizacaoPage />} />
 
             {/* 2. Rotinas Oficiais de Qualidade Sanitária */}
             <Route path="checklists/equipamentos" element={<EquipamentosChecklistPage />} />

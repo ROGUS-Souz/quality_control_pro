@@ -10,6 +10,7 @@ import {
   UserCheck
 } from 'lucide-react';
 import EvidenceUploader from '../components/EvidenceUploader';
+import CalibracaoEquipamentosCard from '../components/CalibracaoEquipamentosCard';
 
 export default function EquipamentosChecklistPage() {
   const [currentDate] = useState(new Date().toLocaleDateString('pt-BR', {
@@ -403,6 +404,9 @@ export default function EquipamentosChecklistPage() {
           </button>
         </div>
       </form>
+
+      {/* Card Oficial de Calibração Metrológica */}
+      <CalibracaoEquipamentosCard />
     </div>
   );
 }

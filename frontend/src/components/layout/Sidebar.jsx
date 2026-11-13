@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { 
   ClipboardCheck, 
   Thermometer, 
@@ -14,6 +14,7 @@ import {
   LogOut,
   X,
   ShieldCheck,
+  ShieldAlert,
   Utensils,
   TrendingUp,
   Award,
@@ -24,7 +25,8 @@ import {
 import { useAuth } from '../../context/AuthContext';
 
 export default function Sidebar({ isOpen, onClose }) {
-  const { user, roleAtiva, activeRestaurant } = useAuth();
+  const navigate = useNavigate();
+  const { user, roleAtiva, activeRestaurant, logout } = useAuth();
   const [dashboardsOpen, setDashboardsOpen] = useState(true);
   const [checklistsOpen, setChecklistsOpen] = useState(true);
   const [gestaoOpen, setGestaoOpen] = useState(true);
@@ -125,6 +127,14 @@ export default function Sidebar({ isOpen, onClose }) {
                     <NavLink to="/dashboard-qualidade" className={subNavItemClass} onClick={onClose}>
                       <Award size={16} className="text-emerald-600" />
                       <span>Qualidade Sanitária (RT)</span>
+                    </NavLink>
+                  )}
+
+                  {/* Simulador de Fiscalização Sanitária (Disponível para Nutricionista e Gestor) */}
+                  {(isNutri || isGestor) && (
+                    <NavLink to="/simulador-fiscalizacao" className={subNavItemClass} onClick={onClose}>
+                      <ShieldAlert size={16} className="text-amber-500" />
+                      <span>Simulador de Fiscalização</span>
                     </NavLink>
                   )}
                 </div>
@@ -258,7 +268,13 @@ export default function Sidebar({ isOpen, onClose }) {
             </div>
           </div>
           <button 
-            title="Sair do sistema"
+            type="button"
+            onClick={() => {
+              logout();
+              onClose();
+              navigate('/login');
+            }}
+            title="Sair do sistema / Trocar de conta"
             className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
           >
             <LogOut size={16} />

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
+import CalibracaoEquipamentosCard from '../../checklists/components/CalibracaoEquipamentosCard';
 
 export default function DashboardQualidadePage() {
   const { activeRestaurant, user } = useAuth();
@@ -310,6 +311,9 @@ export default function DashboardQualidadePage() {
           </div>
         </div>
       </div>
+
+      {/* Seção Interativa de Calibração Metrológica Obrigatória */}
+      <CalibracaoEquipamentosCard />
 
       {/* Seção 3: Saúde dos Manipuladores (ASOs) & Controle de Óleo */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
