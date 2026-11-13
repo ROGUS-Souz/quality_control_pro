@@ -23,9 +23,9 @@ export function IconeLupaAnvisa({ className = "w-5 h-5" }) {
       strokeLinejoin="round"
     >
       {/* Lente da Lupa */}
-      <circle cx="13" cy="9.5" r="5.5" stroke="currentColor" fill="white" strokeWidth="2.5" />
-      {/* Haste inclinada a 45 graus sólida */}
-      <path d="M9 13.5L3.5 19L5 20.5L10.5 15" fill="black" stroke="black" strokeWidth="1" />
+      <circle cx="13.5" cy="9" r="5.5" stroke="currentColor" fill="white" strokeWidth="2.5" />
+      {/* Haste inclinada a 45 graus sólida com ponta arredondada */}
+      <path d="M9.5 13 L4.2 18.3 C3.6 18.9 3.6 19.9 4.2 20.5 C4.8 21.1 5.8 21.1 6.4 20.5 L11.7 15.2 Z" fill="black" stroke="none" />
     </svg>
   );
 }

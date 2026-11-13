@@ -985,7 +985,6 @@ export default function FichasTecnicasPage() {
   };
 
   const [cardLegendaExpandido, setCardLegendaExpandido] = useState(true);
-  const [abaLegendaAtiva, setAbaLegendaAtiva] = useState('todos'); // 'todos' | 'alergenos' | 'pops' | 'custos'
 
   const categoriasDisponiveis = [
     { id: 'todos', nome: 'Ver Tudo', cor: 'bg-slate-100 text-slate-800 border-slate-300' },
@@ -1041,63 +1040,28 @@ export default function FichasTecnicasPage() {
       </div>
 
       {/* ========================================================================= */}
-      {/* CARD CONSOLIDADO DE LEGENDAS & PARÂMETROS REGULAMENTARES */}
-      {/* Posicionado no topo, logo abaixo da legislação (Conforme solicitado) */}
+      {/* CARD CONSOLIDADO DE ALÉRGENOS & ROTULAGEM MANDATÓRIA (RDC 727/22 & LEI 10.674/03) */}
       {/* ========================================================================= */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-50 text-[#b86e00] flex items-center justify-center font-bold border border-amber-200">
+            <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center font-bold border border-rose-200">
               <BookOpen size={19} />
             </div>
             <div>
               <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                Guia Oficial de Legendas: Alérgenos & Fórmulas Operacionais
-                <span className="text-[10px] font-bold text-amber-800 bg-amber-100/70 px-2 py-0.5 rounded-full border border-amber-200">
-                  RDC 727 • Pesos & Fórmulas
+                Guia Oficial de Alérgenos & Rotulagem Mandatória
+                <span className="text-[10px] font-bold text-rose-800 bg-rose-100/70 px-2 py-0.5 rounded-full border border-rose-200">
+                  RDC 727/22 • Lei 10.674/03
                 </span>
               </h3>
               <p className="text-[11px] text-slate-500">
-                {isManipulador 
-                  ? 'Guia prático para a cozinha: identificação rápida de alérgenos e pesos operacionais (PB, PL, FC e FCc)'
-                  : 'Padrões regulamentares de rotulagem (RDC 727), alérgenos diretos e fórmulas gastronômicas de precisão'
-                }
+                Padrões regulamentares de declaração de alérgenos diretos, glúten e rotulagem para segurança alimentar
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Seletor de visualização interna */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
-              <button
-                type="button"
-                onClick={() => setAbaLegendaAtiva('todos')}
-                className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
-                  abaLegendaAtiva === 'todos' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Todas
-              </button>
-              <button
-                type="button"
-                onClick={() => setAbaLegendaAtiva('alergenos')}
-                className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
-                  abaLegendaAtiva === 'alergenos' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Alérgenos (RDC 727)
-              </button>
-              <button
-                type="button"
-                onClick={() => setAbaLegendaAtiva('custos')}
-                className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
-                  abaLegendaAtiva === 'custos' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {isManipulador ? 'Pesos (PB/PL/FC/FCc)' : 'Custos & Fatores'}
-              </button>
-            </div>
-
             <button
               type="button"
               onClick={() => setCardLegendaExpandido(!cardLegendaExpandido)}
@@ -1111,168 +1075,100 @@ export default function FichasTecnicasPage() {
 
         {cardLegendaExpandido && (
           <div className="space-y-4 animate-fadeIn">
-            {/* SEÇÃO 1: ALÉRGENOS & RÓTULO (RDC 727/22 & LEI 10.674/03) */}
-            {(abaLegendaAtiva === 'todos' || abaLegendaAtiva === 'alergenos') && (
-              <div className="p-3.5 bg-rose-50/40 rounded-xl border border-rose-200/80 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black uppercase tracking-wider text-rose-900 flex items-center gap-1.5">
-                    <AlertTriangle size={14} className="text-rose-600" />
-                    1. Badges Diretos de Alérgenos (RDC ANVISA 727/2022 & Lei 10.674/2003)
-                  </span>
-                  <span className="text-[10px] font-bold text-rose-800 bg-white px-2 py-0.5 rounded border border-rose-200">
-                    Alerta de Segurança Alimentar
-                  </span>
-                </div>
-
-                {/* Badges de Selos com Cores Oficiais */}
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-                  <div className="bg-white p-2.5 rounded-lg border border-rose-200 flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-rose-600 text-white font-black text-[9px] flex items-center justify-center shrink-0">
-                      G
-                    </span>
-                    <div>
-                      <strong className="block text-[11px] text-rose-950 font-extrabold leading-tight">CONTÉM GLÚTEN</strong>
-                      <span className="text-[9px] text-slate-500 block">Trigo, centeio, cevada, aveia</span>
-                    </div>
-                  </div>
-
-                  <div className="bg-white p-2.5 rounded-lg border border-emerald-200 flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-emerald-600 text-white font-black text-[8px] flex items-center justify-center shrink-0">
-                      NCG
-                    </span>
-                    <div>
-                      <strong className="block text-[11px] text-emerald-950 font-extrabold leading-tight">NÃO CONTÉM GLÚTEN</strong>
-                      <span className="text-[9px] text-slate-500 block">Isento e sem contato cruzado</span>
-                    </div>
-                  </div>
-
-                  <div className="bg-white p-2.5 rounded-lg border border-blue-200 flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-blue-600 text-white font-black text-[9px] flex items-center justify-center shrink-0">
-                      L
-                    </span>
-                    <div>
-                      <strong className="block text-[11px] text-blue-950 font-extrabold leading-tight">CONTÉM LACTOSE</strong>
-                      <span className="text-[9px] text-slate-500 block">Leite e derivados (≥ 100mg/100g)</span>
-                    </div>
-                  </div>
-
-                  <div className="bg-white p-2.5 rounded-lg border border-emerald-200 flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[8px] flex items-center justify-center shrink-0 border border-emerald-300">
-                      NCL
-                    </span>
-                    <div>
-                      <strong className="block text-[11px] text-emerald-900 font-extrabold leading-tight">NÃO CONTÉM LACTOSE</strong>
-                      <span className="text-[9px] text-slate-500 block">Teor ≤ 10mg/100g ou ausência</span>
-                    </div>
-                  </div>
-
-                  <div className="bg-white p-2.5 rounded-lg border border-amber-200 flex items-center gap-2 col-span-2 sm:col-span-1">
-                    <span className="w-5 h-5 rounded-full bg-amber-500 text-white font-black text-[8px] flex items-center justify-center shrink-0">
-                      PC
-                    </span>
-                    <div>
-                      <strong className="block text-[11px] text-amber-950 font-extrabold leading-tight">PODE CONTER</strong>
-                      <span className="text-[9px] text-slate-500 block">Contato cruzado involuntário</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Badges de Grupos de Alérgenos Diretos */}
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {[
-                    { sigla: 'CRUST', nome: 'Crustáceos (Camarão, Lagosta, Siri)' },
-                    { sigla: 'PEIX', nome: 'Peixes (Salmão, Atum, Tilápia)' },
-                    { sigla: 'OVO', nome: 'Ovos e Derivados' },
-                    { sigla: 'AMEND', nome: 'Amendoim' },
-                    { sigla: 'SOJA', nome: 'Soja e Derivados' },
-                    { sigla: 'CAST', nome: 'Castanhas, Nozes, Pistaches, Amêndoas' }
-                  ].map((al, idx) => (
-                    <span key={idx} className="bg-white px-2 py-1 rounded-md border border-rose-200 text-[10px] text-rose-950 font-bold flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-rose-500"></span>
-                      {al.nome}
-                    </span>
-                  ))}
-                </div>
-
-                {/* Texto Regulamentar Exibido Apenas para Nutricionista e Gestor */}
-                {!isManipulador && (
-                  <div className="bg-white p-2.5 rounded-lg border border-rose-100 text-[10px] space-y-1">
-                    <span className="font-extrabold text-rose-900 block uppercase">
-                      18 Alérgenos de Declaração Mandatória (RDC 727/2022 Anexo):
-                    </span>
-                    <p className="text-slate-600 leading-relaxed font-medium">
-                      Trigo, Centeio, Cevada, Aveia e suas estirpes hibridizadas • Crustáceos • Ovos • Peixes • Amendoim • Soja • Leites de todas as espécies de mamíferos • Amêndoa • Avelãs • Castanha-de-caju • Castanha-do-brasil • Macadâmias • Nozes • Pecãs • Pistaches • Pinoli • Castanhas • Látex natural.
-                    </p>
-                  </div>
-                )}
+            {/* ALÉRGENOS & RÓTULO (RDC 727/22 & LEI 10.674/03) */}
+            <div className="p-3.5 bg-rose-50/40 rounded-xl border border-rose-200/80 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-rose-900 flex items-center gap-1.5">
+                  <AlertTriangle size={14} className="text-rose-600" />
+                  Declarações Mandatórias de Alérgenos & Glúten (RDC ANVISA 727/2022 & Lei 10.674/2003)
+                </span>
+                <span className="text-[10px] font-bold text-rose-800 bg-white px-2 py-0.5 rounded border border-rose-200">
+                  Alerta de Segurança Alimentar
+                </span>
               </div>
-            )}
 
-            {/* SEÇÃO 2: PESOS OPERACIONAIS & ENGENHARIA DE CUSTOS */}
-            {(abaLegendaAtiva === 'todos' || abaLegendaAtiva === 'custos') && (
-              <div className="p-3.5 bg-blue-50/40 rounded-xl border border-blue-200/80 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black uppercase tracking-wider text-blue-950 flex items-center gap-1.5">
-                    <DollarSign size={14} className="text-blue-600" />
-                    {isManipulador 
-                      ? '2. Legenda de Pesos Operacionais da Cozinha (PB, PL, FC e FCc)'
-                      : '2. Legenda de Engenharia de Custos, Fatores & Métricas Gastronômicas'
-                    }
+              {/* Badges de Selos com Cores Oficiais */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                <div className="bg-white p-2.5 rounded-lg border border-rose-200 flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-full bg-rose-600 text-white font-black text-[9px] flex items-center justify-center shrink-0">
+                    G
                   </span>
-                  <span className="text-[10px] font-bold text-blue-800 bg-white px-2 py-0.5 rounded border border-blue-200">
-                    Fórmulas de Rendimento
-                  </span>
+                  <div>
+                    <strong className="block text-[11px] text-rose-950 font-extrabold leading-tight">CONTÉM GLÚTEN</strong>
+                    <span className="text-[9px] text-slate-500 block">Trigo, centeio, cevada, aveia</span>
+                  </div>
                 </div>
 
-                <div className={`grid grid-cols-2 sm:grid-cols-4 ${isManipulador ? 'lg:grid-cols-4' : 'lg:grid-cols-7'} gap-2 text-xs`}>
-                  <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                    <span className="text-[10px] font-bold text-[#b86e00] uppercase block">PB</span>
-                    <strong className="text-slate-900 text-[11px] block">Peso Bruto</strong>
-                    <span className="text-[9px] text-slate-500 block mt-0.5">Alimento in natura como comprado e recebido com cascas, ossos ou gordura.</span>
+                <div className="bg-white p-2.5 rounded-lg border border-emerald-200 flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-full bg-emerald-600 text-white font-black text-[8px] flex items-center justify-center shrink-0">
+                    NCG
+                  </span>
+                  <div>
+                    <strong className="block text-[11px] text-emerald-950 font-extrabold leading-tight">NÃO CONTÉM GLÚTEN</strong>
+                    <span className="text-[9px] text-slate-500 block">Isento e sem contato cruzado</span>
                   </div>
+                </div>
 
-                  <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                    <span className="text-[10px] font-bold text-emerald-600 uppercase block">PL</span>
-                    <strong className="text-slate-900 text-[11px] block">Peso Líquido</strong>
-                    <span className="text-[9px] text-slate-500 block mt-0.5">Alimento limpo pronto para o preparo, após a retirada de todas as aparas.</span>
+                <div className="bg-white p-2.5 rounded-lg border border-blue-200 flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-full bg-blue-600 text-white font-black text-[9px] flex items-center justify-center shrink-0">
+                    L
+                  </span>
+                  <div>
+                    <strong className="block text-[11px] text-blue-950 font-extrabold leading-tight">CONTÉM LACTOSE</strong>
+                    <span className="text-[9px] text-slate-500 block">Leite e derivados (≥ 100mg/100g)</span>
                   </div>
+                </div>
 
-                  <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                    <span className="text-[10px] font-bold text-indigo-600 uppercase block">FC</span>
-                    <strong className="text-slate-900 text-[11px] block">Fator de Correção</strong>
-                    <span className="text-[9px] text-slate-500 block mt-0.5">Fórmula: <strong>PB ÷ PL</strong> (Sempre &ge; 1,00; mede o índice de aparas/limpeza).</span>
+                <div className="bg-white p-2.5 rounded-lg border border-emerald-200 flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[8px] flex items-center justify-center shrink-0 border border-emerald-300">
+                    NCL
+                  </span>
+                  <div>
+                    <strong className="block text-[11px] text-emerald-900 font-extrabold leading-tight">NÃO CONTÉM LACTOSE</strong>
+                    <span className="text-[9px] text-slate-500 block">Teor ≤ 10mg/100g ou ausência</span>
                   </div>
+                </div>
 
-                  <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                    <span className="text-[10px] font-bold text-purple-600 uppercase block">FCc</span>
-                    <strong className="text-slate-900 text-[11px] block">Fator de Cocção</strong>
-                    <span className="text-[9px] text-slate-500 block mt-0.5">Fórmula: <strong>Peso Cozido ÷ PL</strong> (Mede ganho ou perda de peso na cocção).</span>
+                <div className="bg-white p-2.5 rounded-lg border border-amber-200 flex items-center gap-2 col-span-2 sm:col-span-1">
+                  <span className="w-5 h-5 rounded-full bg-amber-500 text-white font-black text-[8px] flex items-center justify-center shrink-0">
+                    PC
+                  </span>
+                  <div>
+                    <strong className="block text-[11px] text-amber-950 font-extrabold leading-tight">PODE CONTER</strong>
+                    <span className="text-[9px] text-slate-500 block">Contato cruzado involuntário</span>
                   </div>
-
-                  {!isManipulador && (
-                    <>
-                      <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Part. %</span>
-                        <strong className="text-slate-900 text-[11px] block">% Participação</strong>
-                        <span className="text-[9px] text-slate-500 block mt-0.5">Fórmula: (PB Insumo ÷ PB Total) × 100.</span>
-                      </div>
-
-                      <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Custo Prop.</span>
-                        <strong className="text-slate-900 text-[11px] block">Custo Proporcional</strong>
-                        <span className="text-[9px] text-slate-500 block mt-0.5">Fórmula: PB × Custo Unitário do Insumo.</span>
-                      </div>
-
-                      <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">CMV Teórico</span>
-                        <strong className="text-slate-900 text-[11px] block">Custo Mercadoria</strong>
-                        <span className="text-[9px] text-slate-500 block mt-0.5">Fórmula: (Custo Insumos ÷ Preço Venda) × 100.</span>
-                      </div>
-                    </>
-                  )}
                 </div>
               </div>
-            )}
+
+              {/* Badges de Grupos de Alérgenos Diretos */}
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {[
+                  { sigla: 'CRUST', nome: 'Crustáceos (Camarão, Lagosta, Siri)' },
+                  { sigla: 'PEIX', nome: 'Peixes (Salmão, Atum, Tilápia)' },
+                  { sigla: 'OVO', nome: 'Ovos e Derivados' },
+                  { sigla: 'AMEND', nome: 'Amendoim' },
+                  { sigla: 'SOJA', nome: 'Soja e Derivados' },
+                  { sigla: 'CAST', nome: 'Castanhas, Nozes, Pistaches, Amêndoas' }
+                ].map((al, idx) => (
+                  <span key={idx} className="bg-white px-2 py-1 rounded-md border border-rose-200 text-[10px] text-rose-950 font-bold flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-rose-500"></span>
+                    {al.nome}
+                  </span>
+                ))}
+              </div>
+
+              {/* Texto Regulamentar Exibido Apenas para Nutricionista e Gestor */}
+              {!isManipulador && (
+                <div className="bg-white p-2.5 rounded-lg border border-rose-100 text-[10px] space-y-1">
+                  <span className="font-extrabold text-rose-900 block uppercase">
+                    18 Alérgenos de Declaração Mandatória (RDC 727/2022 Anexo):
+                  </span>
+                  <p className="text-slate-600 leading-relaxed font-medium">
+                    Trigo, Centeio, Cevada, Aveia e suas estirpes hibridizadas • Crustáceos • Ovos • Peixes • Amendoim • Soja • Leites de todas as espécies de mamíferos • Amêndoa • Avelãs • Castanha-de-caju • Castanha-do-brasil • Macadâmias • Nozes • Pecãs • Pistaches • Pinoli • Castanhas • Látex natural.
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -1606,6 +1502,40 @@ export default function FichasTecnicasPage() {
                       </div>
                     </div>
 
+                    {/* Micro-Legenda Operacional Discreta ao Abrir a Ficha Técnica */}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2 px-3.5 bg-[#faf8f5] border border-slate-200/90 rounded-xl text-[11px] text-slate-600 shadow-2xs">
+                      <span className="font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-1.5 shrink-0">
+                        <Scale size={13} className="text-[#b86e00]" /> Legenda de Pesos & Fatores:
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <strong className="text-[#b86e00] font-black">PB:</strong> Peso Bruto (como comprado c/ aparas)
+                      </span>
+                      <span className="text-slate-300 hidden sm:inline">•</span>
+                      <span className="inline-flex items-center gap-1">
+                        <strong className="text-emerald-700 font-black">PL:</strong> Peso Líquido (aproveitado limpo)
+                      </span>
+                      <span className="text-slate-300 hidden sm:inline">•</span>
+                      <span className="inline-flex items-center gap-1">
+                        <strong className="text-indigo-700 font-black">FC:</strong> Fator de Correção (<span className="font-mono text-slate-500">PB ÷ PL</span>)
+                      </span>
+                      <span className="text-slate-300 hidden sm:inline">•</span>
+                      <span className="inline-flex items-center gap-1">
+                        <strong className="text-purple-700 font-black">FCc:</strong> Fator de Cocção (<span className="font-mono text-slate-500">Cozido ÷ PL</span>)
+                      </span>
+                      {!isManipulador && (
+                        <>
+                          <span className="text-slate-300 hidden sm:inline">•</span>
+                          <span className="inline-flex items-center gap-1">
+                            <strong className="text-slate-700 font-black">Part. %:</strong> % no peso total
+                          </span>
+                          <span className="text-slate-300 hidden sm:inline">•</span>
+                          <span className="inline-flex items-center gap-1">
+                            <strong className="text-slate-700 font-black">CMV:</strong> Custo Insumos ÷ Preço Venda
+                          </span>
+                        </>
+                      )}
+                    </div>
+
                     {/* ============================================================== */}
                     {/* SUB-ABA 1: FICHA GERENCIAL & CUSTOS (FC / PB / PL / CMV) */}
                     {/* ============================================================== */}
@@ -1769,6 +1699,66 @@ export default function FichasTecnicasPage() {
                             <span className="text-[10px] text-slate-500 block pt-1 border-t border-slate-200/50">
                               {receita.instrucoesArmazenamento}
                             </span>
+                          </div>
+                        </div>
+
+                        {/* Tabela de Pesagem dos Insumos da Cozinha (PB e PL para Manipulação) */}
+                        <div className="border border-slate-200/80 rounded-xl overflow-hidden bg-white shadow-2xs">
+                          <div className="bg-[#faf8f5] px-3.5 py-2.5 border-b border-slate-200 flex items-center justify-between">
+                            <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                              <Scale size={14} className="text-[#b86e00]" /> Insumos & Pesagens para Preparo (Cozinha)
+                            </span>
+                            <span className="text-[10px] text-slate-500 font-medium">
+                              PB = Peso Bruto (como comprado) • PL = Peso Líquido (após limpeza)
+                            </span>
+                          </div>
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-left text-xs divide-y divide-slate-200">
+                              <thead className="bg-[#faf8f5] text-slate-600 font-bold uppercase text-[10px] tracking-wider">
+                                <tr>
+                                  <th className="py-2.5 px-3">Ingrediente</th>
+                                  <th className="py-2.5 px-2 text-center">Peso Bruto (PB)</th>
+                                  <th className="py-2.5 px-2 text-center">Peso Líquido (PL)</th>
+                                  <th className="py-2.5 px-2 text-center">Fator Correção (FC)</th>
+                                  <th className="py-2.5 px-3 text-left">Alérgenos / Glúten</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100 bg-white">
+                                {receita.ingredientes.map((ing, idx) => (
+                                  <tr key={idx} className="hover:bg-slate-50/50">
+                                    <td className="py-2.5 px-3 font-bold text-slate-800">
+                                      {ing.nome}
+                                    </td>
+                                    <td className="py-2.5 px-2 text-center font-medium text-slate-600">
+                                      {ing.pesoBruto} {ing.unidade}
+                                    </td>
+                                    <td className="py-2.5 px-2 text-center font-bold text-emerald-800">
+                                      {ing.pesoLiquido} {ing.unidade}
+                                    </td>
+                                    <td className="py-2.5 px-2 text-center">
+                                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                        ing.fatorCorrecao > 1.20 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
+                                      }`}>
+                                        {ing.fatorCorrecao.toFixed(2)}
+                                      </span>
+                                    </td>
+                                    <td className="py-2.5 px-3 text-[10px]">
+                                      <div className="flex items-center gap-1">
+                                        {ing.contemGluten && (
+                                          <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-black text-[9px]">GLÚTEN</span>
+                                        )}
+                                        {ing.contemLactose && (
+                                          <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-black text-[9px]">LACTOSE</span>
+                                        )}
+                                        {!ing.contemGluten && !ing.contemLactose && (
+                                          <span className="text-slate-400 font-medium">Sem alérgenos</span>
+                                        )}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
                           </div>
                         </div>
 
