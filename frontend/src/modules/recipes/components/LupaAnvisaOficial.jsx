@@ -4,10 +4,12 @@ import React, { useState } from 'react';
  * Componente Oficial da Lupa Frontal ANVISA (FOPL)
  * Conforme RDC nº 429/2020 e Instrução Normativa (IN) nº 75/2020 - Anexo XVII
  * 
- * Regras Estritas da Anvisa:
- * - Estritamente Preto e Branco (100% K sobre fundo branco).
- * - Símbolo da lupa em vetor com texto "ALTO EM" em caixa alta sobre fundo branco.
- * - Nutrientes em retângulos pretos sólidos com texto branco em negativo.
+ * Padrão Geométrico Oficial:
+ * - A Lupa fica posicionada no canto superior esquerdo da moldura.
+ * - O contorno do bloco "ALTO EM" abraça a parte interna da lente e do cabo,
+ *   fazendo com que a lupa forme o canto superior esquerdo externo.
+ * - Tipografia estrita: Arial Narrow Bold (900), 100% K sobre fundo branco.
+ * - Nutrientes em blocos pretos sólidos com texto branco em negativo.
  * - Suporta formatações: Linear Horizontal, Empilhado Vertical, Grid 2x2 e Degrau (L-Shape).
  */
 
@@ -18,14 +20,14 @@ export function IconeLupaAnvisa({ className = "w-5 h-5" }) {
       viewBox="0 0 24 24" 
       fill="none" 
       stroke="currentColor" 
-      strokeWidth="2.5"
+      strokeWidth="2.2"
       strokeLinecap="round" 
       strokeLinejoin="round"
     >
       {/* Lente da Lupa */}
-      <circle cx="13.5" cy="9" r="5.5" stroke="currentColor" fill="white" strokeWidth="2.5" />
+      <circle cx="14" cy="9.5" r="5.5" stroke="currentColor" fill="white" strokeWidth="2.2" />
       {/* Haste inclinada a 45 graus sólida com ponta arredondada */}
-      <path d="M9.5 13 L4.2 18.3 C3.6 18.9 3.6 19.9 4.2 20.5 C4.8 21.1 5.8 21.1 6.4 20.5 L11.7 15.2 Z" fill="black" stroke="none" />
+      <line x1="10" y1="13.5" x2="4" y2="19.5" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
     </svg>
   );
 }
@@ -38,7 +40,7 @@ export default function LupaAnvisaOficial({
   permitirAlternar = true,
   className = ''
 }) {
-  // Lista dos nutrientes ativados
+  // Lista dos nutrientes ativados na ordem oficial ANVISA
   const nutrientesAtivos = [];
   if (altoAcucar) {
     nutrientesAtivos.push({
@@ -67,7 +69,7 @@ export default function LupaAnvisaOficial({
   // Estado interno para alternar entre formatos caso permitido
   const [formatoAtivo, setFormatoAtivo] = useState(() => {
     if (formato !== 'auto') return formato;
-    if (totalNutrientes === 3) return 'grid'; // Grid 2x2 é o padrão ouro para 3 nutrientes
+    if (totalNutrientes === 3) return 'grid'; // Grid 2x2 é o padrão ouro oficial ANVISA
     if (totalNutrientes === 2) return 'horizontal';
     return 'horizontal';
   });
@@ -95,40 +97,85 @@ export default function LupaAnvisaOficial({
     }
   };
 
-  // Bloco Branco: Ícone da Lupa + Texto "ALTO EM"
-  const renderBlocoLupa = (estiloExtra = '') => (
-    <div 
-      className={`bg-white border-2 border-black rounded-[6px] px-2 py-1.5 flex items-center justify-center gap-1.5 shrink-0 ${estiloExtra}`}
+  // Bloco Branco Oficial ALTO EM:
+  // Lupa no canto superior esquerdo com o contorno abraçando a parte interna da lente e do cabo
+  const renderBlocoLupa = (estiloExtra = '', largura = 126) => (
+    <svg 
+      className={`shrink-0 select-none block ${estiloExtra}`}
+      width={largura} 
+      height="42" 
+      viewBox={`0 0 ${largura} 42`} 
+      fill="none" 
+      xmlns="http://www.w3.org/2000/svg"
     >
-      <IconeLupaAnvisa className="w-5 h-5" />
-      <span className="font-black text-[13px] tracking-tight text-black uppercase leading-none font-sans">
+      {/* Moldura do campo ALTO EM:
+          Abraça a lente pela parte interna, desce acompanhando a haste e fecha na base */}
+      <path 
+        d={`M ${largura - 6} 3 
+           H 23.5 
+           C 27.5 3, 29.5 8.5, 29.5 14.5
+           C 29.5 20, 26.5 25, 21.5 29
+           L 9.5 39
+           H ${largura - 6}
+           A 4 4 0 0 0 ${largura - 2} 35
+           V 7
+           A 4 4 0 0 0 ${largura - 6} 3
+           Z`} 
+        stroke="black" 
+        strokeWidth="2" 
+        fill="white" 
+      />
+      
+      {/* Haste sólida da Lupa no canto superior esquerdo (inclinada a 45° com ponta arredondada) */}
+      <line x1="10.5" y1="19.5" x2="4.5" y2="30.5" stroke="black" strokeWidth="4.2" strokeLinecap="round" />
+      
+      {/* Lente da Lupa no canto superior esquerdo (aro preto, miolo branco) */}
+      <circle cx="15" cy="14" r="8" stroke="black" strokeWidth="2.2" fill="white" />
+      
+      {/* Texto Oficial ALTO EM (Arial Narrow Bold) */}
+      <text 
+        x={36 + Math.max(0, (largura - 126) / 2)} 
+        y="26" 
+        fill="black" 
+        fontFamily="'Arial Narrow', Arial, -apple-system, sans-serif" 
+        fontWeight="900" 
+        fontSize="14.5" 
+        letterSpacing="-0.3"
+      >
         ALTO EM
-      </span>
-    </div>
+      </text>
+    </svg>
   );
 
   // Bloco Preto Sólido: Nutriente em Branco Negativo
   const renderBlocoNutriente = (nutriente, estiloExtra = '') => (
     <div 
       key={nutriente.id}
-      className={`bg-black text-white rounded-[6px] border border-black px-2.5 py-1.5 flex flex-col items-center justify-center text-center font-black leading-tight shrink-0 select-none ${estiloExtra}`}
+      className={`bg-black text-white rounded-[5px] border border-black px-2.5 h-[42px] flex flex-col items-center justify-center text-center font-black leading-tight shrink-0 select-none ${estiloExtra}`}
+      style={{ fontFamily: "'Arial Narrow', Arial, -apple-system, sans-serif" }}
     >
-      <span className="text-[11px] uppercase tracking-wide font-sans block">
-        {nutriente.linha1}
-      </span>
-      {nutriente.linha2 && (
-        <span className="text-[11px] uppercase tracking-wide font-sans block">
-          {nutriente.linha2}
+      {nutriente.linha2 ? (
+        <>
+          <span className="text-[11.5px] uppercase tracking-wide block leading-[1.15]">
+            {nutriente.linha1}
+          </span>
+          <span className="text-[11.5px] uppercase tracking-wide block leading-[1.15]">
+            {nutriente.linha2}
+          </span>
+        </>
+      ) : (
+        <span className="text-[14px] uppercase tracking-wider block">
+          {nutriente.linha1}
         </span>
       )}
     </div>
   );
 
   return (
-    <div className={`inline-flex flex-col items-center gap-1 ${className}`}>
+    <div className={`inline-flex flex-col items-center gap-1.5 ${className}`}>
       {/* Moldura Contínua Oficial ANVISA (Anexo XVII IN 75/2020) */}
       <div 
-        className="bg-white border-2 border-black rounded-[10px] p-1.5 inline-flex shadow-2xs select-none"
+        className="bg-white border-2 border-black rounded-[9px] p-[3px] inline-flex shadow-2xs select-none"
         title="Padrão Oficial de Rotulagem Nutricional Frontal ANVISA (IN nº 75/2020)"
       >
         {/* ============================================================== */}
@@ -136,14 +183,14 @@ export default function LupaAnvisaOficial({
         {/* ============================================================== */}
         {totalNutrientes === 1 && (
           formatoAtivo === 'horizontal' ? (
-            <div className="flex items-center gap-1.5">
-              {renderBlocoLupa()}
-              {renderBlocoNutriente(nutrientesAtivos[0], 'min-w-[95px]')}
+            <div className="flex items-center gap-[3px]">
+              {renderBlocoLupa('', 126)}
+              {renderBlocoNutriente(nutrientesAtivos[0], nutrientesAtivos[0].linha2 ? 'min-w-[110px]' : 'min-w-[95px]')}
             </div>
           ) : (
-            <div className="flex flex-col items-stretch gap-1.5 min-w-[130px]">
-              {renderBlocoLupa('w-full')}
-              {renderBlocoNutriente(nutrientesAtivos[0], 'w-full')}
+            <div className="flex flex-col items-stretch gap-[3px] w-[126px]">
+              {renderBlocoLupa('', 126)}
+              {renderBlocoNutriente(nutrientesAtivos[0], 'w-[126px]')}
             </div>
           )
         )}
@@ -153,26 +200,26 @@ export default function LupaAnvisaOficial({
         {/* ============================================================== */}
         {totalNutrientes === 2 && (
           formatoAtivo === 'horizontal' ? (
-            <div className="flex items-center gap-1.5">
-              {renderBlocoLupa()}
-              {renderBlocoNutriente(nutrientesAtivos[0], 'min-w-[95px]')}
-              {renderBlocoNutriente(nutrientesAtivos[1], 'min-w-[85px]')}
+            <div className="flex items-center gap-[3px]">
+              {renderBlocoLupa('', 126)}
+              {renderBlocoNutriente(nutrientesAtivos[0], nutrientesAtivos[0].linha2 ? 'min-w-[110px]' : 'min-w-[95px]')}
+              {renderBlocoNutriente(nutrientesAtivos[1], nutrientesAtivos[1].linha2 ? 'min-w-[110px]' : 'min-w-[95px]')}
             </div>
           ) : formatoAtivo === 'vertical' ? (
-            <div className="flex flex-col items-stretch gap-1.5 min-w-[140px]">
-              {renderBlocoLupa('w-full')}
-              {renderBlocoNutriente(nutrientesAtivos[0], 'w-full')}
-              {renderBlocoNutriente(nutrientesAtivos[1], 'w-full')}
+            <div className="flex flex-col items-stretch gap-[3px] w-[126px]">
+              {renderBlocoLupa('', 126)}
+              {renderBlocoNutriente(nutrientesAtivos[0], 'w-[126px]')}
+              {renderBlocoNutriente(nutrientesAtivos[1], 'w-[126px]')}
             </div>
           ) : (
             /* Formato em Degrau / L-Shape (Anexo XVII) */
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center gap-1.5">
-                {renderBlocoLupa()}
-                {renderBlocoNutriente(nutrientesAtivos[0], 'min-w-[95px]')}
+            <div className="flex flex-col gap-[3px]">
+              <div className="flex items-center gap-[3px]">
+                {renderBlocoLupa('', 126)}
+                {renderBlocoNutriente(nutrientesAtivos[0], 'w-[126px]')}
               </div>
               <div className="flex justify-end">
-                {renderBlocoNutriente(nutrientesAtivos[1], 'min-w-[95px] w-full')}
+                {renderBlocoNutriente(nutrientesAtivos[1], 'w-[126px]')}
               </div>
             </div>
           )
@@ -184,27 +231,27 @@ export default function LupaAnvisaOficial({
         {totalNutrientes === 3 && (
           formatoAtivo === 'grid' ? (
             /* Gabarito Grid 2x2 Oficial ANVISA */
-            <div className="grid grid-cols-2 gap-1.5 min-w-[260px]">
-              {renderBlocoLupa('h-full')}
-              {renderBlocoNutriente(nutrientesAtivos[0], 'h-full')}
-              {renderBlocoNutriente(nutrientesAtivos[1], 'h-full')}
-              {renderBlocoNutriente(nutrientesAtivos[2], 'h-full')}
+            <div className="grid grid-cols-2 gap-[3px] w-[255px]">
+              {renderBlocoLupa('w-full', 126)}
+              {renderBlocoNutriente(nutrientesAtivos[0], 'w-[126px]')}
+              {renderBlocoNutriente(nutrientesAtivos[1], 'w-[126px]')}
+              {renderBlocoNutriente(nutrientesAtivos[2], 'w-[126px]')}
             </div>
           ) : formatoAtivo === 'horizontal' ? (
             /* Linear Horizontal */
-            <div className="flex items-center gap-1.5">
-              {renderBlocoLupa()}
-              {renderBlocoNutriente(nutrientesAtivos[0], 'min-w-[95px]')}
-              {renderBlocoNutriente(nutrientesAtivos[1], 'min-w-[95px]')}
-              {renderBlocoNutriente(nutrientesAtivos[2], 'min-w-[80px]')}
+            <div className="flex items-center gap-[3px]">
+              {renderBlocoLupa('', 126)}
+              {renderBlocoNutriente(nutrientesAtivos[0], 'min-w-[110px]')}
+              {renderBlocoNutriente(nutrientesAtivos[1], 'min-w-[110px]')}
+              {renderBlocoNutriente(nutrientesAtivos[2], 'min-w-[95px]')}
             </div>
           ) : (
             /* Empilhado Vertical */
-            <div className="flex flex-col items-stretch gap-1.5 min-w-[145px]">
-              {renderBlocoLupa('w-full')}
-              {renderBlocoNutriente(nutrientesAtivos[0], 'w-full')}
-              {renderBlocoNutriente(nutrientesAtivos[1], 'w-full')}
-              {renderBlocoNutriente(nutrientesAtivos[2], 'w-full')}
+            <div className="flex flex-col items-stretch gap-[3px] w-[126px]">
+              {renderBlocoLupa('', 126)}
+              {renderBlocoNutriente(nutrientesAtivos[0], 'w-[126px]')}
+              {renderBlocoNutriente(nutrientesAtivos[1], 'w-[126px]')}
+              {renderBlocoNutriente(nutrientesAtivos[2], 'w-[126px]')}
             </div>
           )
         )}
