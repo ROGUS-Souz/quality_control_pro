@@ -1,0 +1,19 @@
+/*
+  # Segurança de Borda - Cloudflare Pages / Workers
+  # Quality Control Pro (ANVISA RDC 216/04 & IVISA-Rio)
+  
+  # 1. Prevenção de Clickjacking (Proíbe renderização em iframes de terceiros)
+  X-Frame-Options: DENY
+  
+  # 2. Prevenção de MIME-Sniffing (Força o navegador a respeitar o Content-Type)
+  X-Content-Type-Options: nosniff
+  
+  # 3. Política de Referrer (Protege vazamento de tokens e URLs em requisições externas)
+  Referrer-Policy: strict-origin-when-cross-origin
+  
+  # 4. Restrição de Recursos e Sensores de Hardware (Permissions Policy)
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()
+  
+  # 5. Content Security Policy (CSP) Estrito para SPA com Three.js e Supabase
+  # Permite scripts locais, WebGL, conexão segura com Supabase e fontes Google
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.supabase.co https://images.unsplash.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests;
