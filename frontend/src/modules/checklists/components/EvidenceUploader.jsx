@@ -47,7 +47,7 @@ export default function EvidenceUploader({
   };
 
   const handleRemove = () => {
-    if (currentPreview && currentPreview.startsWith('blob:')) {
+    if (typeof currentPreview === 'string' && currentPreview.startsWith('blob:')) {
       revokeUrl(currentPreview);
     }
     onImageSelected(null);

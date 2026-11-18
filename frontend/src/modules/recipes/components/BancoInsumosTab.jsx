@@ -21,15 +21,20 @@ export default function BancoInsumosTab({
   ];
 
   const filtrados = todosInsumos.filter(item => {
-    const atendeBusca = item.nome.toLowerCase().includes(busca.toLowerCase()) ||
-      (item.categoria && item.categoria.toLowerCase().includes(busca.toLowerCase())) ||
-      (item.id && item.id.toLowerCase().includes(busca.toLowerCase()));
+    const buscaLower = (busca || '').toLowerCase();
+    const nomeStr = String(item?.nome || '').toLowerCase();
+    const catStr = String(item?.categoria || '').toLowerCase();
+    const idStr = String(item?.id || '').toLowerCase();
+
+    const atendeBusca = nomeStr.includes(buscaLower) ||
+      catStr.includes(buscaLower) ||
+      idStr.includes(buscaLower);
 
     if (!atendeBusca) return false;
 
     if (filtroFonte === 'taco') return item.fonte?.toLowerCase().includes('taco');
     if (filtroFonte === 'tbca') return item.fonte?.toLowerCase().includes('tbca');
-    if (filtroFonte === 'proprios') return item.fonte?.toLowerCase().includes('próprio') || item.id?.startsWith('custom_');
+    if (filtroFonte === 'proprios') return item.fonte?.toLowerCase().includes('próprio') || String(item.id || '').startsWith('custom_');
 
     return true;
   });

@@ -35,6 +35,7 @@ import {
   FileSpreadsheet,
   Sparkles
 } from 'lucide-react';
+import { useAuth } from '../../../context/AuthContext';
 // Função Universal de Download de Documentos (Gera PDF/DOC digitalizado autenticado)
 function handleDownloadArquivo(nomeArquivo, titulo = 'Documento Sanitário', conteudoCustom = null) {
   const nomeFinal = nomeArquivo || 'documento_sanitario.pdf';
@@ -1097,7 +1098,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
       vigente: true
     };
 
-    const asosAntigosAtualizados = manipulador.asos.map(a => ({ ...a, vigente: false }));
+    const asosAntigosAtualizados = (manipulador.asos || []).map(a => ({ ...a, vigente: false }));
     // Mantém no máximo 3 ASOs: o novo vigente + até 2 anteriores
     const asosConsolidados = [novoRegistroASO, ...asosAntigosAtualizados].slice(0, 3);
 
@@ -1505,8 +1506,9 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
         {/* Grade de Manipuladores */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
           {manipuladores.map((m) => {
-            const asoVigente = m.asos.find(a => a.vigente) || m.asos[0];
-            const outrosAsos = m.asos.filter(a => a !== asoVigente);
+            const asosLista = m.asos || [];
+            const asoVigente = asosLista.find(a => a.vigente) || asosLista[0];
+            const outrosAsos = asosLista.filter(a => a !== asoVigente);
 
             return (
               <div 
@@ -1588,7 +1590,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
 
                 <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between">
                   <span className="text-[10px] text-slate-400 font-semibold">
-                    {m.asos.length}/3 ASOs arquivados
+                    {(m.asos || []).length}/3 ASOs arquivados
                   </span>
                   <button
                     type="button"
@@ -2277,8 +2279,10 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                       let dtVal = '';
                       if (dtEmissao) {
                         const d = new Date(dtEmissao);
-                        d.setFullYear(d.getFullYear() + 1);
-                        dtVal = d.toISOString().split('T')[0];
+                        if (!isNaN(d.getTime())) {
+                          d.setFullYear(d.getFullYear() + 1);
+                          dtVal = d.toISOString().split('T')[0];
+                        }
                       }
                       setNovoASO({...novoASO, dataEmissao: dtEmissao, dataValidade: dtVal});
                     }}
@@ -2461,8 +2465,9 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {manipuladores.map(m => {
-                      const asoVig = m.asos.find(a => a.vigente) || m.asos[0];
-                      const anteriores = m.asos.filter(a => a !== asoVig);
+                      const asosLista = m.asos || [];
+                      const asoVig = asosLista.find(a => a.vigente) || asosLista[0];
+                      const anteriores = asosLista.filter(a => a !== asoVig);
 
                       return (
                         <tr key={m.id} className="hover:bg-slate-50">

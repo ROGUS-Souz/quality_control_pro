@@ -148,7 +148,8 @@ export default function CalibracaoEquipamentosCard({ className = "" }) {
     const desvioFormatado = `${sinal}${desvioCalculado} ${unidade}`;
 
     // Atualiza próximo vencimento para 30 dias após
-    const d = new Date(novoRegistro.dataAfericao);
+    const dataValida = novoRegistro.dataAfericao && !isNaN(new Date(novoRegistro.dataAfericao).getTime());
+    const d = dataValida ? new Date(novoRegistro.dataAfericao) : new Date();
     d.setDate(d.getDate() + 30);
     const proxData = d.toISOString().split('T')[0];
 

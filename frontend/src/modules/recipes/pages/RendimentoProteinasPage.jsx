@@ -642,35 +642,35 @@ export default function RendimentoProteinasPage() {
 
               {/* Gráfico / Barra de Distribuição de Peso */}
               <div className="space-y-2 pt-2">
-                <span className="text-xs font-bold text-slate-700 block">Composição do Peso Bruto ({salmaoForm.pesoBruto} kg):</span>
+                <span className="text-xs font-bold text-slate-700 block">Composição do Peso Bruto ({salmaoForm.pesoBruto || 0} kg):</span>
                 <div className="h-4 w-full bg-slate-100 rounded-full overflow-hidden flex">
                   <div 
-                    style={{ width: `${(salmaoForm.fileNobre / salmaoForm.pesoBruto) * 100}%` }} 
+                    style={{ width: `${salmaoForm.pesoBruto > 0 ? ((parseFloat(salmaoForm.fileNobre) || 0) / parseFloat(salmaoForm.pesoBruto)) * 100 : 0}%` }} 
                     className="bg-amber-500 transition-all" 
-                    title={`Filé Nobre: ${salmaoForm.fileNobre} kg`}
+                    title={`Filé Nobre: ${salmaoForm.fileNobre || 0} kg`}
                   />
                   <div 
-                    style={{ width: `${(salmaoForm.barrigaNobre / salmaoForm.pesoBruto) * 100}%` }} 
+                    style={{ width: `${salmaoForm.pesoBruto > 0 ? ((parseFloat(salmaoForm.barrigaNobre) || 0) / parseFloat(salmaoForm.pesoBruto)) * 100 : 0}%` }} 
                     className="bg-rose-400 transition-all" 
-                    title={`Barriga Haramasu: ${salmaoForm.barrigaNobre} kg`}
+                    title={`Barriga Haramasu: ${salmaoForm.barrigaNobre || 0} kg`}
                   />
                   <div 
-                    style={{ width: `${(salmaoForm.raspaEspinha / salmaoForm.pesoBruto) * 100}%` }} 
+                    style={{ width: `${salmaoForm.pesoBruto > 0 ? ((parseFloat(salmaoForm.raspaEspinha) || 0) / parseFloat(salmaoForm.pesoBruto)) * 100 : 0}%` }} 
                     className="bg-purple-400 transition-all" 
-                    title={`Raspa de Espinha: ${salmaoForm.raspaEspinha} kg`}
+                    title={`Raspa de Espinha: ${salmaoForm.raspaEspinha || 0} kg`}
                   />
                   <div 
-                    style={{ width: `${(salmaoResultados.perdaCarcaca / salmaoForm.pesoBruto) * 100}%` }} 
+                    style={{ width: `${salmaoForm.pesoBruto > 0 ? ((salmaoResultados.perdaCarcaca || 0) / parseFloat(salmaoForm.pesoBruto)) * 100 : 0}%` }} 
                     className="bg-slate-300 transition-all" 
-                    title={`Carcaça / Cabeça (Perda): ${salmaoResultados.perdaCarcaca.toFixed(3)} kg`}
+                    title={`Carcaça / Cabeça (Perda): ${(salmaoResultados.perdaCarcaca || 0).toFixed(3)} kg`}
                   />
                 </div>
 
                 <div className="flex flex-wrap gap-3 text-[11px] text-slate-600 pt-1">
-                  <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Filé Nobre: {((salmaoForm.fileNobre / salmaoForm.pesoBruto) * 100).toFixed(1)}%</span>
-                  <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-rose-400" /> Barriga: {((salmaoForm.barrigaNobre / salmaoForm.pesoBruto) * 100).toFixed(1)}%</span>
-                  <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-purple-400" /> Raspa Espinha: {((salmaoForm.raspaEspinha / salmaoForm.pesoBruto) * 100).toFixed(1)}%</span>
-                  <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-slate-300" /> Carcaça (Perda): {((salmaoResultados.perdaCarcaca / salmaoForm.pesoBruto) * 100).toFixed(1)}%</span>
+                  <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Filé Nobre: {salmaoForm.pesoBruto > 0 ? (((parseFloat(salmaoForm.fileNobre) || 0) / parseFloat(salmaoForm.pesoBruto)) * 100).toFixed(1) : 0}%</span>
+                  <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-rose-400" /> Barriga: {salmaoForm.pesoBruto > 0 ? (((parseFloat(salmaoForm.barrigaNobre) || 0) / parseFloat(salmaoForm.pesoBruto)) * 100).toFixed(1) : 0}%</span>
+                  <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-purple-400" /> Raspa Espinha: {salmaoForm.pesoBruto > 0 ? (((parseFloat(salmaoForm.raspaEspinha) || 0) / parseFloat(salmaoForm.pesoBruto)) * 100).toFixed(1) : 0}%</span>
+                  <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-slate-300" /> Carcaça (Perda): {salmaoForm.pesoBruto > 0 ? (((salmaoResultados.perdaCarcaca || 0) / parseFloat(salmaoForm.pesoBruto)) * 100).toFixed(1) : 0}%</span>
                 </div>
               </div>
 
@@ -1165,7 +1165,7 @@ export default function RendimentoProteinasPage() {
                   <div className="text-[11px] text-rose-800 flex justify-between font-medium">
                     <span>Prejuízo pago por água líquida:</span>
                     <strong className="font-bold">
-                      R$ {(camaraoResultados.perdaAguaGelo * (parseFloat(camaraoForm.precoPacote) / (parseFloat(camaraoForm.pesoCongelado) || 1))).toFixed(2)}
+                      R$ {((camaraoResultados.perdaAguaGelo || 0) * ((parseFloat(camaraoForm.precoPacote) || 0) / (parseFloat(camaraoForm.pesoCongelado) || 1))).toFixed(2)}
                     </strong>
                   </div>
                   {!camaraoResultados.conforme && (
@@ -1173,8 +1173,8 @@ export default function RendimentoProteinasPage() {
                       type="button"
                       onClick={() => handleEnviarParaDescarte(
                         'Camarão Congelado (Excesso de Glazeamento/Água)', 
-                        camaraoResultados.perdaAguaGelo, 
-                        (parseFloat(camaraoForm.precoPacote) / (parseFloat(camaraoForm.pesoCongelado) || 1))
+                        camaraoResultados.perdaAguaGelo || 0, 
+                        ((parseFloat(camaraoForm.precoPacote) || 0) / (parseFloat(camaraoForm.pesoCongelado) || 1))
                       )}
                       className="w-full py-1.5 bg-rose-600 hover:bg-rose-700 active:scale-98 text-white font-bold text-[11px] rounded-lg flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer"
                     >

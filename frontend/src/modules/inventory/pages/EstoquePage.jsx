@@ -45,13 +45,24 @@ export default function EstoquePage() {
   // Data atual de referência para os cálculos sanitários
   const hoje = new Date();
 
-  // Helper para calcular dias restantes até a validade
+  // Helper para calcular dias restantes até a validade (sem mutar variáveis e resiliente a falhas)
   const calcularDiasRestantes = (dataValidadeStr) => {
     if (!dataValidadeStr) return 0;
-    const [ano, mes, dia] = dataValidadeStr.split('-').map(Number);
-    const dataVal = new Date(ano, mes - 1, dia);
-    const diffTime = dataVal.getTime() - hoje.setHours(0,0,0,0);
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    try {
+      const parts = dataValidadeStr.includes('-') ? dataValidadeStr.split('-') : dataValidadeStr.split('/');
+      if (parts.length < 3) return 0;
+      const ano = Number(parts[0].length === 4 ? parts[0] : parts[2]);
+      const mes = Number(parts[1]);
+      const dia = Number(parts[0].length === 4 ? parts[2] : parts[0]);
+      const dataVal = new Date(ano, mes - 1, dia);
+      if (isNaN(dataVal.getTime())) return 0;
+      const agora = new Date();
+      agora.setHours(0, 0, 0, 0);
+      const diffTime = dataVal.getTime() - agora.getTime();
+      return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) || 0;
+    } catch (e) {
+      return 0;
+    }
   };
 
   // 1. SALDO DE INSUMOS & ESTOQUE (Todos os itens possuem lote e validade obrigatória)
@@ -385,7 +396,11 @@ export default function EstoquePage() {
   });
 
   // Métricas de Estoque & Validade
-  const valorTotalEstoque = insumosEstoque.reduce((acc, item) => acc + (item.estoqueAtual * item.custoUnitario), 0);
+  const valorTotalEstoque = insumosEstoque.reduce((acc, item) => {
+    const qtd = Number(item.estoqueAtual) || 0;
+    const custo = Number(item.custoUnitario) || 0;
+    return acc + (qtd * custo);
+  }, 0);
   const itensAbaixoMinimo = insumosEstoque.filter(i => i.estoqueAtual <= i.estoqueMinimo).length;
   
   // Regras de Validade Sanitária: Crítico = até 7 dias, Urgentes = 8 a 15 dias
@@ -1344,12 +1359,12 @@ export default function EstoquePage() {
                           </td>
                           {!isManipulador && (
                             <td className="py-3 px-3 text-right font-medium text-slate-600">
-                              R$ {item.custoUnitario.toFixed(2)}
+                              R$ {Number(item.custoUnitario || 0).toFixed(2)}
                             </td>
                           )}
                           {!isManipulador && (
                             <td className="py-3 px-4 text-right font-bold text-slate-900">
-                              R$ {(item.estoqueAtual * item.custoUnitario).toFixed(2)}
+                              R$ {(Number(item.estoqueAtual || 0) * Number(item.custoUnitario || 0)).toFixed(2)}
                             </td>
                           )}
                           <td className="py-3 px-3 text-center">

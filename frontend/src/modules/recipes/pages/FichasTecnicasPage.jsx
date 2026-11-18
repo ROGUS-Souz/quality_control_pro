@@ -1312,9 +1312,10 @@ export default function FichasTecnicasPage() {
             return true;
           })
           .map((receita) => {
-            const custoTotal = receita.ingredientes.reduce((acc, ing) => acc + ing.subtotal, 0);
-            const cmvPercentual = ((custoTotal / receita.precoVenda) * 100).toFixed(1);
-            const lucroBruto = (receita.precoVenda - custoTotal).toFixed(2);
+            const custoTotal = (receita.ingredientes || []).reduce((acc, ing) => acc + (parseFloat(ing.subtotal) || 0), 0);
+            const precoVenda = parseFloat(receita.precoVenda) || 0;
+            const cmvPercentual = precoVenda > 0 ? ((custoTotal / precoVenda) * 100).toFixed(1) : '0.0';
+            const lucroBruto = (precoVenda - custoTotal).toFixed(2);
             const cmvAlto = parseFloat(cmvPercentual) > 33.0;
             const aberta = receitaExpandida === receita.id;
             const abaAtiva = getAbaReceita(receita.id);
@@ -1380,12 +1381,12 @@ export default function FichasTecnicasPage() {
                     <div className="flex items-center gap-2 sm:gap-4 self-start sm:self-auto">
                       <div className="text-right">
                         <span className="text-[10px] text-slate-400 block font-semibold">Preço Venda</span>
-                        <span className="text-sm font-bold text-slate-800">R$ {receita.precoVenda.toFixed(2)}</span>
+                        <span className="text-sm font-bold text-slate-800">R$ {(receita.precoVenda || 0).toFixed(2)}</span>
                       </div>
 
                       <div className="text-right">
                         <span className="text-[10px] text-slate-400 block font-semibold">Custo CMV</span>
-                        <span className="text-sm font-bold text-[#b86e00]">R$ {custoTotal.toFixed(2)}</span>
+                        <span className="text-sm font-bold text-[#b86e00]">R$ {(custoTotal || 0).toFixed(2)}</span>
                       </div>
 
                       <div className="text-right">
@@ -1545,13 +1546,13 @@ export default function FichasTecnicasPage() {
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                           <div className="bg-[#faf8f5] p-3 rounded-xl border border-slate-200">
                             <span className="text-[10px] text-slate-400 font-bold block uppercase">Custo dos Insumos</span>
-                            <span className="text-base font-black text-[#b86e00]">R$ {custoTotal.toFixed(2)}</span>
+                            <span className="text-base font-black text-[#b86e00]">R$ {(custoTotal || 0).toFixed(2)}</span>
                             <span className="text-[10px] text-slate-500 block">Proporcional ao peso bruto</span>
                           </div>
 
                           <div className="bg-[#faf8f5] p-3 rounded-xl border border-slate-200">
                             <span className="text-[10px] text-slate-400 font-bold block uppercase">Preço Cardápio</span>
-                            <span className="text-base font-black text-slate-900">R$ {receita.precoVenda.toFixed(2)}</span>
+                            <span className="text-base font-black text-slate-900">R$ {(receita.precoVenda || 0).toFixed(2)}</span>
                             <span className="text-[10px] text-slate-500 block">Preço de venda bruto</span>
                           </div>
 
@@ -1563,7 +1564,7 @@ export default function FichasTecnicasPage() {
 
                           <div className="bg-[#faf8f5] p-3 rounded-xl border border-slate-200">
                             <span className="text-[10px] text-slate-400 font-bold block uppercase">Markup Multiplicador</span>
-                            <span className="text-base font-black text-slate-800">{receita.markupPraticado.toFixed(2)}x</span>
+                            <span className="text-base font-black text-slate-800">{(receita.markupPraticado || 0).toFixed(2)}x</span>
                             <span className="text-[10px] text-slate-500 block">Preço / Custo Insumo</span>
                           </div>
                         </div>
@@ -1620,16 +1621,16 @@ export default function FichasTecnicasPage() {
                                         </td>
                                         <td className="py-2.5 px-2 text-center">
                                           <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${
-                                            ing.fatorCorrecao > 1.20 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
+                                            (ing.fatorCorrecao || 1) > 1.20 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
                                           }`}>
-                                            {ing.fatorCorrecao.toFixed(2)}
+                                            {(ing.fatorCorrecao || 1).toFixed(2)}
                                           </span>
                                         </td>
                                         <td className="py-2.5 px-3 text-right font-medium text-slate-600">
-                                          R$ {ing.custoKg.toFixed(2)}/{ing.unidade}
+                                          R$ {(ing.custoKg || 0).toFixed(2)}/{ing.unidade || 'UN'}
                                         </td>
                                         <td className="py-2.5 px-3 text-right font-bold text-slate-900">
-                                          R$ {ing.subtotal.toFixed(2)}
+                                          R$ {(ing.subtotal || 0).toFixed(2)}
                                         </td>
                                       </tr>
                                     );
@@ -1641,7 +1642,7 @@ export default function FichasTecnicasPage() {
                                       Custo Total dos Insumos por Porção (CMV Unitário):
                                     </td>
                                     <td className="py-2.5 px-3 text-right text-xs text-[#b86e00]">
-                                      R$ {custoTotal.toFixed(2)}
+                                      R$ {(custoTotal || 0).toFixed(2)}
                                     </td>
                                   </tr>
                                 </tfoot>
@@ -1681,7 +1682,7 @@ export default function FichasTecnicasPage() {
                             </span>
                             <p className="text-xs font-bold text-slate-900">{receita.pesoPorcaoGramas}g líquido ({receita.medidaCaseira})</p>
                             <p className="text-[11px] text-slate-600">
-                              Fator de Cocção (FCc): <strong className="text-slate-800">{receita.fatorCoccao.toFixed(2)}</strong> (mede variação de peso na cocção).
+                              Fator de Cocção (FCc): <strong className="text-slate-800">{(receita.fatorCoccao || 1).toFixed(2)}</strong> (mede variação de peso na cocção).
                             </p>
                             <span className="text-[10px] text-slate-400 block pt-1 border-t border-slate-200/50">
                               Rendimento porção: 1 individual
@@ -2152,7 +2153,7 @@ export default function FichasTecnicasPage() {
                       <span>
                         Custo CMV: <strong className="text-[#b86e00] font-black text-sm">R$ {custoTotalNovaFicha.toFixed(2)}</strong>
                       </span>
-                      {novaFicha.precoVenda && (
+                      {parseFloat(novaFicha.precoVenda) > 0 && (
                         <span>
                           CMV %: <strong className="font-black text-slate-900">
                             {((custoTotalNovaFicha / parseFloat(novaFicha.precoVenda)) * 100).toFixed(1)}%

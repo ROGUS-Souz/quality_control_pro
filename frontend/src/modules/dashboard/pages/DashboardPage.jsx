@@ -97,7 +97,7 @@ export default function DashboardPage() {
             </Link>
 
             <Link 
-              to="/checklists/hortifruti"
+              to="/checklists/higienizacao"
               className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/30 transition-colors group"
             >
               <div className="flex items-center gap-3">

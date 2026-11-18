@@ -71,7 +71,11 @@ export async function uploadSanitaryEvidence(file, restauranteId, categoria = 'g
   const date = new Date();
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
-  const uniqueId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  const uniqueId = typeof crypto !== 'undefined' && crypto?.randomUUID 
+    ? crypto.randomUUID() 
+    : (typeof window !== 'undefined' && window.crypto?.randomUUID 
+        ? window.crypto.randomUUID() 
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`);
   const ext = file.name.split('.').pop()?.toLowerCase() || 'webp';
   
   // Caminho isolado pelo restaurante_id (conforme política RLS de storage)

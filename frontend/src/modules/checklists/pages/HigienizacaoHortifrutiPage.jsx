@@ -123,7 +123,7 @@ export default function HigienizacaoHortifrutiPage() {
   const handleSalvar = (e) => {
     e.preventDefault();
     console.log("Higienização salva:", {
-      parametrosQuimicos: { quimico, tempoExposicao, diluicao },
+      parametrosQuimicos: { principioAtivo, produtoComercial, tempoMinutos, diluicao },
       alimentos
     });
     alert("Registro de sanitização de hortifrúti salvo com sucesso!");

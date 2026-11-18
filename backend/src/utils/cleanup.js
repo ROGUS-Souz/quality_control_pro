@@ -9,23 +9,24 @@ exports.start = () => {
     console.log("🔄 Iniciando limpeza diária de dados...");
 
     try {
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
+      // ANVISA RDC 216/04: Registros sanitários devem ser guardados por no mínimo 90 dias
+      const retentionLimit = new Date();
+      retentionLimit.setDate(retentionLimit.getDate() - 90);
 
-      // Excluir dados dos formulários (mas manter relatórios PDF)
+      // Excluir apenas dados anteriores ao limite regulamentar de 90 dias
       await TemperatureEquipment.deleteMany({
-        date: { $lt: yesterday },
+        date: { $lt: retentionLimit },
       });
 
       await TemperatureOil.deleteMany({
-        date: { $lt: yesterday },
+        date: { $lt: retentionLimit },
       });
 
       await Hygienization.deleteMany({
-        date: { $lt: yesterday },
+        date: { $lt: retentionLimit },
       });
 
-      console.log("✅ Limpeza diária concluída");
+      console.log("✅ Limpeza de registros (>90 dias) concluída conforme RDC 216");
     } catch (error) {
       console.error("❌ Erro na limpeza:", error);
     }

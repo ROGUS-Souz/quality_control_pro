@@ -99,7 +99,10 @@ export function AuthProvider({ children }) {
     const savedRest = localStorage.getItem('qc_active_rest');
     if (savedRest) {
       try {
-        return JSON.parse(savedRest);
+        const parsed = JSON.parse(savedRest);
+        if (parsed && typeof parsed === 'object' && parsed.id) {
+          return parsed;
+        }
       } catch (e) {
         // fallback
       }
@@ -109,25 +112,6 @@ export function AuthProvider({ children }) {
 
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [authError, setAuthError] = useState(null);
-
-  // Monitoramento de Sessão Real do Supabase Auth
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      if (session?.user) {
-        carregarPerfilUsuario(session.user.id);
-      }
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      if (session?.user) {
-        carregarPerfilUsuario(session.user.id);
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
 
   const carregarPerfilUsuario = async (userId) => {
     try {
@@ -147,6 +131,25 @@ export function AuthProvider({ children }) {
       console.warn("Modo offline ou sem perfil cadastrado para o UID:", userId);
     }
   };
+
+  // Monitoramento de Sessão Real do Supabase Auth
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      if (session?.user) {
+        carregarPerfilUsuario(session.user.id);
+      }
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+      if (session?.user) {
+        carregarPerfilUsuario(session.user.id);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   // Usuário derivado do perfil ativo com restaurantId garantido
   const user = {

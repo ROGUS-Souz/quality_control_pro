@@ -1,15 +1,25 @@
 const PDFDocument = require("pdfkit");
 const fs = require("fs");
+const path = require("path");
 
 async function generateReport(data, user) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
       margin: 50,
       size: "A4",
+      bufferPages: true,
     });
 
+    const reportsDir = path.resolve(__dirname, "../../reports");
+    if (!fs.existsSync(reportsDir)) {
+      fs.mkdirSync(reportsDir, { recursive: true });
+    }
+
     const filename = `relatorio_${Date.now()}.pdf`;
-    const stream = fs.createWriteStream(`./reports/${filename}`);
+    const filepath = path.join(reportsDir, filename);
+    const stream = fs.createWriteStream(filepath);
+
+    stream.on("error", reject);
 
     doc.pipe(stream);
 

@@ -73,13 +73,13 @@ export default function Header({ onToggleSidebar, sidebarOpen }) {
             <button
               type="button"
               onClick={() => setMenuPerfilAberto(!menuPerfilAberto)}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-extrabold cursor-pointer transition-all ${user.badgeColor}`}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-extrabold cursor-pointer transition-all ${user?.badgeColor || ''}`}
               title="Alternar nível de acesso / perfil do usuário"
             >
               {roleAtiva === 'manipulador' && <ChefHat size={14} />}
               {roleAtiva === 'nutricionista' && <Award size={14} />}
               {roleAtiva === 'gestor' && <Building2 size={14} />}
-              <span className="max-w-[110px] sm:max-w-none truncate">{user.roleLabel}</span>
+              <span className="max-w-[110px] sm:max-w-none truncate">{user?.roleLabel || ''}</span>
               <ChevronDown size={13} className={`transition-transform ${menuPerfilAberto ? 'rotate-180' : ''}`} />
             </button>
 
