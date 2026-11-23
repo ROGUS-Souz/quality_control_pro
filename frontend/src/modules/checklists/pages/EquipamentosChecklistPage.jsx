@@ -40,16 +40,16 @@ export default function EquipamentosChecklistPage() {
       id: 1, 
       nome: 'Câmara Fria de Carnes & Aves', 
       tipo: 'Refrigerado', 
-      temp1: '3.0', 
-      hora1: '08:30',
-      responsavel1: user?.name || 'João Silva',
-      status1: 'Conforme',
+      temp1: '', 
+      hora1: '',
+      responsavel1: '',
+      status1: 'Pendente',
       medidaCorretiva1: '',
       foto1: null,
-      temp2: '3.5', 
-      hora2: '16:00',
-      responsavel2: user?.name || 'Carlos Souza',
-      status2: 'Conforme',
+      temp2: '', 
+      hora2: '',
+      responsavel2: '',
+      status2: 'Pendente',
       medidaCorretiva2: '',
       foto2: null
     },
@@ -57,16 +57,16 @@ export default function EquipamentosChecklistPage() {
       id: 2, 
       nome: 'Geladeira de Laticínios e Sobremesas', 
       tipo: 'Refrigerado', 
-      temp1: '3.8', 
-      hora1: '08:30',
-      responsavel1: user?.name || 'João Silva',
-      status1: 'Conforme',
+      temp1: '', 
+      hora1: '',
+      responsavel1: '',
+      status1: 'Pendente',
       medidaCorretiva1: '',
       foto1: null,
-      temp2: '4.0', 
-      hora2: '16:00',
-      responsavel2: user?.name || 'Carlos Souza',
-      status2: 'Conforme',
+      temp2: '', 
+      hora2: '',
+      responsavel2: '',
+      status2: 'Pendente',
       medidaCorretiva2: '',
       foto2: null
     },
@@ -74,16 +74,16 @@ export default function EquipamentosChecklistPage() {
       id: 3, 
       nome: 'Freezer Vertical de Alimentos Congelados', 
       tipo: 'Congelado', 
-      temp1: '-19.0', 
-      hora1: '08:30',
-      responsavel1: user?.name || 'João Silva',
-      status1: 'Conforme',
+      temp1: '', 
+      hora1: '',
+      responsavel1: '',
+      status1: 'Pendente',
       medidaCorretiva1: '',
       foto1: null,
-      temp2: '-18.5', 
-      hora2: '16:00',
-      responsavel2: user?.name || 'Carlos Souza',
-      status2: 'Conforme',
+      temp2: '', 
+      hora2: '',
+      responsavel2: '',
+      status2: 'Pendente',
       medidaCorretiva2: '',
       foto2: null
     }
@@ -101,15 +101,15 @@ export default function EquipamentosChecklistPage() {
           nome: '',
           tipo: 'Refrigerado',
           temp1: '',
-          hora1: '08:30',
+          hora1: '',
           responsavel1: user?.name || '',
-          status1: 'Conforme',
+          status1: 'Pendente',
           medidaCorretiva1: '',
           foto1: null,
           temp2: '',
-          hora2: '16:00',
+          hora2: '',
           responsavel2: user?.name || '',
-          status2: 'Conforme',
+          status2: 'Pendente',
           medidaCorretiva2: '',
           foto2: null
         });
@@ -125,8 +125,9 @@ export default function EquipamentosChecklistPage() {
     const item = { ...updated[index], [field]: value };
 
     const validarTemp = (temp, tipo) => {
+      if (temp === '' || temp === null || temp === undefined) return 'Pendente';
       const val = parseFloat(temp);
-      if (isNaN(val)) return 'Conforme';
+      if (isNaN(val)) return 'Pendente';
       if (tipo === 'Congelado') {
         return val <= -18.0 ? 'Conforme' : 'Desvio Crítico';
       }
@@ -134,10 +135,24 @@ export default function EquipamentosChecklistPage() {
     };
 
     if (field === 'temp1' || field === 'tipo') {
-      item.status1 = validarTemp(field === 'temp1' ? value : item.temp1, item.tipo);
+      const novaTemp = field === 'temp1' ? value : item.temp1;
+      item.status1 = validarTemp(novaTemp, item.tipo);
+      if (field === 'temp1' && value !== '' && !item.hora1) {
+        item.hora1 = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      }
+      if (field === 'temp1' && value !== '' && !item.responsavel1) {
+        item.responsavel1 = user?.name || '';
+      }
     }
     if (field === 'temp2' || field === 'tipo') {
-      item.status2 = validarTemp(field === 'temp2' ? value : item.temp2, item.tipo);
+      const novaTemp = field === 'temp2' ? value : item.temp2;
+      item.status2 = validarTemp(novaTemp, item.tipo);
+      if (field === 'temp2' && value !== '' && !item.hora2) {
+        item.hora2 = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      }
+      if (field === 'temp2' && value !== '' && !item.responsavel2) {
+        item.responsavel2 = user?.name || '';
+      }
     }
 
     updated[index] = item;
@@ -297,9 +312,10 @@ export default function EquipamentosChecklistPage() {
       {/* Formulário com Lista de Equipamentos */}
       <form onSubmit={handleSalvar} className="space-y-4">
         {equipamentos.map((item, index) => {
-          const alerta1 = item.status1 !== 'Conforme';
-          const alerta2 = item.status2 !== 'Conforme';
+          const alerta1 = item.status1 === 'Desvio Crítico';
+          const alerta2 = item.status2 === 'Desvio Crítico';
           const alertaGeral = alerta1 || alerta2;
+          const conformeGeral = !alertaGeral && (item.status1 === 'Conforme' || item.status2 === 'Conforme');
 
           return (
             <div 
@@ -337,9 +353,15 @@ export default function EquipamentosChecklistPage() {
                   </select>
 
                   <span className={`badge-legal ${
-                    alertaGeral ? 'bg-rose-100 text-rose-700 border border-rose-300' : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                    alertaGeral 
+                      ? 'bg-rose-100 text-rose-700 border border-rose-300' 
+                      : conformeGeral 
+                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
+                      : 'bg-slate-100 text-slate-600 border border-slate-300'
                   }`}>
-                    {alertaGeral ? <><AlertTriangle size={12} /> Desvio Crítico</> : <><CheckCircle2 size={12} /> Conforme</>}
+                    {alertaGeral && <><AlertTriangle size={12} /> Desvio Crítico</>}
+                    {conformeGeral && <><CheckCircle2 size={12} /> Conforme</>}
+                    {!alertaGeral && !conformeGeral && <><Clock size={12} /> Pendente</>}
                   </span>
                 </div>
               </div>
@@ -362,13 +384,12 @@ export default function EquipamentosChecklistPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Temperatura (°C) *</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Temperatura (°C)</label>
                       <div className="relative">
                         <input 
                           type="number" 
                           step="0.1" 
                           inputMode="decimal"
-                          required
                           placeholder="Ex: 3.5"
                           value={item.temp1}
                           onChange={(e) => updateEquipamento(index, 'temp1', e.target.value)}
@@ -381,10 +402,12 @@ export default function EquipamentosChecklistPage() {
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Responsável *</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Responsável {item.temp1 ? '*' : ''}
+                      </label>
                       <input 
                         type="text" 
-                        required
+                        required={Boolean(item.temp1)}
                         placeholder="Nome do operador"
                         value={item.responsavel1}
                         onChange={(e) => updateEquipamento(index, 'responsavel1', e.target.value)}
@@ -436,13 +459,12 @@ export default function EquipamentosChecklistPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Temperatura (°C) *</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Temperatura (°C)</label>
                       <div className="relative">
                         <input 
                           type="number" 
                           step="0.1" 
                           inputMode="decimal"
-                          required
                           placeholder="Ex: 3.8"
                           value={item.temp2}
                           onChange={(e) => updateEquipamento(index, 'temp2', e.target.value)}
@@ -455,10 +477,12 @@ export default function EquipamentosChecklistPage() {
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Responsável *</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Responsável {item.temp2 ? '*' : ''}
+                      </label>
                       <input 
                         type="text" 
-                        required
+                        required={Boolean(item.temp2)}
                         placeholder="Nome do operador"
                         value={item.responsavel2}
                         onChange={(e) => updateEquipamento(index, 'responsavel2', e.target.value)}

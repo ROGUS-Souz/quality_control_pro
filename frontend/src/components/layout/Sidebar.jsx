@@ -89,8 +89,12 @@ export default function Sidebar({ isOpen, onClose }) {
         <div className="px-4 py-3 mx-3 my-3 bg-[#ffefd6]/50 rounded-2xl border border-[#ffce85]/60 flex items-center gap-2.5">
           <Building2 size={18} className="text-[#b86e00] shrink-0" />
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold text-amber-950 truncate">{activeRestaurant?.name}</p>
-            <p className="text-[10px] text-amber-800/80 font-medium truncate">{activeRestaurant?.cnpj}</p>
+            <p className="text-xs font-bold text-amber-950 truncate">
+              {activeRestaurant?.name || 'Unidade Operacional'}
+            </p>
+            {activeRestaurant?.cnpj && (
+              <p className="text-[10px] text-amber-800/80 font-medium truncate">{activeRestaurant.cnpj}</p>
+            )}
           </div>
         </div>
 

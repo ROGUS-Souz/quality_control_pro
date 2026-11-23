@@ -26,9 +26,10 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 
 export default function DashboardGestaoPage() {
-  const { activeRestaurant, restaurantesRede, alternarRestaurante, user } = useAuth();
+  const { activeRestaurant, user } = useAuth();
   const [periodoFiltro, setPeriodoFiltro] = useState('mes_atual');
   const [unidadeSelecionada, setUnidadeSelecionada] = useState(activeRestaurant?.id || 'rest-1');
+  const listaUnidades = [activeRestaurant || { id: 'rest-1', name: 'Unidade Operacional (Matriz)' }];
 
   // Estados Financeiros Interativos do Gestor
   const [faturamentoMensal, setFaturamentoMensal] = useState(285400.00);
@@ -136,13 +137,13 @@ export default function DashboardGestaoPage() {
               <Store size={15} className="text-amber-400 shrink-0" />
               <select
                 aria-label="Selecionar Unidade da Rede"
-                value={activeRestaurant?.id}
-                onChange={(e) => alternarRestaurante(e.target.value)}
+                value={unidadeSelecionada}
+                onChange={(e) => setUnidadeSelecionada(e.target.value)}
                 className="bg-transparent text-white text-xs font-bold focus:outline-none cursor-pointer"
               >
-                {restaurantesRede.map(r => (
+                {listaUnidades.map(r => (
                   <option key={r.id} value={r.id} className="text-slate-900 font-semibold">
-                    {r.name}
+                    {r.name || r.nome_fantasia || 'Unidade Operacional'}
                   </option>
                 ))}
               </select>
@@ -408,7 +409,7 @@ export default function DashboardGestaoPage() {
             <div 
               key={unidade.id} 
               className={`p-4 rounded-2xl border transition-all ${
-                unidade.id === activeRestaurant?.id 
+                unidade.id === unidadeSelecionada 
                   ? 'border-[#ff9d0a] bg-[#ffefd6]/30 shadow-xs ring-2 ring-[#ff9d0a]/20' 
                   : 'border-slate-200/80 bg-slate-50/40 hover:bg-slate-50'
               }`}
@@ -446,9 +447,9 @@ export default function DashboardGestaoPage() {
 
               <button
                 type="button"
-                onClick={() => alternarRestaurante(unidade.id)}
+                onClick={() => setUnidadeSelecionada(unidade.id)}
                 className={`mt-3 w-full py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                  unidade.id === activeRestaurant?.id
+                  unidade.id === unidadeSelecionada
                     ? 'bg-[#b86e00] text-white shadow-2xs'
                     : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
                 }`}

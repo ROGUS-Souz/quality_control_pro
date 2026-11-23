@@ -42,32 +42,32 @@ export default function HigienizacaoHortifrutiPage() {
   const [alimentos, setAlimentos] = useState([
     {
       id: 1,
-      nomeHortifruti: 'Alface Americana (Folhosos)',
-      horaInicio: '08:30',
-      horaFim: '08:45',
-      statusMedida: 'Conforme',
+      nomeHortifruti: '',
+      horaInicio: '',
+      horaFim: '',
+      statusMedida: 'Pendente',
       descricaoMedida: '',
-      responsavel: 'Maria Oliveira',
+      responsavel: '',
       fotoRegistro: null
     },
     {
       id: 2,
-      nomeHortifruti: 'Tomate Italiano para Salada',
-      horaInicio: '09:00',
-      horaFim: '09:15',
-      statusMedida: 'Conforme',
+      nomeHortifruti: '',
+      horaInicio: '',
+      horaFim: '',
+      statusMedida: 'Pendente',
       descricaoMedida: '',
-      responsavel: 'Maria Oliveira',
+      responsavel: '',
       fotoRegistro: null
     },
     {
       id: 3,
-      nomeHortifruti: 'Cheiro Verde / Coentro para Mise en Place',
-      horaInicio: '09:15',
-      horaFim: '09:30',
-      statusMedida: 'Conforme',
+      nomeHortifruti: '',
+      horaInicio: '',
+      horaFim: '',
+      statusMedida: 'Pendente',
       descricaoMedida: '',
-      responsavel: 'João Silva',
+      responsavel: '',
       fotoRegistro: null
     }
   ]);

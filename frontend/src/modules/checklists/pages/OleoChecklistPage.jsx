@@ -42,7 +42,7 @@ export default function OleoChecklistPage() {
   // 1. CONFIGURAÇÃO DA BOMBONA DE DESCARTE DA UNIDADE
   // =========================================================================
   const [capacidadeBombona, setCapacidadeBombona] = useState(100); // 50, 60, 100, 150, 200 Litros
-  const [volumeBombonaBase, setVolumeBombonaBase] = useState(25.0); // Litros acumulados de dias anteriores
+  const [volumeBombonaBase, setVolumeBombonaBase] = useState(0.0); // Litros acumulados de dias anteriores
 
   // =========================================================================
   // 1.1 EMPRESAS PARCEIRAS DE COLETA (COLETORES HOMOLOGADOS & DESTINATÁRIOS)
@@ -112,7 +112,7 @@ export default function OleoChecklistPage() {
     destinatarioFinal: 'Reveg Biodiesel e Saboaria Industrial S/A',
     cnpjDestinatario: '33.987.654/0001-22',
     licencaDestinatario: 'LO-029410/2024 - INEA',
-    volumeColetado: 45.0,
+    volumeColetado: 0.0,
     responsavelAcompanhamento: user?.name || 'Manipulador Operacional',
     arquivoMTR: null
   });
@@ -120,42 +120,7 @@ export default function OleoChecklistPage() {
   // =========================================================================
   // 2. ACOMPANHAMENTO DE MTRs (EMITIDOS NO INEA) E PRAZO DE CDF (45 DIAS)
   // =========================================================================
-  const [historicoMTRs, setHistoricoMTRs] = useState([
-    {
-      id: 'MTR-INEA-2026-08841',
-      dataColeta: '2026-09-20',
-      volumeLitros: 100.0,
-      transportador: 'PAC Óleo Reciclagem e Coleta Ambiental',
-      licencaInea: 'IN054921/2024 - INEA',
-      veiculo: 'Caminhão VUC (Placa RIO-2A19 - Mot. Sebastião)',
-      destinatarioFinal: 'Reveg Biodiesel S/A (LO-029410/2024)',
-      responsavelAcompanhamento: 'Carlos Souza (Manipulador)',
-      arquivoMTR: 'mtr_inea_08841_assinado.pdf',
-      statusCDF: 'concluido', // 'pendente' | 'concluido'
-      numeroCDF: 'CDF-2026-0941',
-      dataCDF: '2026-10-05',
-      prazoLimiteCDF: '2026-11-04',
-      diasRestantesCDF: 14,
-      arquivoCDF: 'cdf_oleo_set26.pdf'
-    },
-    {
-      id: 'MTR-INEA-2026-09210',
-      dataColeta: '2026-10-02',
-      volumeLitros: 80.0,
-      transportador: 'EcoGordura Logística Reversa',
-      licencaInea: 'IN049182/2023 - INEA',
-      veiculo: 'Furgão Utilitário (Placa KZT-4482 - Mot. Jorge)',
-      destinatarioFinal: 'Bioleste Biocombustíveis (LO-018274/2023)',
-      responsavelAcompanhamento: 'Juliana RT (Nutricionista)',
-      arquivoMTR: 'mtr_inea_09210.pdf',
-      statusCDF: 'pendente',
-      numeroCDF: '',
-      dataCDF: '',
-      prazoLimiteCDF: '2026-11-16',
-      diasRestantesCDF: 26,
-      arquivoCDF: null
-    }
-  ]);
+  const [historicoMTRs, setHistoricoMTRs] = useState([]);
 
   // =========================================================================
   // 3. FRITADEIRAS: 2 AFERIÇÕES NO DIA (ALMOÇO E JANTAR) + 1 AÇÃO NO FECHAMENTO
@@ -167,26 +132,26 @@ export default function OleoChecklistPage() {
       capacidadeCubaLitros: 18,
       // 1ª Aferição (Almoço / 1º Turno)
       afericao1: {
-        hora: '11:30',
-        temperatura: '174.0',
-        status: 'Conforme',
+        hora: '',
+        temperatura: '',
+        status: 'Pendente',
         medidaCorretiva: '',
-        responsável: 'João Silva',
+        responsável: '',
         foto: null
       },
       // 2ª Aferição (Jantar / 2º Turno)
       afericao2: {
-        hora: '19:45',
-        temperatura: '176.5',
-        status: 'Conforme',
+        hora: '',
+        temperatura: '',
+        status: 'Pendente',
         medidaCorretiva: '',
-        responsável: 'Marcos Oliveira',
+        responsável: '',
         foto: null
       },
       // Ação única realizada ao dia (Encerramento)
-      acaoDiaria: 'Filtragem', // 'Filtragem' | 'Descarte'
-      volumeDescarte: '18',
-      responsavelAcao: 'Carlos Souza',
+      acaoDiaria: '',
+      volumeDescarte: '',
+      responsavelAcao: '',
       despejadoNaBombona: false
     },
     {
@@ -195,27 +160,27 @@ export default function OleoChecklistPage() {
       capacidadeCubaLitros: 20,
       // 1ª Aferição (Almoço / 1º Turno)
       afericao1: {
-        hora: '11:45',
-        temperatura: '178.0',
-        status: 'Conforme',
+        hora: '',
+        temperatura: '',
+        status: 'Pendente',
         medidaCorretiva: '',
-        responsável: 'Carlos Souza',
+        responsável: '',
         foto: null
       },
       // 2ª Aferição (Jantar / 2º Turno)
       afericao2: {
-        hora: '20:10',
-        temperatura: '177.0',
-        status: 'Conforme',
+        hora: '',
+        temperatura: '',
+        status: 'Pendente',
         medidaCorretiva: '',
-        responsável: 'Carlos Souza',
+        responsável: '',
         foto: null
       },
       // Ação única realizada ao dia (Encerramento)
-      acaoDiaria: 'Descarte',
-      volumeDescarte: '20',
-      responsavelAcao: 'Carlos Souza',
-      despejadoNaBombona: true
+      acaoDiaria: '',
+      volumeDescarte: '',
+      responsavelAcao: '',
+      despejadoNaBombona: false
     }
   ]);
 

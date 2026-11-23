@@ -48,27 +48,14 @@ export default function EquipamentosQuentesPage() {
       id: 1,
       tipoExposicao: 'quente', // 'quente' ou 'frio'
       nomeEquipamento: 'Balcão Térmico Buffet 01 (Rampa Quente)',
-      tempEquipamento: '72.0', // Temperatura da água do banho-maria / pista
+      tempEquipamento: '', // Temperatura da água do banho-maria / pista
       alimentos: [
         {
           id: 1,
-          nome: 'Arroz Branco',
-          horaInicio: '11:30',
+          nome: '',
+          horaInicio: '',
           afericoes: [
-            { id: 1, hora: '11:45', tempEquip: '72.0', tempAlimento: '65.0', validade: '17:30', medidaCorretiva: '', responsavel: 'João Silva', foto: null },
-            { id: 2, hora: '12:45', tempEquip: '71.5', tempAlimento: '63.0', validade: '17:30', medidaCorretiva: '', responsavel: 'João Silva', foto: null },
-            { id: 3, hora: '13:45', tempEquip: '70.0', tempAlimento: '61.5', validade: '17:30', medidaCorretiva: '', responsavel: 'Carlos Souza', foto: null },
-            { id: 4, hora: '14:45', tempEquip: '68.0', tempAlimento: '58.0', validade: '15:45', medidaCorretiva: '3', responsavel: 'Carlos Souza', foto: null }
-          ]
-        },
-        {
-          id: 2,
-          nome: 'Feijão Preto',
-          horaInicio: '11:30',
-          afericoes: [
-            { id: 1, hora: '11:45', tempEquip: '72.0', tempAlimento: '68.0', validade: '17:30', medidaCorretiva: '', responsavel: 'João Silva', foto: null },
-            { id: 2, hora: '12:45', tempEquip: '71.0', tempAlimento: '64.0', validade: '17:30', medidaCorretiva: '', responsavel: 'João Silva', foto: null },
-            { id: 3, hora: '13:45', tempEquip: '70.0', tempAlimento: '62.0', validade: '17:30', medidaCorretiva: '', responsavel: 'Carlos Souza', foto: null }
+            { id: 1, hora: '', tempEquip: '', tempAlimento: '', validade: '', medidaCorretiva: '', responsavel: '', foto: null }
           ]
         }
       ]
@@ -77,16 +64,14 @@ export default function EquipamentosQuentesPage() {
       id: 2,
       tipoExposicao: 'frio', // Pista refrigerada
       nomeEquipamento: 'Pista Refrigerada de Saladas & Sobremesas',
-      tempEquipamento: '4.0', // Temperatura da pista refrigerada
+      tempEquipamento: '', // Temperatura da pista refrigerada
       alimentos: [
         {
           id: 1,
-          nome: 'Salada Caesar com Molho',
-          horaInicio: '11:30',
+          nome: '',
+          horaInicio: '',
           afericoes: [
-            { id: 1, hora: '11:45', tempEquip: '4.0', tempAlimento: '6.5', validade: '15:30', medidaCorretiva: '', responsavel: 'João Silva', foto: null },
-            { id: 2, hora: '12:45', tempEquip: '4.5', tempAlimento: '8.0', validade: '15:30', medidaCorretiva: '', responsavel: 'Carlos Souza', foto: null },
-            { id: 3, hora: '13:45', tempEquip: '5.0', tempAlimento: '11.5', validade: '15:45', medidaCorretiva: '2', responsavel: 'Carlos Souza', foto: null }
+            { id: 1, hora: '', tempEquip: '', tempAlimento: '', validade: '', medidaCorretiva: '', responsavel: '', foto: null }
           ]
         }
       ]
@@ -109,14 +94,14 @@ export default function EquipamentosQuentesPage() {
           id: Date.now() + i,
           tipoExposicao: 'quente',
           nomeEquipamento: `Equipamento de Exposição 0${i + 1}`,
-          tempEquipamento: '65.0',
+          tempEquipamento: '',
           alimentos: [
             {
               id: Date.now() + 100 + i,
               nome: '',
-              horaInicio: '11:30',
+              horaInicio: '',
               afericoes: [
-                { id: Date.now(), hora: '11:45', tempEquip: '65.0', tempAlimento: '', validade: '17:30', medidaCorretiva: '', responsavel: '', foto: null }
+                { id: Date.now(), hora: '', tempEquip: '', tempAlimento: '', validade: '', medidaCorretiva: '', responsavel: '', foto: null }
               ]
             }
           ]
@@ -136,14 +121,14 @@ export default function EquipamentosQuentesPage() {
     updated[equipIndex].alimentos.push({
       id: Date.now(),
       nome: '',
-      horaInicio: '11:30',
+      horaInicio: '',
       afericoes: [
         {
           id: Date.now() + 1,
-          hora: '11:45',
-          tempEquip: defaultTemp || (isQuente ? '65.0' : '4.0'),
+          hora: '',
+          tempEquip: defaultTemp || '',
           tempAlimento: '',
-          validade: isQuente ? '17:30' : '15:30',
+          validade: '',
           medidaCorretiva: '',
           responsavel: '',
           foto: null

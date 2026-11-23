@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Layout from './components/layout/Layout';
 
@@ -32,9 +32,31 @@ import AdminInvoicesPage from './modules/admin/pages/AdminInvoicesPage';
 import AdminTelemetryPage from './modules/admin/pages/AdminTelemetryPage';
 import AdminAuditPage from './modules/admin/pages/AdminAuditPage';
 
+// Componente de Tela de Carregamento da Sessão
+function LoadingScreen() {
+  return (
+    <div className="min-h-screen bg-[#faf8f5] flex flex-col items-center justify-center p-4">
+      <div className="w-12 h-12 rounded-2xl brand-gradient flex items-center justify-center text-white shadow-lg animate-pulse mb-4">
+        <span className="font-extrabold text-xl">QC</span>
+      </div>
+      <p className="text-sm font-bold text-slate-800">QualityControl Pro</p>
+      <p className="text-xs text-slate-500 mt-1">Verificando credenciais e ambiente seguro...</p>
+    </div>
+  );
+}
+
 // Redirecionador Inteligente baseado no Perfil Ativo
 function HomeRedirect() {
-  const { user } = useAuth();
+  const { user, carregandoAuth } = useAuth();
+
+  if (carregandoAuth) {
+    return <LoadingScreen />;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
   if (user?.role === 'super_admin') {
     return <Navigate to="/super-admin" replace />;
   }
@@ -47,6 +69,29 @@ function HomeRedirect() {
   return <Navigate to="/dashboard-gestao" replace />;
 }
 
+// Guarda de Rota Protegida (Exige Autenticação Real)
+function ProtectedRoute({ children, allowedRole }) {
+  const { user, roleAtiva, carregandoAuth } = useAuth();
+  const location = useLocation();
+
+  if (carregandoAuth) {
+    return <LoadingScreen />;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (allowedRole && roleAtiva !== allowedRole) {
+    if (roleAtiva === 'super_admin') {
+      return <Navigate to="/super-admin" replace />;
+    }
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+}
+
 export default function App() {
   return (
     <AuthProvider>
@@ -56,7 +101,14 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
 
           {/* Rotas Exclusivas do Super Admin Master (Console da Plataforma) */}
-          <Route path="/super-admin" element={<AdminLayout />}>
+          <Route 
+            path="/super-admin" 
+            element={
+              <ProtectedRoute allowedRole="super_admin">
+                <AdminLayout />
+              </ProtectedRoute>
+            }
+          >
             <Route index element={<AdminDashboardPage />} />
             <Route path="tenants" element={<AdminTenantsPage />} />
             <Route path="planos" element={<AdminPlansPage />} />
@@ -69,7 +121,14 @@ export default function App() {
           <Route path="/admin" element={<Navigate to="/super-admin" replace />} />
 
           {/* Rotas do Aplicativo Operacional de Restaurante */}
-          <Route path="/" element={<Layout />}>
+          <Route 
+            path="/" 
+            element={
+              <ProtectedRoute>
+                <Layout />
+              </ProtectedRoute>
+            }
+          >
             {/* Rota inicial com redirecionamento dinâmico conforme perfil */}
             <Route index element={<HomeRedirect />} />
             
