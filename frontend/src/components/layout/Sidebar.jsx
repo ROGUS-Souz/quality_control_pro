@@ -20,7 +20,8 @@ import {
   Award,
   ChefHat,
   Trash2,
-  Scale
+  Scale,
+  Crown
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -92,6 +93,22 @@ export default function Sidebar({ isOpen, onClose }) {
             <p className="text-[10px] text-amber-800/80 font-medium truncate">{activeRestaurant?.cnpj}</p>
           </div>
         </div>
+
+        {/* Atalho Especial se for Super Admin */}
+        {roleAtiva === 'super_admin' && (
+          <div className="mx-3 mb-2">
+            <button
+              onClick={() => {
+                navigate('/super-admin');
+                onClose();
+              }}
+              className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+            >
+              <Crown size={15} />
+              <span>Retornar ao Console Super Admin</span>
+            </button>
+          </div>
+        )}
 
         {/* Navegação por Módulos com RBAC */}
         <nav className="flex-1 px-3 py-2 space-y-2 overflow-y-auto">

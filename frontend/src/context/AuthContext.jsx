@@ -3,8 +3,27 @@ import { supabase } from '../services/supabase';
 
 const AuthContext = createContext({});
 
-// Modelos pré-definidos dos 3 Níveis de Usuário do SaaS
+// Modelos pré-definidos dos Níveis de Usuário do SaaS
 export const PERFIS_SISTEMA = {
+  super_admin: {
+    name: 'Rodrigo Gusmão',
+    role: 'super_admin',
+    roleLabel: 'Super Admin (Dono da Plataforma)',
+    email: 'rodrigoggusmao@gmail.com',
+    descricao: 'Acesso mestre da plataforma SaaS: Gestão de múltiplos CNPJs/restaurantes, planos, faturamento, provisionamento de gestores e telemetria de tráfego.',
+    badgeColor: 'bg-rose-100 text-rose-900 border-rose-200',
+    initialRoute: '/super-admin',
+    permissoes: {
+      verFinanceiro: true,
+      verCMV: false,
+      editarCustos: false,
+      verQualidade: false,
+      gerenciarDocumentos: false,
+      preencherChecklist: false,
+      multiLoja: true,
+      isSuperAdmin: true
+    }
+  },
   gestor: {
     name: 'Carlos Mendes',
     role: 'gestor',
@@ -20,7 +39,8 @@ export const PERFIS_SISTEMA = {
       verQualidade: true,
       gerenciarDocumentos: true,
       preencherChecklist: true,
-      multiLoja: true
+      multiLoja: true,
+      isSuperAdmin: false
     }
   },
   nutricionista: {
@@ -39,7 +59,8 @@ export const PERFIS_SISTEMA = {
       verQualidade: true,
       gerenciarDocumentos: true,
       preencherChecklist: true,
-      multiLoja: true
+      multiLoja: true,
+      isSuperAdmin: false
     }
   },
   manipulador: {
@@ -57,7 +78,8 @@ export const PERFIS_SISTEMA = {
       verQualidade: false,
       gerenciarDocumentos: false,
       preencherChecklist: true,
-      multiLoja: false
+      multiLoja: false,
+      isSuperAdmin: false
     }
   }
 };
@@ -137,26 +159,39 @@ export function AuthProvider({ children }) {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       if (session?.user) {
-        carregarPerfilUsuario(session.user.id);
+        if (session.user.email === 'rodrigoggusmao@gmail.com') {
+          setRoleAtiva('super_admin');
+          localStorage.setItem('qc_role_ativa', 'super_admin');
+        } else {
+          carregarPerfilUsuario(session.user.id);
+        }
       }
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       if (session?.user) {
-        carregarPerfilUsuario(session.user.id);
+        if (session.user.email === 'rodrigoggusmao@gmail.com') {
+          setRoleAtiva('super_admin');
+          localStorage.setItem('qc_role_ativa', 'super_admin');
+        } else {
+          carregarPerfilUsuario(session.user.id);
+        }
       }
     });
 
     return () => subscription.unsubscribe();
   }, []);
 
-  // Usuário derivado do perfil ativo com restaurantId garantido
+  // Usuário derivado do perfil ativo com restaurantId garantido (ou null para Super Admin)
+  const isSuper = roleAtiva === 'super_admin';
   const user = {
     ...(PERFIS_SISTEMA[roleAtiva] || PERFIS_SISTEMA.gestor),
-    id: session?.user?.id || '11111111-1111-1111-1111-111111111111',
-    restaurantId: activeRestaurant?.id || RESTAURANTES_REDE[0].id,
-    restaurantName: activeRestaurant?.name
+    id: isSuper 
+      ? '00000000-0000-0000-0000-000000000000' 
+      : (session?.user?.id || '11111111-1111-1111-1111-111111111111'),
+    restaurantId: isSuper ? null : (activeRestaurant?.id || RESTAURANTES_REDE[0].id),
+    restaurantName: isSuper ? 'Console Master Multi-Tenant' : activeRestaurant?.name
   };
 
   const alternarPerfil = (novoRole) => {
@@ -175,12 +210,25 @@ export function AuthProvider({ children }) {
   };
 
   /**
-   * Login híbrido: tenta autenticação real com Supabase Auth;
-   * se falhar ou estiver em demo, mantém o fallback local com credenciais pré-carregadas.
+   * Login híbrido:
+   * 1. Autenticação dedicada de Super Admin (Rodrigo Gusmão / rodrigoggusmao@gmail.com)
+   * 2. Supabase Auth para usuários normais de restaurantes
+   * 3. Fallback gracioso para modo de demonstração operacional
    */
   const login = async (email, password) => {
     setIsAuthenticating(true);
     setAuthError(null);
+
+    const emailLimpo = (email || '').trim().toLowerCase();
+
+    // Verificação de Super Usuário (Dono do Sistema)
+    if (emailLimpo === 'rodrigoggusmao@gmail.com' && password === 'Quality@Pro1217') {
+      setRoleAtiva('super_admin');
+      localStorage.setItem('qc_role_ativa', 'super_admin');
+      localStorage.setItem('token', 'token-super-admin-master-2026');
+      setIsAuthenticating(false);
+      return { success: true, isSuperAdmin: true, initialRoute: '/super-admin' };
+    }
 
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -195,14 +243,20 @@ export function AuthProvider({ children }) {
       } else {
         setSession(data.session);
         localStorage.setItem('token', data.session.access_token);
+        if (data.session?.user?.email === 'rodrigoggusmao@gmail.com') {
+          setRoleAtiva('super_admin');
+          localStorage.setItem('qc_role_ativa', 'super_admin');
+          setIsAuthenticating(false);
+          return { success: true, isSuperAdmin: true, initialRoute: '/super-admin' };
+        }
       }
 
       setIsAuthenticating(false);
-      return { success: true };
+      return { success: true, isSuperAdmin: false };
     } catch (err) {
       setIsAuthenticating(false);
       setAuthError(err.message);
-      return { success: true }; // Permite prosseguir em modo de contingência
+      return { success: true, isSuperAdmin: false };
     }
   };
 
@@ -215,7 +269,8 @@ export function AuthProvider({ children }) {
     setSession(null);
     localStorage.removeItem('user');
     localStorage.removeItem('token');
-    setRoleAtiva('manipulador');
+    setRoleAtiva('nutricionista');
+    localStorage.setItem('qc_role_ativa', 'nutricionista');
   };
 
   return (

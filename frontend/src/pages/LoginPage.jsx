@@ -13,7 +13,8 @@ import {
   Sparkles, 
   Award,
   ChefHat,
-  TrendingUp
+  TrendingUp,
+  Crown
 } from 'lucide-react';
 import KitchenCanvas3D from '../components/3d/KitchenCanvas3D';
 import { useAuth, PERFIS_SISTEMA, RESTAURANTES_REDE } from '../context/AuthContext';
@@ -22,8 +23,10 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const { roleAtiva, alternarPerfil, activeRestaurant, alternarRestaurante, login } = useAuth();
 
-  const [email, setEmail] = useState(PERFIS_SISTEMA[roleAtiva]?.email || 'mariana.nutri@qualidadealimentos.com.br');
-  const [senha, setSenha] = useState('••••••••••••');
+  const [email, setEmail] = useState(
+    roleAtiva === 'super_admin' ? 'rodrigoggusmao@gmail.com' : (PERFIS_SISTEMA[roleAtiva]?.email || 'mariana.nutri@qualidadealimentos.com.br')
+  );
+  const [senha, setSenha] = useState(roleAtiva === 'super_admin' ? 'Quality@Pro1217' : '••••••••••••');
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [lembrar, setLembrar] = useState(true);
   const [carregando, setCarregando] = useState(false);
@@ -32,18 +35,32 @@ export default function LoginPage() {
 
   const handleSelecionarPerfil = (chavePerfil) => {
     alternarPerfil(chavePerfil);
-    setEmail(PERFIS_SISTEMA[chavePerfil]?.email || '');
+    if (chavePerfil === 'super_admin') {
+      setEmail('rodrigoggusmao@gmail.com');
+      setSenha('Quality@Pro1217');
+    } else {
+      setEmail(PERFIS_SISTEMA[chavePerfil]?.email || '');
+      setSenha('••••••••••••');
+    }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setCarregando(true);
 
-    setTimeout(() => {
-      login(email, senha);
+    try {
+      const res = await login(email, senha);
+      setCarregando(false);
+      const isDono = res?.isSuperAdmin || roleAtiva === 'super_admin' || email.trim().toLowerCase() === 'rodrigoggusmao@gmail.com';
+      if (isDono) {
+        navigate('/super-admin');
+      } else {
+        navigate(perfilAtual.initialRoute || '/dashboard-qualidade');
+      }
+    } catch (err) {
       setCarregando(false);
       navigate(perfilAtual.initialRoute || '/dashboard-qualidade');
-    }, 450);
+    }
   };
 
   return (
@@ -87,11 +104,12 @@ export default function LoginPage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-4 gap-1.5">
               {[
                 { id: 'nutricionista', label: 'Nutri (RT)', icon: Award, cor: 'text-emerald-700' },
                 { id: 'gestor', label: 'Gestor', icon: TrendingUp, cor: 'text-purple-700' },
                 { id: 'manipulador', label: 'Cozinha', icon: ChefHat, cor: 'text-[#b86e00]' },
+                { id: 'super_admin', label: 'Dono SaaS', icon: Crown, cor: 'text-rose-700' },
               ].map(item => {
                 const Icone = item.icon;
                 const ativo = roleAtiva === item.id;
@@ -100,13 +118,15 @@ export default function LoginPage() {
                     key={item.id}
                     type="button"
                     onClick={() => handleSelecionarPerfil(item.id)}
-                    className={`py-2 px-1.5 rounded-xl text-xs font-black transition-all flex flex-col items-center justify-center gap-1 cursor-pointer border ${
+                    className={`py-2 px-1 rounded-xl text-[11px] font-black transition-all flex flex-col items-center justify-center gap-1 cursor-pointer border ${
                       ativo 
-                        ? 'bg-gradient-to-r from-[#ff9d0a] to-[#b86e00] text-white border-amber-400 shadow-md shadow-amber-500/20 scale-102' 
+                        ? item.id === 'super_admin'
+                          ? 'bg-gradient-to-r from-rose-600 to-rose-700 text-white border-rose-500 shadow-md shadow-rose-500/20 scale-102'
+                          : 'bg-gradient-to-r from-[#ff9d0a] to-[#b86e00] text-white border-amber-400 shadow-md shadow-amber-500/20 scale-102' 
                         : 'bg-white text-slate-600 border-slate-200 hover:border-amber-300 hover:bg-[#fff9f0] hover:text-amber-950'
                     }`}
                   >
-                    <Icone size={15} className={ativo ? 'text-white' : item.cor} />
+                    <Icone size={14} className={ativo ? 'text-white' : item.cor} />
                     <span className="truncate">{item.label}</span>
                   </button>
                 );
@@ -120,22 +140,39 @@ export default function LoginPage() {
 
           {/* Formulário de Login */}
           <form onSubmit={handleSubmit} className="space-y-3.5 pt-1">
-            {/* Seletor de Unidade */}
+            {/* Seletor de Unidade ou Console Master */}
             <div>
               <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                <Building2 size={13} className="text-[#b86e00]" /> Unidade Operacional
+                {roleAtiva === 'super_admin' ? (
+                  <Crown size={13} className="text-rose-600" />
+                ) : (
+                  <Building2 size={13} className="text-[#b86e00]" />
+                )} 
+                {roleAtiva === 'super_admin' ? 'Escopo Administrativo' : 'Unidade Operacional'}
               </label>
-              <select
-                value={activeRestaurant?.id}
-                onChange={(e) => alternarRestaurante(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-[#ff9d0a] focus:ring-2 focus:ring-[#ff9d0a]/20 shadow-2xs transition-all cursor-pointer"
-              >
-                {RESTAURANTES_REDE.map(r => (
-                  <option key={r.id} value={r.id} className="text-slate-900">
-                    {r.name} ({r.cidade})
-                  </option>
-                ))}
-              </select>
+
+              {roleAtiva === 'super_admin' ? (
+                <div className="p-2.5 bg-rose-50/80 border border-rose-200/90 rounded-xl flex items-center justify-between text-xs text-rose-950 font-bold shadow-2xs">
+                  <span className="flex items-center gap-1.5 truncate">
+                    <Crown size={14} className="text-rose-600 shrink-0" /> Console Master Multi-Tenant
+                  </span>
+                  <span className="text-[10px] bg-rose-200/80 text-rose-800 px-2 py-0.5 rounded-md font-mono shrink-0">
+                    Isolamento LGPD
+                  </span>
+                </div>
+              ) : (
+                <select
+                  value={activeRestaurant?.id}
+                  onChange={(e) => alternarRestaurante(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-[#ff9d0a] focus:ring-2 focus:ring-[#ff9d0a]/20 shadow-2xs transition-all cursor-pointer"
+                >
+                  {RESTAURANTES_REDE.map(r => (
+                    <option key={r.id} value={r.id} className="text-slate-900">
+                      {r.name} ({r.cidade})
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             {/* Email / Usuário */}
@@ -206,10 +243,20 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={carregando}
-              className="w-full py-3.5 brand-gradient hover:opacity-95 active:scale-[0.98] text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-lg shadow-amber-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 mt-1"
+              className={`w-full py-3.5 ${
+                roleAtiva === 'super_admin'
+                  ? 'bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 shadow-rose-600/25'
+                  : 'brand-gradient shadow-amber-600/25'
+              } hover:opacity-95 active:scale-[0.98] text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 mt-1`}
             >
               {carregando ? (
-                <span>Autenticando sessão sanitária...</span>
+                <span>Autenticando sessão segura...</span>
+              ) : roleAtiva === 'super_admin' ? (
+                <>
+                  <Crown size={17} />
+                  <span>Acessar Console Master (Super Admin)</span>
+                  <ArrowRight size={16} />
+                </>
               ) : (
                 <>
                   <span>Acessar como {perfilAtual.roleLabel.split(' ')[0]}</span>

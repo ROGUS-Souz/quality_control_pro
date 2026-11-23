@@ -11,7 +11,8 @@ import {
   ChefHat,
   Award,
   Building2,
-  LogOut
+  LogOut,
+  Crown
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -30,7 +31,9 @@ export default function Header({ onToggleSidebar, sidebarOpen }) {
   const trocarPerfil = (novoRole) => {
     alternarPerfil(novoRole);
     setMenuPerfilAberto(false);
-    if (novoRole === 'manipulador') {
+    if (novoRole === 'super_admin') {
+      navigate('/super-admin');
+    } else if (novoRole === 'manipulador') {
       navigate('/checklists/equipamentos');
     } else if (novoRole === 'nutricionista') {
       navigate('/dashboard-qualidade');
@@ -96,6 +99,25 @@ export default function Header({ onToggleSidebar, sidebarOpen }) {
                 </div>
 
                 <div className="mt-1 space-y-1">
+                  {/* Super Admin Master */}
+                  <button
+                    type="button"
+                    onClick={() => trocarPerfil('super_admin')}
+                    className={`w-full text-left p-2.5 rounded-xl text-xs flex items-start gap-2.5 transition-colors cursor-pointer ${
+                      roleAtiva === 'super_admin' ? 'bg-rose-50 text-rose-950 font-bold' : 'hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    <div className="p-1.5 rounded-lg bg-rose-100 text-rose-700 shrink-0 mt-0.5">
+                      <Crown size={16} />
+                    </div>
+                    <div>
+                      <div className="font-extrabold text-slate-900">Super Admin (Dono SaaS)</div>
+                      <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
+                        Console de Gestão: Multi-Tenants, Planos, Faturas e Telemetria LGPD.
+                      </p>
+                    </div>
+                  </button>
+
                   {/* Gestor */}
                   <button
                     type="button"

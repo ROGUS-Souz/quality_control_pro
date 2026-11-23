@@ -23,9 +23,21 @@ import RendimentoProteinasPage from './modules/recipes/pages/RendimentoProteinas
 import SimuladorFiscalizacaoPage from './modules/audit/pages/SimuladorFiscalizacaoPage';
 import LoginPage from './pages/LoginPage';
 
+// Módulo Super Admin (Dono da Plataforma SaaS)
+import AdminLayout from './modules/admin/components/AdminLayout';
+import AdminDashboardPage from './modules/admin/pages/AdminDashboardPage';
+import AdminTenantsPage from './modules/admin/pages/AdminTenantsPage';
+import AdminPlansPage from './modules/admin/pages/AdminPlansPage';
+import AdminInvoicesPage from './modules/admin/pages/AdminInvoicesPage';
+import AdminTelemetryPage from './modules/admin/pages/AdminTelemetryPage';
+import AdminAuditPage from './modules/admin/pages/AdminAuditPage';
+
 // Redirecionador Inteligente baseado no Perfil Ativo
 function HomeRedirect() {
   const { user } = useAuth();
+  if (user?.role === 'super_admin') {
+    return <Navigate to="/super-admin" replace />;
+  }
   if (user?.role === 'manipulador') {
     return <Navigate to="/checklists/equipamentos" replace />;
   }
@@ -43,6 +55,20 @@ export default function App() {
           {/* Tela de Login 3D Independente */}
           <Route path="/login" element={<LoginPage />} />
 
+          {/* Rotas Exclusivas do Super Admin Master (Console da Plataforma) */}
+          <Route path="/super-admin" element={<AdminLayout />}>
+            <Route index element={<AdminDashboardPage />} />
+            <Route path="tenants" element={<AdminTenantsPage />} />
+            <Route path="planos" element={<AdminPlansPage />} />
+            <Route path="faturas" element={<AdminInvoicesPage />} />
+            <Route path="telemetria" element={<AdminTelemetryPage />} />
+            <Route path="audit" element={<AdminAuditPage />} />
+          </Route>
+          
+          {/* Alias /admin redireciona para /super-admin */}
+          <Route path="/admin" element={<Navigate to="/super-admin" replace />} />
+
+          {/* Rotas do Aplicativo Operacional de Restaurante */}
           <Route path="/" element={<Layout />}>
             {/* Rota inicial com redirecionamento dinâmico conforme perfil */}
             <Route index element={<HomeRedirect />} />
