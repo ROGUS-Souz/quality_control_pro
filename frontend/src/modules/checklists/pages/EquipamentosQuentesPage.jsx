@@ -53,7 +53,7 @@ export default function EquipamentosQuentesPage() {
     {
       id: 1,
       tipoExposicao: 'quente', // 'quente' ou 'frio'
-      nomeEquipamento: 'Balcão Térmico Buffet 01 (Rampa Quente)',
+      nomeEquipamento: '',
       tempEquipamento: '', // Temperatura da água do banho-maria / pista
       alimentos: [
         {
@@ -69,7 +69,7 @@ export default function EquipamentosQuentesPage() {
     {
       id: 2,
       tipoExposicao: 'frio', // Pista refrigerada
-      nomeEquipamento: 'Pista Refrigerada de Saladas & Sobremesas',
+      nomeEquipamento: '',
       tempEquipamento: '', // Temperatura da pista refrigerada
       alimentos: [
         {

@@ -228,20 +228,7 @@ export default function FichasTecnicasPage() {
       regraResfriamento: 'Resfriamento rápido: 60°C para 10°C em até 2 horas e até 4°C em mais 4 horas (RDC 216/04).',
       validadePosPreparo: 'Consumo imediato ou até 48h sob refrigeração (< 4°C)',
       instrucoesArmazenamento: 'Armazenar em cuba GN de inox vedada com identificação PEPS (POP-05).',
-      ingredientes: [
-        {
-          idInsumo: 'ins_file_mignon',
-          nome: 'Filé Mignon Bovino Limpo',
-          fonte: 'TACO / Estoque',
-          unidade: 'KG',
-          custoUnitario: 58.90,
-          fatorCorrecaoPadrao: 1.20,
-          pesoBruto: 0.24,
-          pesoLiquido: 0.20,
-          fatorCorrecao: 1.20,
-          subtotal: 14.14
-        }
-      ],
+      ingredientes: [],
       passosPreparo: [
         'Executar mise en place e higienização dos insumos conforme POPs de manipulação.',
         'Cocção observando parâmetros térmicos para garantia do Centro Geométrico (PCC).',
@@ -274,20 +261,7 @@ export default function FichasTecnicasPage() {
     validadePosPreparo: 'Consumo imediato ou até 48h sob refrigeração (< 4°C)',
     instrucoesArmazenamento: 'Armazenar em cuba GN de inox vedada com identificação PEPS (POP-05).',
     // Insumos selecionados
-    ingredientes: [
-      {
-        idInsumo: 'ins_file_mignon',
-        nome: 'Filé Mignon Bovino Limpo',
-        fonte: 'TACO / Estoque',
-        unidade: 'KG',
-        custoUnitario: 58.90,
-        fatorCorrecaoPadrao: 1.20,
-        pesoBruto: 0.24,
-        pesoLiquido: 0.20,
-        fatorCorrecao: 1.20,
-        subtotal: 14.14
-      }
-    ],
+    ingredientes: [],
     // Modo de preparo e equipamentos
     passosPreparo: [
       'Executar mise en place e higienização dos insumos conforme POPs de manipulação.',

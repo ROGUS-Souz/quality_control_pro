@@ -594,7 +594,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
     const recCriado = {
       id: `h_${Date.now()}`,
       ciclo: novoRegistroPassado.ciclo,
-      dataEmissao: novoRegistroPassado.dataEmissao || '2025-01-01',
+      dataEmissao: novoRegistroPassado.dataEmissao || new Date().toISOString().split('T')[0],
       dataValidade: novoRegistroPassado.dataValidade,
       arquivoNome: novoRegistroPassado.arquivoNome || `historico_${novoRegistroPassado.ciclo.toLowerCase().replace(/[^a-z0-9]/g, '_')}.pdf`,
       status: 'arquivado'

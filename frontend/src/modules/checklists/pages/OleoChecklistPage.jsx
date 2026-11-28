@@ -176,7 +176,7 @@ export default function OleoChecklistPage() {
   const [blocos, setBlocos] = useState([
     {
       id: 1,
-      equipamento: 'Fritadeira Elétrica 01 (Batatas & Petiscos)',
+      equipamento: 'Fritadeira 01',
       capacidadeCubaLitros: 18,
       // 1ª Aferição (Almoço / 1º Turno)
       afericao1: {
@@ -204,7 +204,7 @@ export default function OleoChecklistPage() {
     },
     {
       id: 2,
-      equipamento: 'Fritadeira Elétrica 02 (Proteínas & Empanados)',
+      equipamento: 'Fritadeira 02',
       capacidadeCubaLitros: 20,
       // 1ª Aferição (Almoço / 1º Turno)
       afericao1: {

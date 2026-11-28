@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { X, Printer, Barcode, ShieldAlert, Sparkles, Building2, SlidersHorizontal, Info, Check } from 'lucide-react';
 import TabelaNutricionalAnvisa from './TabelaNutricionalAnvisa';
 import LupaAnvisaOficial from './LupaAnvisaOficial';
+import { useAuth } from '../../../context/AuthContext';
 
 /**
  * Modal de Emissão & Impressão de Etiqueta Adesiva de Validade & Rótulo RDC 429/727
@@ -11,13 +12,15 @@ export default function EtiquetaEmbalagemModal({
   receita,
   aberto,
   aoFechar,
-  dadosEstabelecimento = {
-    razaoSocial: 'Control Quality Pro Restaurante & Alimentos Ltda',
-    cnpj: '12.345.678/0001-90',
-    endereco: 'Av. das Américas, 5000 - Barra da Tijuca, Rio de Janeiro - RJ',
-    sac: '(21) 3344-5566'
-  }
+  dadosEstabelecimento
 }) {
+  const { activeRestaurant } = useAuth();
+  const estabelecimento = dadosEstabelecimento || {
+    razaoSocial: activeRestaurant?.name || activeRestaurant?.nome || 'Unidade Operacional',
+    cnpj: activeRestaurant?.cnpj || '',
+    endereco: activeRestaurant?.cidade || '',
+    sac: ''
+  };
   const etiquetaRef = useRef(null);
 
   // Estados de Rastreabilidade Sanitária (SIF de Origem & Alvará VISA)
@@ -31,9 +34,9 @@ export default function EtiquetaEmbalagemModal({
 
   const [temOrigemAnimal, setTemOrigemAnimal] = useState(temCarneOuDerivadoDetectado);
   const [tipoInspecao, setTipoInspecao] = useState('SIF'); // 'SIF' | 'SIE' | 'SIM'
-  const [numeroInspecao, setNumeroInspecao] = useState('1234');
-  const [loteMateriaPrima, setLoteMateriaPrima] = useState('FRIG-2026-981');
-  const [alvaraVisa, setAlvaraVisa] = useState('VISA-RIO 2026/04419');
+  const [numeroInspecao, setNumeroInspecao] = useState('');
+  const [loteMateriaPrima, setLoteMateriaPrima] = useState('');
+  const [alvaraVisa, setAlvaraVisa] = useState('');
   const [mostrarConfigEtiqueta, setMostrarConfigEtiqueta] = useState(false);
 
   if (!aberto || !receita) return null;
@@ -177,9 +180,9 @@ export default function EtiquetaEmbalagemModal({
             {/* Cabeçalho do Estabelecimento & Rastreabilidade de Origem */}
             <div className="border-b border-black/40 pb-2 flex justify-between items-start text-[10px] leading-tight">
               <div>
-                <strong className="block text-xs font-black uppercase">{dadosEstabelecimento.razaoSocial}</strong>
-                <span>CNPJ: {dadosEstabelecimento.cnpj} • SAC: {dadosEstabelecimento.sac}</span>
-                <span className="block text-slate-600">{dadosEstabelecimento.endereco}</span>
+                <strong className="block text-xs font-black uppercase">{estabelecimento.razaoSocial}</strong>
+                <span>CNPJ: {estabelecimento.cnpj || 'Não informado'}{estabelecimento.sac ? ` • SAC: ${estabelecimento.sac}` : ''}</span>
+                {estabelecimento.endereco && <span className="block text-slate-600">{estabelecimento.endereco}</span>}
               </div>
               
               <div className="text-right font-mono text-[9px] leading-tight shrink-0 pl-2">
