@@ -1,92 +1,86 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Layout from './components/layout/Layout';
 
+// Páginas com carregamento sob demanda (Code Splitting)
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+
 // Dashboards Especializados
-import DashboardGestaoPage from './modules/dashboard/pages/DashboardGestaoPage';
-import DashboardQualidadePage from './modules/dashboard/pages/DashboardQualidadePage';
+const DashboardGestaoPage = lazy(() => import('./modules/dashboard/pages/DashboardGestaoPage'));
+const DashboardQualidadePage = lazy(() => import('./modules/dashboard/pages/DashboardQualidadePage'));
 
 // Módulos Oficiais de Rotinas Sanitárias
-import EquipamentosChecklistPage from './modules/checklists/pages/EquipamentosChecklistPage';
-import EquipamentosQuentesPage from './modules/checklists/pages/EquipamentosQuentesPage';
-import OleoChecklistPage from './modules/checklists/pages/OleoChecklistPage';
-import HigienizacaoHortifrutiPage from './modules/checklists/pages/HigienizacaoHortifrutiPage';
-import RelatoriosPage from './modules/reports/pages/RelatoriosPage';
+const EquipamentosChecklistPage = lazy(() => import('./modules/checklists/pages/EquipamentosChecklistPage'));
+const EquipamentosQuentesPage = lazy(() => import('./modules/checklists/pages/EquipamentosQuentesPage'));
+const OleoChecklistPage = lazy(() => import('./modules/checklists/pages/OleoChecklistPage'));
+const HigienizacaoHortifrutiPage = lazy(() => import('./modules/checklists/pages/HigienizacaoHortifrutiPage'));
+const RelatoriosPage = lazy(() => import('./modules/reports/pages/RelatoriosPage'));
 
 // Módulos de Operação e Custos
-import EstoquePage from './modules/inventory/pages/EstoquePage';
-import FichasTecnicasPage from './modules/recipes/pages/FichasTecnicasPage';
-import DocumentosPage from './modules/documents/pages/DocumentosPage';
-import DescartePage from './modules/checklists/pages/DescartePage';
-import RendimentoProteinasPage from './modules/recipes/pages/RendimentoProteinasPage';
-import SimuladorFiscalizacaoPage from './modules/audit/pages/SimuladorFiscalizacaoPage';
-import LoginPage from './pages/LoginPage';
+const EstoquePage = lazy(() => import('./modules/inventory/pages/EstoquePage'));
+const FichasTecnicasPage = lazy(() => import('./modules/recipes/pages/FichasTecnicasPage'));
+const DocumentosPage = lazy(() => import('./modules/documents/pages/DocumentosPage'));
+const DescartePage = lazy(() => import('./modules/checklists/pages/DescartePage'));
+const RendimentoProteinasPage = lazy(() => import('./modules/recipes/pages/RendimentoProteinasPage'));
+const SimuladorFiscalizacaoPage = lazy(() => import('./modules/audit/pages/SimuladorFiscalizacaoPage'));
 
 // Módulo Super Admin (Dono da Plataforma SaaS)
-import AdminLayout from './modules/admin/components/AdminLayout';
-import AdminDashboardPage from './modules/admin/pages/AdminDashboardPage';
-import AdminTenantsPage from './modules/admin/pages/AdminTenantsPage';
-import AdminPlansPage from './modules/admin/pages/AdminPlansPage';
-import AdminInvoicesPage from './modules/admin/pages/AdminInvoicesPage';
-import AdminTelemetryPage from './modules/admin/pages/AdminTelemetryPage';
-import AdminAuditPage from './modules/admin/pages/AdminAuditPage';
+const AdminLayout = lazy(() => import('./modules/admin/components/AdminLayout'));
+const AdminDashboardPage = lazy(() => import('./modules/admin/pages/AdminDashboardPage'));
+const AdminTenantsPage = lazy(() => import('./modules/admin/pages/AdminTenantsPage'));
+const AdminPlansPage = lazy(() => import('./modules/admin/pages/AdminPlansPage'));
+const AdminInvoicesPage = lazy(() => import('./modules/admin/pages/AdminInvoicesPage'));
+const AdminTelemetryPage = lazy(() => import('./modules/admin/pages/AdminTelemetryPage'));
+const AdminAuditPage = lazy(() => import('./modules/admin/pages/AdminAuditPage'));
 
-// Componente de Tela de Carregamento da Sessão
-function LoadingScreen() {
+function LoadingScreen({ message = 'Verificando credenciais e ambiente seguro...' }) {
   return (
-    <div className="min-h-screen bg-[#faf8f5] flex flex-col items-center justify-center p-4">
+    <div className="min-h-[100dvh] bg-[#faf8f5] flex flex-col items-center justify-center p-4">
       <div className="w-12 h-12 rounded-2xl brand-gradient flex items-center justify-center text-white shadow-lg animate-pulse mb-4">
         <span className="font-extrabold text-xl">QC</span>
       </div>
       <p className="text-sm font-bold text-slate-800">QualityControl Pro</p>
-      <p className="text-xs text-slate-500 mt-1">Verificando credenciais e ambiente seguro...</p>
+      <p className="text-xs text-slate-500 mt-1">{message}</p>
     </div>
   );
 }
 
-// Redirecionador Inteligente baseado no Perfil Ativo
 function HomeRedirect() {
   const { user, carregandoAuth } = useAuth();
 
-  if (carregandoAuth) {
-    return <LoadingScreen />;
-  }
+  if (carregandoAuth) return <LoadingScreen />;
+  if (!user) return <Navigate to="/login" replace />;
 
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
-
-  if (user?.role === 'super_admin') {
-    return <Navigate to="/super-admin" replace />;
-  }
-  if (user?.role === 'manipulador') {
-    return <Navigate to="/checklists/equipamentos" replace />;
-  }
-  if (user?.role === 'nutricionista') {
-    return <Navigate to="/dashboard-qualidade" replace />;
-  }
+  if (user.role === 'super_admin') return <Navigate to="/super-admin" replace />;
+  if (user.role === 'manipulador') return <Navigate to="/checklists/equipamentos" replace />;
+  if (user.role === 'nutricionista') return <Navigate to="/dashboard-qualidade" replace />;
   return <Navigate to="/dashboard-gestao" replace />;
 }
 
-// Guarda de Rota Protegida (Exige Autenticação Real)
-function ProtectedRoute({ children, allowedRole }) {
-  const { user, roleAtiva, carregandoAuth } = useAuth();
+/**
+ * Guarda de Rota Protegida com RBAC estrito, isolamento Super Admin (LGPD) e Gating por Plano SaaS
+ */
+function ProtectedRoute({ children, allowedRoles, requiredModule }) {
+  const { user, roleAtiva, carregandoAuth, hasModule } = useAuth();
   const location = useLocation();
 
-  if (carregandoAuth) {
-    return <LoadingScreen />;
+  if (carregandoAuth) return <LoadingScreen />;
+  if (!user) return <Navigate to="/login" state={{ from: location }} replace />;
+
+  // Isolamento absoluto (LGPD): Super Admin não acessa rotas operacionais de restaurantes
+  if (roleAtiva === 'super_admin' && (!allowedRoles || !allowedRoles.includes('super_admin'))) {
+    return <Navigate to="/super-admin" replace />;
   }
 
-  if (!user) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
+  // Checagem de RBAC por papel
+  if (allowedRoles && !allowedRoles.includes(roleAtiva)) {
+    return <Navigate to={user.initialRoute || '/'} replace />;
   }
 
-  if (allowedRole && roleAtiva !== allowedRole) {
-    if (roleAtiva === 'super_admin') {
-      return <Navigate to="/super-admin" replace />;
-    }
-    return <Navigate to="/" replace />;
+  // Checagem de módulo habilitado pelo plano contratado (Essencial / Profissional / Premium)
+  if (requiredModule && !hasModule(requiredModule)) {
+    return <Navigate to={user.initialRoute || '/'} replace />;
   }
 
   return children;
@@ -96,65 +90,168 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <Routes>
-          {/* Tela de Login 3D Independente */}
-          <Route path="/login" element={<LoginPage />} />
+        <Suspense fallback={<LoadingScreen message="Carregando módulo..." />}>
+          <Routes>
+            {/* Tela de Login 3D Independente */}
+            <Route path="/login" element={<LoginPage />} />
 
-          {/* Rotas Exclusivas do Super Admin Master (Console da Plataforma) */}
-          <Route 
-            path="/super-admin" 
-            element={
-              <ProtectedRoute allowedRole="super_admin">
-                <AdminLayout />
-              </ProtectedRoute>
-            }
-          >
-            <Route index element={<AdminDashboardPage />} />
-            <Route path="tenants" element={<AdminTenantsPage />} />
-            <Route path="planos" element={<AdminPlansPage />} />
-            <Route path="faturas" element={<AdminInvoicesPage />} />
-            <Route path="telemetria" element={<AdminTelemetryPage />} />
-            <Route path="audit" element={<AdminAuditPage />} />
-          </Route>
-          
-          {/* Alias /admin redireciona para /super-admin */}
-          <Route path="/admin" element={<Navigate to="/super-admin" replace />} />
+            {/* Rotas Exclusivas do Super Admin Master (Console da Plataforma) */}
+            <Route
+              path="/super-admin"
+              element={
+                <ProtectedRoute allowedRoles={['super_admin']}>
+                  <AdminLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<AdminDashboardPage />} />
+              <Route path="tenants" element={<AdminTenantsPage />} />
+              <Route path="planos" element={<AdminPlansPage />} />
+              <Route path="faturas" element={<AdminInvoicesPage />} />
+              <Route path="telemetria" element={<AdminTelemetryPage />} />
+              <Route path="audit" element={<AdminAuditPage />} />
+            </Route>
 
-          {/* Rotas do Aplicativo Operacional de Restaurante */}
-          <Route 
-            path="/" 
-            element={
-              <ProtectedRoute>
-                <Layout />
-              </ProtectedRoute>
-            }
-          >
-            {/* Rota inicial com redirecionamento dinâmico conforme perfil */}
-            <Route index element={<HomeRedirect />} />
-            
-            {/* 1. Dashboards Especializados */}
-            <Route path="dashboard-gestao" element={<DashboardGestaoPage />} />
-            <Route path="dashboard-qualidade" element={<DashboardQualidadePage />} />
-            <Route path="simulador-fiscalizacao" element={<SimuladorFiscalizacaoPage />} />
+            <Route path="/admin" element={<Navigate to="/super-admin" replace />} />
 
-            {/* 2. Rotinas Oficiais de Qualidade Sanitária */}
-            <Route path="checklists/equipamentos" element={<EquipamentosChecklistPage />} />
-            <Route path="checklists/equipamentos-quentes" element={<EquipamentosQuentesPage />} />
-            <Route path="checklists/oleo" element={<OleoChecklistPage />} />
-            <Route path="checklists/higienizacao" element={<HigienizacaoHortifrutiPage />} />
-            <Route path="checklists/descarte" element={<DescartePage />} />
-            <Route path="relatorios" element={<RelatoriosPage />} />
+            {/* Rotas do Aplicativo Operacional de Restaurante */}
+            <Route
+              path="/"
+              element={
+                <ProtectedRoute allowedRoles={['gestor', 'nutricionista', 'manipulador']}>
+                  <Layout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<HomeRedirect />} />
 
-            {/* 3. Módulos de Operação, Custos e Dossiê */}
-            <Route path="estoque" element={<EstoquePage />} />
-            <Route path="fichas-tecnicas" element={<FichasTecnicasPage />} />
-            <Route path="rendimento-proteinas" element={<RendimentoProteinasPage />} />
-            <Route path="documentos" element={<DocumentosPage />} />
+              {/* 1. Dashboards Especializados */}
+              <Route
+                path="dashboard-gestao"
+                element={
+                  <ProtectedRoute allowedRoles={['gestor']} requiredModule="cmv_gestao">
+                    <DashboardGestaoPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="dashboard-qualidade"
+                element={
+                  <ProtectedRoute allowedRoles={['gestor', 'nutricionista']}>
+                    <DashboardQualidadePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="simulador-fiscalizacao"
+                element={
+                  <ProtectedRoute
+                    allowedRoles={['gestor', 'nutricionista']}
+                    requiredModule="checklists_avancados"
+                  >
+                    <SimuladorFiscalizacaoPage />
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* Fallback */}
-            <Route path="*" element={<HomeRedirect />} />
-          </Route>
-        </Routes>
+              {/* 2. Rotinas Oficiais de Qualidade Sanitária */}
+              <Route
+                path="checklists/equipamentos"
+                element={
+                  <ProtectedRoute requiredModule="temperaturas_equipamentos">
+                    <EquipamentosChecklistPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="checklists/equipamentos-quentes"
+                element={
+                  <ProtectedRoute requiredModule="temperaturas_equipamentos">
+                    <EquipamentosQuentesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="checklists/oleo"
+                element={
+                  <ProtectedRoute requiredModule="oleo_fritura">
+                    <OleoChecklistPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="checklists/higienizacao"
+                element={
+                  <ProtectedRoute requiredModule="higienizacao_hortifruti">
+                    <HigienizacaoHortifrutiPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="checklists/descarte"
+                element={
+                  <ProtectedRoute
+                    allowedRoles={['gestor', 'nutricionista']}
+                    requiredModule="descartes_perdas"
+                  >
+                    <DescartePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="relatorios"
+                element={
+                  <ProtectedRoute allowedRoles={['gestor', 'nutricionista']}>
+                    <RelatoriosPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* 3. Módulos de Operação, Custos e Dossiê */}
+              <Route
+                path="estoque"
+                element={
+                  <ProtectedRoute requiredModule="estoque_validade_recebimento">
+                    <EstoquePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="fichas-tecnicas"
+                element={
+                  <ProtectedRoute
+                    allowedRoles={['gestor', 'nutricionista', 'manipulador']}
+                    requiredModule="fichas_tecnicas"
+                  >
+                    <FichasTecnicasPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="rendimento-proteinas"
+                element={
+                  <ProtectedRoute
+                    allowedRoles={['gestor', 'nutricionista']}
+                    requiredModule="rendimento_proteinas"
+                  >
+                    <RendimentoProteinasPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="documentos"
+                element={
+                  <ProtectedRoute requiredModule="documentacao">
+                    <DocumentosPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Fallback */}
+              <Route path="*" element={<HomeRedirect />} />
+            </Route>
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </AuthProvider>
   );

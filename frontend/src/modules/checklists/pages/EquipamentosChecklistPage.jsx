@@ -1,15 +1,12 @@
-import React, { useState } from 'react';
-import { 
-  Thermometer, 
-  Save, 
-  Calendar, 
-  AlertTriangle, 
-  CheckCircle2, 
-  Clock, 
-  BookOpen, 
-  UserCheck,
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  Save,
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  BookOpen,
   RefreshCw,
-  Check
+  Check,
 } from 'lucide-react';
 import EvidenceUploader from '../components/EvidenceUploader';
 import CalibracaoEquipamentosCard from '../components/CalibracaoEquipamentosCard';
@@ -34,6 +31,13 @@ export default function EquipamentosChecklistPage() {
   const [quantidade, setQuantidade] = useState(3);
   const [isSaving, setIsSaving] = useState(false);
   const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', message: string }
+  const feedbackTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    };
+  }, []);
 
   const [equipamentos, setEquipamentos] = useState([
     { 
@@ -165,14 +169,21 @@ export default function EquipamentosChecklistPage() {
     setIsSaving(true);
     setFeedback(null);
 
-    const restauranteId = user?.restaurantId || activeRestaurant?.id || '11111111-1111-1111-1111-111111111111';
+    const restauranteId = user?.restaurantId || activeRestaurant?.id;
+    if (!restauranteId) {
+      setIsSaving(false);
+      setFeedback({
+        type: 'error',
+        message: 'Unidade operacional não identificada. Faça login novamente.',
+      });
+      return;
+    }
 
-    // Monta lote de aferições normalizado para a tabela afericoes_equipamentos
     const registrosParaInserir = [];
 
     equipamentos.forEach((eq) => {
-      // 1ª Aferição (Manhã)
       if (eq.nome && eq.temp1 !== '') {
+        const notaHora1 = eq.hora1 ? `[${eq.hora1}] ` : '';
         registrosParaInserir.push({
           restaurante_id: restauranteId,
           data: new Date().toISOString().split('T')[0],
@@ -182,14 +193,14 @@ export default function EquipamentosChecklistPage() {
           temperatura: parseFloat(eq.temp1),
           limite_padrao: eq.tipo === 'Congelado' ? '≤ -18.0°C' : '≤ 4.0°C',
           conforme: eq.status1 === 'Conforme',
-          medida_corretiva: sanitizeText(eq.medidaCorretiva1),
+          medida_corretiva: sanitizeText(`${notaHora1}${eq.medidaCorretiva1 || ''}`),
           foto_url: eq.foto1 || null,
-          responsavel: sanitizeText(eq.responsavel1 || user?.name || 'Manipulador')
+          responsavel: sanitizeText(eq.responsavel1 || user?.name || 'Operador'),
         });
       }
 
-      // 2ª Aferição (Tarde)
       if (eq.nome && eq.temp2 !== '') {
+        const notaHora2 = eq.hora2 ? `[${eq.hora2}] ` : '';
         registrosParaInserir.push({
           restaurante_id: restauranteId,
           data: new Date().toISOString().split('T')[0],
@@ -199,40 +210,37 @@ export default function EquipamentosChecklistPage() {
           temperatura: parseFloat(eq.temp2),
           limite_padrao: eq.tipo === 'Congelado' ? '≤ -18.0°C' : '≤ 4.0°C',
           conforme: eq.status2 === 'Conforme',
-          medida_corretiva: sanitizeText(eq.medidaCorretiva2),
+          medida_corretiva: sanitizeText(`${notaHora2}${eq.medidaCorretiva2 || ''}`),
           foto_url: eq.foto2 || null,
-          responsavel: sanitizeText(eq.responsavel2 || user?.name || 'Manipulador')
+          responsavel: sanitizeText(eq.responsavel2 || user?.name || 'Operador'),
         });
       }
     });
 
     try {
       if (registrosParaInserir.length === 0) {
-        throw new Error("Preencha ao menos um equipamento com temperatura válida.");
+        throw new Error('Preencha ao menos um equipamento com temperatura válida.');
       }
 
-      const { error } = await supabase
-        .from('afericoes_equipamentos')
-        .insert(registrosParaInserir);
+      const { error } = await supabase.from('afericoes_equipamentos').insert(registrosParaInserir);
 
       if (error) {
-        // Se estiver em modo demo offline sem tabela criada, não quebra a UX
-        console.warn("Aviso Supabase insert:", error.message);
+        throw new Error(`Falha ao gravar aferições no banco de dados: ${error.message}`);
       }
 
       setIsSaving(false);
       setFeedback({
         type: 'success',
-        message: `${registrosParaInserir.length} aferições sanitárias gravadas com sucesso com carimbo de tempo oficial.`
+        message: `${registrosParaInserir.length} aferição(ões) sanitária(s) gravada(s) com sucesso com carimbo de tempo oficial.`,
       });
 
-      // Auto-dispensa do feedback após 4 segundos
-      setTimeout(() => setFeedback(null), 4000);
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+      feedbackTimerRef.current = setTimeout(() => setFeedback(null), 4000);
     } catch (err) {
       setIsSaving(false);
       setFeedback({
         type: 'error',
-        message: err.message || "Erro ao salvar registros. Verifique a conexão com a internet."
+        message: err.message || 'Erro ao salvar registros. Verifique a conexão com a internet.',
       });
     }
   };
@@ -434,10 +442,10 @@ export default function EquipamentosChecklistPage() {
                   </div>
 
                   {/* Foto de Evidência da 1ª Aferição */}
-                  <EvidenceUploader 
+                  <EvidenceUploader
                     label="Foto do Termômetro / Display (1ª Aferição)"
                     currentPreview={item.foto1}
-                    restauranteId={user?.restaurantId}
+                    restauranteId={user?.restaurantId || activeRestaurant?.id}
                     categoria="frio-manha"
                     onImageSelected={(url) => updateEquipamento(index, 'foto1', url)}
                   />
@@ -508,10 +516,10 @@ export default function EquipamentosChecklistPage() {
                   </div>
 
                   {/* Foto de Evidência da 2ª Aferição */}
-                  <EvidenceUploader 
+                  <EvidenceUploader
                     label="Foto do Termômetro / Display (2ª Aferição)"
                     currentPreview={item.foto2}
-                    restauranteId={user?.restaurantId}
+                    restauranteId={user?.restaurantId || activeRestaurant?.id}
                     categoria="frio-tarde"
                     onImageSelected={(url) => updateEquipamento(index, 'foto2', url)}
                   />

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Flame, 
   Save, 
@@ -24,12 +24,18 @@ import {
 } from 'lucide-react';
 import EvidenceUploader from '../components/EvidenceUploader';
 import { useAuth } from '../../../context/AuthContext';
+import { supabase } from '../../../services/supabase';
 
 export default function OleoChecklistPage() {
-  const { user, roleAtiva } = useAuth();
+  const { user, roleAtiva, activeRestaurant } = useAuth();
   const isManipulador = roleAtiva === 'manipulador';
   const isNutri = roleAtiva === 'nutricionista';
   const isGestor = roleAtiva === 'gestor';
+  const restauranteId = activeRestaurant?.id || user?.restaurantId || null;
+  const [feedback, setFeedback] = useState(null);
+  const [salvando, setSalvando] = useState(false);
+  const [cdfModalMtrId, setCdfModalMtrId] = useState(null);
+  const [cdfNumeroInput, setCdfNumeroInput] = useState('');
 
   const [currentDate] = useState(new Date().toLocaleDateString('pt-BR', {
     weekday: 'long',
@@ -48,41 +54,8 @@ export default function OleoChecklistPage() {
   // 1.1 EMPRESAS PARCEIRAS DE COLETA (COLETORES HOMOLOGADOS & DESTINATÁRIOS)
   // Cadastrados pelo nutricionista/gestor para facilitar a emissão do MTR
   // =========================================================================
-  const [coletoresHomologados, setColetoresHomologados] = useState([
-    {
-      id: 1,
-      nomeFantasia: 'PAC Óleo Reciclagem e Coleta Ambiental',
-      cnpj: '12.345.678/0001-90',
-      licencaAmbiental: 'IN054921/2024 - INEA',
-      veiculoTransporte: 'Caminhão VUC Baú Isotérmico',
-      placa: 'RIO-2A19',
-      motorista: 'Sebastião Mendonça'
-    },
-    {
-      id: 2,
-      nomeFantasia: 'EcoGordura Logística Reversa & Sustentabilidade',
-      cnpj: '98.765.432/0001-11',
-      licencaAmbiental: 'IN049182/2023 - INEA',
-      veiculoTransporte: 'Furgão Utilitário Coleta Especial',
-      placa: 'KZT-4482',
-      motorista: 'Jorge Albuquerque'
-    }
-  ]);
-
-  const [destinatariosFinaisHomologados, setDestinatariosFinaisHomologados] = useState([
-    {
-      id: 1,
-      nomeFantasia: 'Reveg Biodiesel e Saboaria Industrial S/A',
-      cnpj: '33.987.654/0001-22',
-      licencaAmbiental: 'LO-029410/2024 - INEA'
-    },
-    {
-      id: 2,
-      nomeFantasia: 'Bioleste Biocombustíveis & Refino Verde',
-      cnpj: '55.123.456/0001-88',
-      licencaAmbiental: 'LO-018274/2023 - INEA'
-    }
-  ]);
+  const [coletoresHomologados, setColetoresHomologados] = useState([]);
+  const [destinatariosFinaisHomologados, setDestinatariosFinaisHomologados] = useState([]);
 
   const [modalParceirosAberto, setModalParceirosAberto] = useState(false);
   const [abaModalParceiros, setAbaModalParceiros] = useState('lista'); // 'lista' | 'novo'
@@ -101,17 +74,17 @@ export default function OleoChecklistPage() {
   const [dadosColeta, setDadosColeta] = useState({
     numeroMTR: '',
     dataColeta: new Date().toISOString().split('T')[0],
-    coletorId: '1',
-    transportador: 'PAC Óleo Reciclagem e Coleta Ambiental',
-    cnpjTransportador: '12.345.678/0001-90',
-    licencaInea: 'IN054921/2024 - INEA',
-    veiculoTransporte: 'Caminhão VUC Baú Isotérmico',
-    placa: 'RIO-2A19',
-    motorista: 'Sebastião Mendonça',
-    destinatarioId: '1',
-    destinatarioFinal: 'Reveg Biodiesel e Saboaria Industrial S/A',
-    cnpjDestinatario: '33.987.654/0001-22',
-    licencaDestinatario: 'LO-029410/2024 - INEA',
+    coletorId: '',
+    transportador: '',
+    cnpjTransportador: '',
+    licencaInea: '',
+    veiculoTransporte: '',
+    placa: '',
+    motorista: '',
+    destinatarioId: '',
+    destinatarioFinal: '',
+    cnpjDestinatario: '',
+    licencaDestinatario: '',
     volumeColetado: 0.0,
     responsavelAcompanhamento: user?.name || 'Manipulador Operacional',
     arquivoMTR: null
@@ -121,6 +94,81 @@ export default function OleoChecklistPage() {
   // 2. ACOMPANHAMENTO DE MTRs (EMITIDOS NO INEA) E PRAZO DE CDF (45 DIAS)
   // =========================================================================
   const [historicoMTRs, setHistoricoMTRs] = useState([]);
+
+  useEffect(() => {
+    let ativo = true;
+    const carregarDadosOleo = async () => {
+      if (!restauranteId) return;
+      const [{ data: parceiros }, { data: mtrs }] = await Promise.all([
+        supabase.from('parceiros_coleta_oleo').select('*').eq('restaurante_id', restauranteId),
+        supabase.from('mtr_coletas').select('*').eq('restaurante_id', restauranteId).order('created_at', { ascending: false })
+      ]);
+      if (!ativo) return;
+      if (parceiros) {
+        const coletores = parceiros.filter(p => p.tipo === 'coletor').map(p => ({
+          id: p.id,
+          nomeFantasia: p.nome_fantasia,
+          cnpj: p.cnpj || '',
+          licencaAmbiental: p.licenca_ambiental || '',
+          veiculoTransporte: p.veiculo_transporte || '',
+          placa: p.placa || '',
+          motorista: p.motorista || ''
+        }));
+        const dests = parceiros.filter(p => p.tipo === 'destinatario').map(p => ({
+          id: p.id,
+          nomeFantasia: p.nome_fantasia,
+          cnpj: p.cnpj || '',
+          licencaAmbiental: p.licenca_ambiental || ''
+        }));
+        setColetoresHomologados(coletores);
+        setDestinatariosFinaisHomologados(dests);
+        if (coletores[0] || dests[0]) {
+          setDadosColeta(prev => ({
+            ...prev,
+            coletorId: coletores[0]?.id ? String(coletores[0].id) : '',
+            transportador: coletores[0]?.nomeFantasia || '',
+            cnpjTransportador: coletores[0]?.cnpj || '',
+            licencaInea: coletores[0]?.licencaAmbiental || '',
+            veiculoTransporte: coletores[0]?.veiculoTransporte || '',
+            placa: coletores[0]?.placa || '',
+            motorista: coletores[0]?.motorista || '',
+            destinatarioId: dests[0]?.id ? String(dests[0].id) : '',
+            destinatarioFinal: dests[0]?.nomeFantasia || '',
+            cnpjDestinatario: dests[0]?.cnpj || '',
+            licencaDestinatario: dests[0]?.licencaAmbiental || ''
+          }));
+        }
+      }
+      if (mtrs) {
+        setHistoricoMTRs(mtrs.map(m => {
+          const dataCol = m.data_coleta ? new Date(m.data_coleta) : new Date();
+          const limite = new Date(dataCol);
+          limite.setDate(limite.getDate() + 45);
+          const diasRestantes = Math.max(0, Math.ceil((limite - new Date()) / (1000 * 60 * 60 * 24)));
+          return {
+            id: m.numero_mtr,
+            dbId: m.id,
+            dataColeta: m.data_coleta,
+            volumeLitros: Number(m.volume_litros) || 0,
+            transportador: m.transportador || '',
+            licencaInea: m.licenca_inea || '',
+            veiculo: `${m.veiculo_transporte || 'Veículo Homologado'} (Placa ${m.placa || '-'} • Motorista: ${m.motorista || '-'})`,
+            destinatarioFinal: m.destinatario_final || '',
+            responsavelAcompanhamento: m.responsavel || 'Operador',
+            arquivoMTR: m.comprovante_url || 'mtr_registrado.pdf',
+            statusCDF: m.comprovante_url && m.comprovante_url.startsWith('CDF:') ? 'concluido' : 'pendente',
+            numeroCDF: m.comprovante_url && m.comprovante_url.startsWith('CDF:') ? m.comprovante_url.replace('CDF:', '') : '',
+            dataCDF: '',
+            prazoLimiteCDF: limite.toISOString().split('T')[0],
+            diasRestantesCDF: diasRestantes,
+            arquivoCDF: null
+          };
+        }));
+      }
+    };
+    carregarDadosOleo();
+    return () => { ativo = false; };
+  }, [restauranteId]);
 
   // =========================================================================
   // 3. FRITADEIRAS: 2 AFERIÇÕES NO DIA (ALMOÇO E JANTAR) + 1 AÇÃO NO FECHAMENTO
@@ -136,7 +184,7 @@ export default function OleoChecklistPage() {
         temperatura: '',
         status: 'Pendente',
         medidaCorretiva: '',
-        responsável: '',
+        responsavel: '',
         foto: null
       },
       // 2ª Aferição (Jantar / 2º Turno)
@@ -145,7 +193,7 @@ export default function OleoChecklistPage() {
         temperatura: '',
         status: 'Pendente',
         medidaCorretiva: '',
-        responsável: '',
+        responsavel: '',
         foto: null
       },
       // Ação única realizada ao dia (Encerramento)
@@ -164,7 +212,7 @@ export default function OleoChecklistPage() {
         temperatura: '',
         status: 'Pendente',
         medidaCorretiva: '',
-        responsável: '',
+        responsavel: '',
         foto: null
       },
       // 2ª Aferição (Jantar / 2º Turno)
@@ -173,7 +221,7 @@ export default function OleoChecklistPage() {
         temperatura: '',
         status: 'Pendente',
         medidaCorretiva: '',
-        responsável: '',
+        responsavel: '',
         foto: null
       },
       // Ação única realizada ao dia (Encerramento)
@@ -229,74 +277,148 @@ export default function OleoChecklistPage() {
   const volumeBombonaAtual = volumeBombonaBase + volumeDescartesHoje;
 
   // Salvar registro de coleta externa com MTR
-  const handleConfirmarColetaMTR = (e) => {
+  const handleConfirmarColetaMTR = async (e) => {
     e.preventDefault();
+    setFeedback(null);
     if (!dadosColeta.numeroMTR) {
-      alert('Por favor, informe o número do MTR gerado no sistema do INEA!');
+      setFeedback({ type: 'error', text: 'Informe o número do MTR gerado no sistema do INEA.' });
       return;
     }
 
     const volColetado = parseFloat(dadosColeta.volumeColetado) || volumeBombonaAtual;
-
-    // Data limite do CDF: 45 dias a partir da coleta
     const dataColetaObj = new Date(dadosColeta.dataColeta);
     const dataLimiteCDF = new Date(dataColetaObj);
     dataLimiteCDF.setDate(dataLimiteCDF.getDate() + 45);
 
-    const novoRegistro = {
-      id: dadosColeta.numeroMTR,
-      dataColeta: dadosColeta.dataColeta,
-      volumeLitros: volColetado,
-      transportador: dadosColeta.transportador,
-      licencaInea: dadosColeta.licencaInea,
-      veiculo: `${dadosColeta.veiculoTransporte || 'Veículo Homologado'} (Placa ${dadosColeta.placa || '-'} • Motorista: ${dadosColeta.motorista || '-'})`,
-      destinatarioFinal: `${dadosColeta.destinatarioFinal} (${dadosColeta.licencaDestinatario || '-'})`,
-      responsavelAcompanhamento: dadosColeta.responsavelAcompanhamento || user?.name || 'Manipulador Operacional',
-      arquivoMTR: dadosColeta.arquivoMTR ? 'mtr_upload.pdf' : 'mtr_declarado.pdf',
-      statusCDF: 'pendente',
-      numeroCDF: '',
-      dataCDF: '',
-      prazoLimiteCDF: dataLimiteCDF.toISOString().split('T')[0],
-      diasRestantesCDF: 45,
-      arquivoCDF: null
-    };
-
-    setHistoricoMTRs([novoRegistro, ...historicoMTRs]);
-
-    // Esvazia a bombona da unidade ao registrar a coleta
-    setVolumeBombonaBase(0);
-    const blocosReset = blocos.map(b => b.acaoDiaria === 'Descarte' ? { ...b, volumeDescarte: '' } : b);
-    setBlocos(blocosReset);
-
-    setModalColetaAberto(false);
-    alert(`Coleta de ${volColetado} Litros registrada! Acompanhamento do MTR ${dadosColeta.numeroMTR} iniciado com prazo de 45 dias para recebimento do CDF.`);
-  };
-
-  // Anexar CDF a um MTR existente
-  const handleAnexarCDF = (mtrId) => {
-    const numero = prompt('Informe o número do Certificado de Destinação Final (CDF) emitido pelo destinador:');
-    if (!numero) return;
-
-    const updated = historicoMTRs.map((item) => {
-      if (item.id === mtrId) {
-        return {
-          ...item,
-          statusCDF: 'concluido',
-          numeroCDF: numero,
-          dataCDF: new Date().toISOString().split('T')[0],
-          arquivoCDF: 'cdf_anexado_comprovante.pdf'
-        };
+    try {
+      let dbId = null;
+      if (restauranteId) {
+        const { data, error } = await supabase.from('mtr_coletas').insert({
+          restaurante_id: restauranteId,
+          numero_mtr: dadosColeta.numeroMTR,
+          data_coleta: dadosColeta.dataColeta,
+          volume_litros: volColetado,
+          transportador: dadosColeta.transportador,
+          cnpj_transportador: dadosColeta.cnpjTransportador,
+          licenca_inea: dadosColeta.licencaInea,
+          veiculo_transporte: dadosColeta.veiculoTransporte,
+          placa: dadosColeta.placa,
+          motorista: dadosColeta.motorista,
+          destinatario_final: `${dadosColeta.destinatarioFinal} (${dadosColeta.licencaDestinatario || '-'})`,
+          responsavel: dadosColeta.responsavelAcompanhamento || user?.name || 'Manipulador Operacional'
+        }).select('id').single();
+        if (error) throw error;
+        dbId = data?.id || null;
       }
-      return item;
-    });
 
-    setHistoricoMTRs(updated);
-    alert(`CDF ${numero} vinculado com sucesso ao MTR! Conformidade ambiental quitada.`);
+      const novoRegistro = {
+        id: dadosColeta.numeroMTR,
+        dbId,
+        dataColeta: dadosColeta.dataColeta,
+        volumeLitros: volColetado,
+        transportador: dadosColeta.transportador,
+        licencaInea: dadosColeta.licencaInea,
+        veiculo: `${dadosColeta.veiculoTransporte || 'Veículo Homologado'} (Placa ${dadosColeta.placa || '-'} • Motorista: ${dadosColeta.motorista || '-'})`,
+        destinatarioFinal: `${dadosColeta.destinatarioFinal} (${dadosColeta.licencaDestinatario || '-'})`,
+        responsavelAcompanhamento: dadosColeta.responsavelAcompanhamento || user?.name || 'Manipulador Operacional',
+        arquivoMTR: dadosColeta.arquivoMTR ? 'mtr_upload.pdf' : 'mtr_declarado.pdf',
+        statusCDF: 'pendente',
+        numeroCDF: '',
+        dataCDF: '',
+        prazoLimiteCDF: dataLimiteCDF.toISOString().split('T')[0],
+        diasRestantesCDF: 45,
+        arquivoCDF: null
+      };
+
+      setHistoricoMTRs(prev => [novoRegistro, ...prev]);
+      setVolumeBombonaBase(0);
+      setBlocos(prev => prev.map(b => b.acaoDiaria === 'Descarte' ? { ...b, volumeDescarte: '' } : b));
+      setModalColetaAberto(false);
+      setFeedback({ type: 'success', text: `Coleta de ${volColetado} L registrada (MTR ${dadosColeta.numeroMTR}).` });
+    } catch (err) {
+      setFeedback({ type: 'error', text: `Erro ao registrar coleta MTR: ${err.message}` });
+    }
   };
 
-  const handleSalvarTudo = (e) => {
+  // Anexar CDF a um MTR existente (via modal inline)
+  const handleConfirmarCDF = async (e) => {
     e.preventDefault();
-    alert('Monitoramento diário de temperatura do óleo (2 turnos) e ações de encerramento salvas com sucesso!');
+    const numero = cdfNumeroInput.trim();
+    if (!numero || !cdfModalMtrId) return;
+
+    try {
+      const target = historicoMTRs.find(m => m.id === cdfModalMtrId);
+      if (restauranteId && target?.dbId) {
+        const { error } = await supabase
+          .from('mtr_coletas')
+          .update({ comprovante_url: `CDF:${numero}` })
+          .eq('id', target.dbId);
+        if (error) throw error;
+      }
+
+      setHistoricoMTRs(prev => prev.map((item) =>
+        item.id === cdfModalMtrId
+          ? {
+              ...item,
+              statusCDF: 'concluido',
+              numeroCDF: numero,
+              dataCDF: new Date().toISOString().split('T')[0],
+              arquivoCDF: 'cdf_anexado_comprovante.pdf'
+            }
+          : item
+      ));
+      setCdfModalMtrId(null);
+      setCdfNumeroInput('');
+      setFeedback({ type: 'success', text: `CDF ${numero} vinculado ao MTR com sucesso.` });
+    } catch (err) {
+      setFeedback({ type: 'error', text: `Erro ao vincular CDF: ${err.message}` });
+    }
+  };
+
+  const handleSalvarTudo = async (e) => {
+    e.preventDefault();
+    setFeedback(null);
+    setSalvando(true);
+    try {
+      const hoje = new Date().toISOString().split('T')[0];
+      const rows = [];
+      blocos.forEach((b) => {
+        if (b.afericao1.temperatura !== '') {
+          rows.push({
+            restaurante_id: restauranteId,
+            data: hoje,
+            turno: '1º Turno (Almoço)',
+            fritadeira: b.equipamento,
+            temperatura: parseFloat(b.afericao1.temperatura),
+            acao_tomada: b.acaoDiaria || null,
+            litros_descartados: b.acaoDiaria === 'Descarte' ? (parseFloat(b.volumeDescarte) || 0) : 0,
+            responsavel: b.afericao1.responsavel || user?.name || 'Operador'
+          });
+        }
+        if (b.afericao2.temperatura !== '') {
+          rows.push({
+            restaurante_id: restauranteId,
+            data: hoje,
+            turno: '2º Turno (Jantar)',
+            fritadeira: b.equipamento,
+            temperatura: parseFloat(b.afericao2.temperatura),
+            acao_tomada: b.acaoDiaria || null,
+            litros_descartados: 0,
+            responsavel: b.afericao2.responsavel || user?.name || 'Operador'
+          });
+        }
+      });
+
+      if (restauranteId && rows.length > 0) {
+        const { error } = await supabase.from('oleo_fritura').insert(rows);
+        if (error) throw error;
+      }
+      setFeedback({ type: 'success', text: 'Monitoramento diário de temperatura do óleo e ações de encerramento salvos com sucesso.' });
+    } catch (err) {
+      setFeedback({ type: 'error', text: `Falha ao salvar monitoramento do óleo: ${err.message}` });
+    } finally {
+      setSalvando(false);
+    }
   };
 
   // Cálculos da Bombona
@@ -638,15 +760,17 @@ export default function OleoChecklistPage() {
                       type="text" 
                       required
                       placeholder="Nome do operador"
-                      value={bloco.afericao1.responsável}
-                      onChange={(e) => updateAfericao(index, 'afericao1', 'responsável', e.target.value)}
+                      value={bloco.afericao1.responsavel}
+                      onChange={(e) => updateAfericao(index, 'afericao1', 'responsavel', e.target.value)}
                       className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
                     />
                   </div>
 
                   <EvidenceUploader 
                     label="Foto do Termômetro (1º Turno) *"
-                    currentPreview={bloco.afericao1.foto?.previewUrl}
+                    currentPreview={bloco.afericao1.foto}
+                    restauranteId={restauranteId}
+                    categoria="oleo"
                     onImageSelected={(foto) => updateAfericao(index, 'afericao1', 'foto', foto)}
                   />
                 </div>
@@ -724,15 +848,17 @@ export default function OleoChecklistPage() {
                       type="text" 
                       required
                       placeholder="Nome do operador"
-                      value={bloco.afericao2.responsável}
-                      onChange={(e) => updateAfericao(index, 'afericao2', 'responsável', e.target.value)}
+                      value={bloco.afericao2.responsavel}
+                      onChange={(e) => updateAfericao(index, 'afericao2', 'responsavel', e.target.value)}
                       className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
                     />
                   </div>
 
                   <EvidenceUploader 
                     label="Foto do Termômetro (2º Turno) *"
-                    currentPreview={bloco.afericao2.foto?.previewUrl}
+                    currentPreview={bloco.afericao2.foto}
+                    restauranteId={restauranteId}
+                    categoria="oleo"
                     onImageSelected={(foto) => updateAfericao(index, 'afericao2', 'foto', foto)}
                   />
                 </div>
@@ -752,10 +878,12 @@ export default function OleoChecklistPage() {
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Ação Executada *</label>
                     <select
+                      required
                       value={bloco.acaoDiaria}
                       onChange={(e) => updateAcaoDiaria(index, 'acaoDiaria', e.target.value)}
                       className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white font-bold text-[#b86e00] outline-none cursor-pointer"
                     >
+                      <option value="">Selecione a ação...</option>
                       <option value="Filtragem">Filtragem Diária Mecânica</option>
                       <option value="Descarte">Troca / Descarte Total do Óleo</option>
                     </select>
@@ -910,7 +1038,10 @@ export default function OleoChecklistPage() {
                       {item.statusCDF === 'pendente' ? (
                         <button
                           type="button"
-                          onClick={() => handleAnexarCDF(item.id)}
+                          onClick={() => {
+                            setCdfNumeroInput('');
+                            setCdfModalMtrId(item.id);
+                          }}
                           className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] rounded border border-slate-300 transition-all cursor-pointer"
                         >
                           Anexar CDF
@@ -928,13 +1059,27 @@ export default function OleoChecklistPage() {
           </div>
         </div>
 
+        {feedback && (
+          <div className={`p-3.5 rounded-xl border text-xs font-bold flex items-center justify-between ${
+            feedback.type === 'error'
+              ? 'bg-rose-50 border-rose-200 text-rose-800'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          }`}>
+            <span>{feedback.text}</span>
+            <button type="button" onClick={() => setFeedback(null)} className="text-xs underline ml-3 cursor-pointer">
+              Fechar
+            </button>
+          </div>
+        )}
+
         {/* Botão de Salvar Diário */}
         <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex justify-end">
           <button
             type="submit"
-            className="w-full sm:w-auto px-6 py-2.5 brand-gradient hover:opacity-95 text-white font-bold rounded-xl text-xs shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+            disabled={salvando}
+            className="w-full sm:w-auto px-6 py-2.5 brand-gradient hover:opacity-95 disabled:opacity-60 text-white font-bold rounded-xl text-xs shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
-            <Save size={15} /> Salvar Monitoramento Diário do Óleo (2 Turnos)
+            <Save size={15} /> {salvando ? 'Salvando...' : 'Salvar Monitoramento Diário do Óleo (2 Turnos)'}
           </button>
         </div>
       </form>
@@ -1206,13 +1351,15 @@ export default function OleoChecklistPage() {
                             <span className="font-extrabold text-slate-900 block">{col.nomeFantasia}</span>
                             <span className="text-[11px] text-slate-500 font-mono">CNPJ: {col.cnpj}</span>
                           </div>
-                          {coletoresHomologados.length > 1 && (
+                          {coletoresHomologados.length > 0 && (
                             <button
                               type="button"
-                              onClick={() => {
-                                if (window.confirm(`Deseja remover o coletor "${col.nomeFantasia}"?`)) {
-                                  setColetoresHomologados(prev => prev.filter(c => c.id !== col.id));
+                              onClick={async () => {
+                                if (restauranteId) {
+                                  await supabase.from('parceiros_coleta_oleo').delete().eq('id', col.id);
                                 }
+                                setColetoresHomologados(prev => prev.filter(c => c.id !== col.id));
+                                setFeedback({ type: 'success', text: `Coletor "${col.nomeFantasia}" removido.` });
                               }}
                               className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer transition-colors"
                               title="Remover Coletor"
@@ -1250,13 +1397,15 @@ export default function OleoChecklistPage() {
                             <span className="font-extrabold text-slate-900 block">{dest.nomeFantasia}</span>
                             <span className="text-[11px] text-slate-500 font-mono">CNPJ: {dest.cnpj}</span>
                           </div>
-                          {destinatariosFinaisHomologados.length > 1 && (
+                          {destinatariosFinaisHomologados.length > 0 && (
                             <button
                               type="button"
-                              onClick={() => {
-                                if (window.confirm(`Deseja remover o destinatário final "${dest.nomeFantasia}"?`)) {
-                                  setDestinatariosFinaisHomologados(prev => prev.filter(d => d.id !== dest.id));
+                              onClick={async () => {
+                                if (restauranteId) {
+                                  await supabase.from('parceiros_coleta_oleo').delete().eq('id', dest.id);
                                 }
+                                setDestinatariosFinaisHomologados(prev => prev.filter(d => d.id !== dest.id));
+                                setFeedback({ type: 'success', text: `Destinatário "${dest.nomeFantasia}" removido.` });
                               }}
                               className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer transition-colors"
                               title="Remover Destinatário Final"
@@ -1293,15 +1442,34 @@ export default function OleoChecklistPage() {
               </div>
             ) : (
               /* Formulário de Cadastro */
-              <form onSubmit={(e) => {
+              <form onSubmit={async (e) => {
                 e.preventDefault();
                 if (!formNovoParceiro.nomeFantasia || !formNovoParceiro.cnpj) {
-                  alert('Informe Nome Fantasia e CNPJ da empresa.');
+                  setFeedback({ type: 'error', text: 'Informe Nome Fantasia e CNPJ da empresa.' });
                   return;
                 }
+                let insertedId = Date.now();
+                if (restauranteId) {
+                  const { data, error } = await supabase.from('parceiros_coleta_oleo').insert({
+                    restaurante_id: restauranteId,
+                    tipo: novoParceiroTipo,
+                    nome_fantasia: formNovoParceiro.nomeFantasia,
+                    cnpj: formNovoParceiro.cnpj,
+                    licenca_ambiental: formNovoParceiro.licencaAmbiental || 'Licença Ambiental em dia',
+                    veiculo_transporte: novoParceiroTipo === 'coletor' ? (formNovoParceiro.veiculoTransporte || 'Caminhão Baú Coletor') : null,
+                    placa: novoParceiroTipo === 'coletor' ? (formNovoParceiro.placa || 'Sem placa') : null,
+                    motorista: novoParceiroTipo === 'coletor' ? (formNovoParceiro.motorista || 'Motorista Homologado') : null
+                  }).select('id').single();
+                  if (error) {
+                    setFeedback({ type: 'error', text: `Erro ao cadastrar parceiro: ${error.message}` });
+                    return;
+                  }
+                  if (data?.id) insertedId = data.id;
+                }
+
                 if (novoParceiroTipo === 'coletor') {
                   const novo = {
-                    id: Date.now(),
+                    id: insertedId,
                     nomeFantasia: formNovoParceiro.nomeFantasia,
                     cnpj: formNovoParceiro.cnpj,
                     licencaAmbiental: formNovoParceiro.licencaAmbiental || 'Licença Ambiental em dia',
@@ -1310,16 +1478,16 @@ export default function OleoChecklistPage() {
                     motorista: formNovoParceiro.motorista || 'Motorista Homologado'
                   };
                   setColetoresHomologados(prev => [...prev, novo]);
-                  alert(`Coletor Homologado "${novo.nomeFantasia}" cadastrado com sucesso!`);
+                  setFeedback({ type: 'success', text: `Coletor "${novo.nomeFantasia}" cadastrado com sucesso.` });
                 } else {
                   const novo = {
-                    id: Date.now(),
+                    id: insertedId,
                     nomeFantasia: formNovoParceiro.nomeFantasia,
                     cnpj: formNovoParceiro.cnpj,
                     licencaAmbiental: formNovoParceiro.licencaAmbiental || 'Licença Ambiental de Operação'
                   };
                   setDestinatariosFinaisHomologados(prev => [...prev, novo]);
-                  alert(`Destinatário Final Homologado "${novo.nomeFantasia}" cadastrado com sucesso!`);
+                  setFeedback({ type: 'success', text: `Destinatário "${novo.nomeFantasia}" cadastrado com sucesso.` });
                 }
                 setFormNovoParceiro({ nomeFantasia: '', cnpj: '', licencaAmbiental: '', veiculoTransporte: '', placa: '', motorista: '' });
                 setAbaModalParceiros('lista');
@@ -1444,6 +1612,57 @@ export default function OleoChecklistPage() {
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      )}
+      {/* =========================================================================
+          MODAL 3: VINCULAR CDF AO MTR
+      ========================================================================= */}
+      {cdfModalMtrId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-extrabold text-slate-900 text-sm">
+                Vincular Certificado de Destinação Final (CDF)
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCdfModalMtrId(null)}
+                className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleConfirmarCDF} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Número do CDF (MTR {cdfModalMtrId}) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ex: CDF-2026-0941"
+                  value={cdfNumeroInput}
+                  onChange={(e) => setCdfNumeroInput(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none font-bold"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCdfModalMtrId(null)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-800 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl cursor-pointer"
+                >
+                  Confirmar CDF
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

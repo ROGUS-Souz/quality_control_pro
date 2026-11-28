@@ -56,13 +56,15 @@ export default function AdminInvoicesPage() {
   }
 
   // Filtragem
-  const faturasFiltradas = faturas.filter(f => {
+  const faturasFiltradas = faturas.filter((f) => {
     const termo = busca.toLowerCase();
-    const matchBusca = (
+    const razao = f.tenant?.razao_social || f.razao_social || '';
+    const fantasia = f.tenant?.nome_fantasia || '';
+    const matchBusca =
       f.numero_fatura?.toLowerCase().includes(termo) ||
-      f.razao_social?.toLowerCase().includes(termo) ||
-      f.observacoes?.toLowerCase().includes(termo)
-    );
+      razao.toLowerCase().includes(termo) ||
+      fantasia.toLowerCase().includes(termo) ||
+      f.observacoes?.toLowerCase().includes(termo);
     const matchStatus = filtroStatus === 'todos' || f.status === filtroStatus;
     return matchBusca && matchStatus;
   });
@@ -222,7 +224,7 @@ export default function AdminInvoicesPage() {
                         <span>{fat.numero_fatura}</span>
                       </div>
                       <div className="text-[11px] text-slate-300 font-semibold">
-                        {tenant?.nome_fantasia || fat.razao_social || 'Empresa Parceira'}
+                        {tenant?.nome_fantasia || fat.tenant?.nome_fantasia || fat.tenant?.razao_social || 'Empresa Parceira'}
                       </div>
                       {fat.observacoes && (
                         <div className="text-[10px] text-slate-400 italic">
@@ -249,9 +251,9 @@ export default function AdminInvoicesPage() {
                     </td>
 
                     {/* Vencimento */}
-                    <td className="py-3.5 px-4 space-y-0.5">
+                    <td className="py-3.5 px-4 space-y-0.5 tabular-nums">
                       <div className="font-medium text-slate-200">
-                        {fat.data_vencimento ? new Date(fat.data_vencimento).toLocaleDateString('pt-BR') : '-'}
+                        {fat.data_vencimento ? fat.data_vencimento.split('T')[0].split('-').reverse().join('/') : '-'}
                       </div>
                       {fat.data_pagamento && (
                         <div className="text-[10px] text-emerald-400 font-semibold">

@@ -1,104 +1,127 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 
 /**
- * Hook para comprimir imagens no navegador antes do upload sanitário.
- * Converte imagens de celular (3MB - 10MB) para WebP ultraleve (120KB - 200KB) com 1200px max.
- * Inclui gerenciamento de ciclo de vida e liberação de memória de Object URLs (Prevenção de Leaks).
+ * Hook para comprimir imagens no navegador antes de upload ou preview.
+ * Usa URL.createObjectURL (sem FileReader Base64 em heap), libera bitmap de canvas
+ * e protege contra desmontagem assíncrona.
  */
 export function useImageCompressor() {
-  const [isCompressing, setIsCompressing] = useState(false);
+  const [activeTasks, setActiveTasks] = useState(0);
   const activeUrlsRef = useRef([]);
+  const isMountedRef = useRef(true);
 
-  // Limpeza automática de todas as URLs alocadas no desmonte do componente
   useEffect(() => {
+    isMountedRef.current = true;
+    const urls = activeUrlsRef.current;
     return () => {
-      activeUrlsRef.current.forEach((url) => {
-        try {
-          URL.revokeObjectURL(url);
-        } catch (e) {
-          // ignore
-        }
-      });
-      activeUrlsRef.current = [];
+      isMountedRef.current = false;
+      urls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
 
-  const revokeUrl = (url) => {
+  const revokeUrl = useCallback((url) => {
     if (!url) return;
-    try {
-      URL.revokeObjectURL(url);
-      activeUrlsRef.current = activeUrlsRef.current.filter((u) => u !== url);
-    } catch (e) {
-      // ignore
-    }
-  };
+    URL.revokeObjectURL(url);
+    activeUrlsRef.current = activeUrlsRef.current.filter((u) => u !== url);
+  }, []);
 
-  const compressImage = (file, maxWidth = 1200, quality = 0.8) => {
-    return new Promise((resolve, reject) => {
-      setIsCompressing(true);
-      const reader = new FileReader();
+  const compressImage = useCallback(
+    (file, { maxWidth = 1024, maxHeight = 1024, quality = 0.75, createPreview = false } = {}) => {
+      return new Promise((resolve, reject) => {
+        if (!file || !file.type || !file.type.startsWith('image/')) {
+          reject(new Error('O arquivo selecionado não é uma imagem válida.'));
+          return;
+        }
 
-      reader.onload = (event) => {
+        if (isMountedRef.current) {
+          setActiveTasks((prev) => prev + 1);
+        }
+
+        const sourceUrl = URL.createObjectURL(file);
         const img = new Image();
-        img.src = event.target.result;
+
+        const finishTask = () => {
+          URL.revokeObjectURL(sourceUrl);
+          if (isMountedRef.current) {
+            setActiveTasks((prev) => Math.max(0, prev - 1));
+          }
+        };
 
         img.onload = () => {
           const canvas = document.createElement('canvas');
-          let width = img.width;
-          let height = img.height;
+          try {
+            let { width, height } = img;
+            if (width > maxWidth || height > maxHeight) {
+              const ratio = Math.min(maxWidth / width, maxHeight / height);
+              width = Math.max(1, Math.round(width * ratio));
+              height = Math.max(1, Math.round(height * ratio));
+            }
 
-          if (width > maxWidth) {
-            height = Math.round((height * maxWidth) / width);
-            width = maxWidth;
-          }
+            canvas.width = width;
+            canvas.height = height;
 
-          canvas.width = width;
-          canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              finishTask();
+              reject(new Error('Memória insuficiente para processar a imagem.'));
+              return;
+            }
 
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
 
-          canvas.toBlob(
-            (blob) => {
-              setIsCompressing(false);
-              if (blob) {
-                const cleanFileName = file.name.replace(/\.[^/.]+$/, '') + '.webp';
-                const compressedFile = new File([blob], cleanFileName, {
-                  type: 'image/webp',
+            canvas.toBlob(
+              (blob) => {
+                canvas.width = 0;
+                canvas.height = 0;
+                finishTask();
+
+                if (!blob) {
+                  reject(new Error('Falha ao comprimir a imagem.'));
+                  return;
+                }
+
+                const mimeType = blob.type || 'image/webp';
+                const ext = mimeType === 'image/png' ? 'png' : mimeType === 'image/jpeg' ? 'jpg' : 'webp';
+                const baseName = (file.name || 'evidencia').replace(/\.[^/.]+$/, '');
+                const compressedFile = new File([blob], `${baseName}.${ext}`, {
+                  type: mimeType,
                   lastModified: Date.now(),
                 });
-                const previewUrl = URL.createObjectURL(compressedFile);
-                activeUrlsRef.current.push(previewUrl);
+
+                let previewUrl = null;
+                if (createPreview && isMountedRef.current) {
+                  previewUrl = URL.createObjectURL(compressedFile);
+                  activeUrlsRef.current.push(previewUrl);
+                }
 
                 resolve({
                   file: compressedFile,
                   previewUrl,
                   originalSize: file.size,
-                  compressedSize: blob.size,
+                  compressedSize: compressedFile.size,
                 });
-              } else {
-                reject(new Error('Falha na geração do blob WebP comprimido.'));
-              }
-            },
-            'image/webp',
-            quality
-          );
+              },
+              'image/webp',
+              quality
+            );
+          } catch (err) {
+            canvas.width = 0;
+            canvas.height = 0;
+            finishTask();
+            reject(err);
+          }
         };
 
-        img.onerror = (err) => {
-          setIsCompressing(false);
-          reject(new Error('Erro ao ler formato da imagem para compressão.'));
+        img.onerror = () => {
+          finishTask();
+          reject(new Error('Não foi possível decodificar a imagem selecionada.'));
         };
-      };
 
-      reader.onerror = (err) => {
-        setIsCompressing(false);
-        reject(err);
-      };
+        img.src = sourceUrl;
+      });
+    },
+    []
+  );
 
-      reader.readAsDataURL(file);
-    });
-  };
-
-  return { compressImage, isCompressing, revokeUrl };
+  return { compressImage, revokeUrl, isCompressing: activeTasks > 0 };
 }

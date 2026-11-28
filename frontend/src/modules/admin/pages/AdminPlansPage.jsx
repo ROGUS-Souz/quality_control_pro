@@ -192,9 +192,12 @@ export default function AdminPlansPage() {
             </thead>
             <tbody className="divide-y divide-slate-800/80">
               {todosModulos.map(mod => {
-                const temEssencial = PLANOS_SISTEMA[0].modulos_inclusos.includes(mod.key);
-                const temProfissional = PLANOS_SISTEMA[1].modulos_inclusos.includes(mod.key);
-                const temPremium = PLANOS_SISTEMA[2].modulos_inclusos.includes(mod.key);
+                const planoEssencial = planos.find(p => p.slug === 'essencial') || PLANOS_SISTEMA[0];
+                const planoProfissional = planos.find(p => p.slug === 'profissional') || PLANOS_SISTEMA[1];
+                const planoPremium = planos.find(p => p.slug === 'premium') || PLANOS_SISTEMA[2];
+                const temEssencial = (planoEssencial.modulos_inclusos || []).includes(mod.key);
+                const temProfissional = (planoProfissional.modulos_inclusos || []).includes(mod.key);
+                const temPremium = (planoPremium.modulos_inclusos || []).includes(mod.key);
 
                 return (
                   <tr key={mod.key} className="hover:bg-slate-800/40 transition-colors">

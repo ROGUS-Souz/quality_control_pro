@@ -25,12 +25,17 @@ import {
 } from 'lucide-react';
 import EvidenceUploader from '../../checklists/components/EvidenceUploader';
 import { useAuth } from '../../../context/AuthContext';
+import { supabase } from '../../../services/supabase';
 
 export default function SimuladorFiscalizacaoPage() {
   const { user, activeRestaurant } = useAuth();
+  const restauranteId = activeRestaurant?.id || user?.restaurantId || null;
   const [dataAuditoria] = useState(new Date().toISOString().split('T')[0]);
   const [auditorNome, setAuditorNome] = useState(user?.name || 'Nutricionista RT / Auditor de Qualidade');
   const [setorAtivo, setSetorAtivo] = useState('todos'); // 'todos' | 'recepcao' | 'armazenamento' | 'preparo' | 'manipuladores' | 'residuos' | 'documentacao'
+  const [confirmandoReset, setConfirmandoReset] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [feedback, setFeedback] = useState(null);
 
   // 21 Itens Oficiais da RDC 216/04 e Roteiro Oficial VISA-RIO
   const [itens, setItens] = useState([
@@ -44,7 +49,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Veículo de entrega limpo, sem odores estranhos, vetores ou transporte conjunto de produtos tóxicos/químicos.',
       baseLegal: 'RDC 216/04 Item 4.1.2',
       peso: 2, // 4: Imprescindível, 2: Necessário, 1: Recomendável
-      status: 'C', // 'C' | 'NC' | 'NA' | null
+      status: null, // 'C' | 'NC' | 'NA' | null
       observacao: '',
       foto: null
     },
@@ -57,7 +62,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Pescados resfriados a 0°C - 2°C (com gelo), carnes resfriadas ≤ 4°C e congelados ≤ -18°C conferidos e registrados.',
       baseLegal: 'RDC 216/04 Item 4.1.3 & Portaria CVS 5/13',
       peso: 4,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -70,7 +75,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Alimentos de origem animal com selo de inspeção federal/estadual/municipal oficial. Embalagens íntegras, sem amassados, estufamentos ou ferrugem.',
       baseLegal: 'RDC 216/04 Item 4.1.4',
       peso: 4,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -85,7 +90,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Alimentos prontos para consumo nas prateleiras superiores; crus e carnes nas prateleiras inferiores. Separação rigorosa de aves, bovinos e pescados.',
       baseLegal: 'RDC 216/04 Item 4.2.3',
       peso: 4,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -98,7 +103,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Alimentos sobre estrados/paletes plásticos laváveis a ≥ 15 cm do piso, afastados das paredes para permitir circulação do ar e higienização.',
       baseLegal: 'RDC 216/04 Item 4.1.5',
       peso: 2,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -111,7 +116,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Todos os alimentos abertos ou fracionados identificados com etiqueta legível contendo nome do produto, data de abertura, nova data de validade e responsável.',
       baseLegal: 'RDC 216/04 Item 4.1.7',
       peso: 4,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -124,7 +129,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Termômetros calibrados, ausência de gelo excessivo ou condensação sobre os alimentos, vedação de borracha das portas em perfeito estado.',
       baseLegal: 'RDC 216/04 Item 4.3.2',
       peso: 2,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -139,7 +144,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'O tratamento térmico deve assegurar que todas as partes do alimento atinjam a temperatura mínima de 70°C (ou 65°C por 15 min / 74°C instantâneo).',
       baseLegal: 'RDC 216/04 Item 4.8.7',
       peso: 4,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -152,7 +157,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Vegetais consumidos crus lavados folha a folha e imersos em solução clorada de 100 a 200 ppm por 15 minutos, seguida de enxágue em água potável.',
       baseLegal: 'RDC 216/04 Item 4.8.6',
       peso: 4,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -165,7 +170,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Óleo aquecido a no máximo 180°C. Substituição imediata quando houver alteração evidente de cor, odor, fumaça precoce ou compostos polares totais > 25%.',
       baseLegal: 'RDC 216/04 Item 4.8.9',
       peso: 2,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -178,7 +183,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Bancadas lisas e impermeáveis em aço inox. Tábuas de corte de polietileno em bom estado (sem ranhuras profundas) e diferenciadas por cor.',
       baseLegal: 'RDC 216/04 Item 4.1.15',
       peso: 2,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -193,7 +198,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Uniformes limpos, de cor clara, trocados diariamente. Cabelos totalmente cobertos por touca. Calçados fechados e antiderrapantes.',
       baseLegal: 'RDC 216/04 Item 4.6.3',
       peso: 2,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -206,7 +211,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Proibido o uso de anéis, alianças, pulseiras, relógios, brincos, piercing e colares. Unhas curtas, limpas e sem esmalte.',
       baseLegal: 'RDC 216/04 Item 4.6.4',
       peso: 2,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -219,7 +224,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Lavatório exclusivo dotado de sabonete líquido inodoro e antisséptico, papel toalha descartável não reciclado e lixeira acionada por pedal.',
       baseLegal: 'RDC 216/04 Item 4.1.13',
       peso: 4,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -232,7 +237,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Todos os manipuladores de alimentos com ASO anual em dia contendo exames de coprocultura, coproparasitológico e hemograma.',
       baseLegal: 'RDC 216/04 Item 4.6.1',
       peso: 4,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -247,7 +252,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Lixeiras com tampa acionada por pedal (sem contato manual) revestidas com sacos plásticos. Abrigo de lixo externo fechado e isolado.',
       baseLegal: 'RDC 216/04 Item 4.5.1',
       peso: 2,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -260,7 +265,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Saneantes guardados em local isolado (DML fechado), identificados nas embalagens originais e registrados/notificados na ANVISA.',
       baseLegal: 'RDC 216/04 Item 4.4.4',
       peso: 2,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -273,7 +278,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Certificado de dedetização/desratização mensal ou semestral com empresa especializada credenciada pelo INEA/VISA. Ausência de focos ou fezes.',
       baseLegal: 'RDC 216/04 Item 4.3.1',
       peso: 4,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -288,7 +293,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Manual de Boas Práticas atualizado e Procedimentos Operacionais Padronizados (POPs 1 a 6) vigentes, assinados pela RT e acessíveis.',
       baseLegal: 'RDC 216/04 Item 4.11',
       peso: 4,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -301,7 +306,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Certificado de higienização semestral do reservatório d\'água acompanhado de laudo de análise microbiológica de potabilidade da água.',
       baseLegal: 'RDC 216/04 Item 4.4.1',
       peso: 4,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     },
@@ -314,7 +319,7 @@ export default function SimuladorFiscalizacaoPage() {
       criterio: 'Licença Sanitária de Funcionamento (VISA-RIO) vigente e Certificado de Conformidade do Corpo de Bombeiros afixados em local visível.',
       baseLegal: 'Legislação Municipal & Estadual',
       peso: 4,
-      status: 'C',
+      status: null,
       observacao: '',
       foto: null
     }
@@ -382,7 +387,14 @@ export default function SimuladorFiscalizacaoPage() {
     let badgeBg = 'bg-emerald-100 text-emerald-800 border-emerald-300';
     let recomendacaoFiscal = 'Estabelecimento em excelente conformidade com a RDC 216/04. Apto para fiscalização sem risco de autuações.';
 
-    if (percentual < 60) {
+    if (totalPendentes === itens.length) {
+      risco = 'pendente';
+      classificacao = 'Aguardando Avaliação';
+      corBorda = 'border-slate-300';
+      corTexto = 'text-slate-700';
+      badgeBg = 'bg-slate-100 text-slate-700 border-slate-300';
+      recomendacaoFiscal = 'Inicie a autoinspeção marcando cada item como Conforme (C), Não Conforme (NC) ou Não Aplicável (NA).';
+    } else if (percentual < 60) {
       risco = 'alto';
       classificacao = '🔴 Risco Sanitário Alto / Crítico';
       corBorda = 'border-rose-500';
@@ -428,13 +440,49 @@ export default function SimuladorFiscalizacaoPage() {
   }, [itens, setorAtivo]);
 
   const handleResetar = () => {
-    if (window.confirm("Deseja reiniciar a simulação de fiscalização? Todos os itens voltarão ao estado padrão.")) {
-      setItens(prev => prev.map(item => ({ ...item, status: 'C', observacao: '', foto: null })));
+    setItens(prev => prev.map(item => ({ ...item, status: null, observacao: '', foto: null })));
+    setConfirmandoReset(false);
+    setFeedback({ type: 'success', text: 'Simulação reiniciada. Todos os itens voltaram para pendente.' });
+  };
+
+  const handleSalvarAuditoria = async () => {
+    setFeedback(null);
+    setSalvando(true);
+    try {
+      if (restauranteId) {
+        const { error } = await supabase.from('auditorias_sanitarias').insert({
+          restaurante_id: restauranteId,
+          pontuacao: metricasAuditoria.percentual,
+          total_itens: itens.length,
+          conformes: metricasAuditoria.totalC,
+          nao_conformes: metricasAuditoria.totalNC,
+          auditor: auditorNome,
+          respostas: itens.map(({ id, codigo, status, observacao, foto }) => ({ id, codigo, status, observacao, foto }))
+        });
+        if (error) throw error;
+      }
+      setFeedback({ type: 'success', text: `Auditoria salva com sucesso (${metricasAuditoria.percentual}% de conformidade).` });
+    } catch (err) {
+      setFeedback({ type: 'error', text: `Falha ao salvar auditoria: ${err.message}` });
+    } finally {
+      setSalvando(false);
     }
   };
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">
+      {feedback && (
+        <div className={`p-3.5 rounded-xl border text-xs font-bold flex items-center justify-between ${
+          feedback.type === 'error'
+            ? 'bg-rose-50 border-rose-200 text-rose-800'
+            : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+        }`}>
+          <span>{feedback.text}</span>
+          <button type="button" onClick={() => setFeedback(null)} className="text-xs underline ml-3 cursor-pointer">
+            Fechar
+          </button>
+        </div>
+      )}
       {/* Banner Principal do Módulo de Fiscalização */}
       <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-6 text-white shadow-md relative overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5 relative z-10">
@@ -454,12 +502,40 @@ export default function SimuladorFiscalizacaoPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0">
+            {confirmandoReset ? (
+              <div className="flex items-center gap-1.5 bg-white/10 px-2.5 py-1.5 rounded-xl border border-white/20">
+                <span className="text-[11px] font-bold text-amber-200">Confirmar reset?</span>
+                <button
+                  type="button"
+                  onClick={handleResetar}
+                  className="px-2 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-bold cursor-pointer"
+                >
+                  Sim
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmandoReset(false)}
+                  className="px-2 py-1 bg-white/15 hover:bg-white/25 text-white rounded-lg text-[11px] font-bold cursor-pointer"
+                >
+                  Não
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmandoReset(true)}
+                className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border border-white/15"
+              >
+                <RotateCcw size={14} /> Reiniciar
+              </button>
+            )}
             <button
               type="button"
-              onClick={handleResetar}
-              className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border border-white/15"
+              onClick={handleSalvarAuditoria}
+              disabled={salvando}
+              className="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-slate-950 rounded-xl text-xs font-extrabold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
             >
-              <RotateCcw size={14} /> Reiniciar
+              <Save size={14} /> {salvando ? 'Salvando...' : 'Salvar Auditoria'}
             </button>
             <button
               type="button"
@@ -660,7 +736,9 @@ export default function SimuladorFiscalizacaoPage() {
               <div className="pt-2 border-t border-slate-100">
                 <EvidenceUploader
                   label={`Foto de Evidência do Item (${item.codigo})`}
-                  currentPreview={item.foto?.previewUrl || item.foto}
+                  currentPreview={item.foto}
+                  restauranteId={restauranteId}
+                  categoria="auditoria"
                   onImageSelected={(foto) => handleAtualizarFoto(item.id, foto)}
                 />
               </div>

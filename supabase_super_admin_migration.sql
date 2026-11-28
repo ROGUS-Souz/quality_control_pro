@@ -72,6 +72,7 @@ on conflict (slug) do update set
     minimo_lojas = excluded.minimo_lojas,
     limite_lojas = excluded.limite_lojas,
     limite_operadores = excluded.limite_operadores,
+    limite_rts = excluded.limite_rts,
     limite_storage_mb = excluded.limite_storage_mb,
     modulos_inclusos = excluded.modulos_inclusos;
 
@@ -99,50 +100,13 @@ create table if not exists public.tenants (
     updated_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
 
--- Inserir Tenant Piloto Gratuito (Amigo/Parceiro de Teste do MVP)
-insert into public.tenants (
-    id, 
-    razao_social, 
-    nome_fantasia, 
-    cnpj, 
-    contato_nome, 
-    contato_email, 
-    contato_telefone, 
-    cidade, 
-    estado, 
-    status, 
-    plano_id, 
-    lojas_contratadas,
-    is_piloto_gratuito
-)
-values (
-    '22222222-2222-2222-2222-222222222222',
-    'Restaurante Piloto MVP Gastronomia Ltda',
-    'Restaurante Parceiro Piloto',
-    '33.123.456/0001-78',
-    'Amigo Parceiro Piloto',
-    'parceiro.piloto@restaurante.com.br',
-    '(21) 98765-4321',
-    'Rio de Janeiro',
-    'RJ',
-    'ativo',
-    '10000000-0000-0000-0000-000000000002', -- Plano Profissional Completo no Teste
-    2,
-    true
-)
-on conflict (cnpj) do nothing;
-
 -- 4. Vincular a Tabela de Restaurantes (Unidades) ao Tenant correspondente
 alter table public.restaurantes 
     add column if not exists tenant_id uuid references public.tenants(id) on delete cascade;
 
--- Atualizar restaurante padrão para apontar para o tenant piloto
-update public.restaurantes 
-set tenant_id = '22222222-2222-2222-2222-222222222222'
-where tenant_id is null;
-
 -- 5. Atualizar Perfis de Usuários (RBAC com inclusão estrita de 'super_admin')
 -- Super Admin NÃO possui restaurante_id nem tenant_id (isolamento absoluto por construção)
+alter table public.perfis_usuarios alter column restaurante_id drop default;
 alter table public.perfis_usuarios drop constraint if exists perfis_usuarios_role_check;
 alter table public.perfis_usuarios 
     add constraint perfis_usuarios_role_check 
@@ -150,6 +114,11 @@ alter table public.perfis_usuarios
 
 alter table public.perfis_usuarios 
     add column if not exists tenant_id uuid references public.tenants(id) on delete set null;
+
+alter table public.perfis_usuarios drop constraint if exists perfis_super_admin_isolation_check;
+alter table public.perfis_usuarios 
+    add constraint perfis_super_admin_isolation_check 
+    check ((role = 'super_admin' and restaurante_id is null and tenant_id is null) or role <> 'super_admin');
 
 -- 6. Tabela de Descontos Comerciais Configuráveis por CNPJ
 create table if not exists public.tenant_descontos (
@@ -182,33 +151,6 @@ create table if not exists public.faturas (
     observacoes text,
     created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
-
--- Inserir fatura piloto gratuita isenta
-insert into public.faturas (
-    tenant_id,
-    numero_fatura,
-    valor_bruto,
-    valor_desconto,
-    valor_liquido,
-    status,
-    data_vencimento,
-    data_pagamento,
-    metodo_pagamento,
-    observacoes
-)
-values (
-    '22222222-2222-2222-2222-222222222222',
-    'FAT-PILOTO-2026-01',
-    299.00,
-    299.00,
-    0.00,
-    'isento',
-    current_date + interval '30 days',
-    now(),
-    'isento_piloto',
-    'Acesso Piloto Gratuito de Validação e Teste de Fluxo de Dados'
-)
-on conflict (numero_fatura) do nothing;
 
 -- 8. Tabela de Telemetria de Uso Orientada à Privacidade (LGPD - Estritamente Volumétrica)
 create table if not exists public.tenant_usage_metrics (
@@ -252,11 +194,11 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $$
   select exists (
     select 1 from public.perfis_usuarios 
-    where id = auth.uid() and role = 'super_admin'
+    where id = (select auth.uid()) and role = 'super_admin'
   );
 $$;
 
@@ -266,85 +208,110 @@ returns uuid
 language sql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $$
   select coalesce(
-    (select tenant_id from public.perfis_usuarios where id = auth.uid()),
+    (select tenant_id from public.perfis_usuarios where id = (select auth.uid())),
     (select tenant_id from public.restaurantes where id = public.get_meu_restaurante_id())
   );
 $$;
 
+revoke all on function public.is_super_admin() from public, anon;
+grant execute on function public.is_super_admin() to authenticated;
+revoke all on function public.get_meu_tenant_id() from public, anon;
+grant execute on function public.get_meu_tenant_id() to authenticated;
+
 -- Regras da Tabela de Planos:
--- Qualquer usuário autenticado pode ler a grade de planos; apenas Super Admin pode criar/editar planos.
 drop policy if exists "planos_leitura_geral" on public.planos;
 create policy "planos_leitura_geral" on public.planos
-for select using (auth.role() = 'authenticated');
+for select to authenticated using (true);
 
 drop policy if exists "planos_modificacao_super_admin" on public.planos;
 create policy "planos_modificacao_super_admin" on public.planos
-for all using (public.is_super_admin());
+for all to authenticated using (public.is_super_admin()) with check (public.is_super_admin());
 
 -- Regras da Tabela de Tenants:
--- Super Admin tem controle total sobre todos os tenants.
--- Gestor/Nutricionista só enxerga o registro do seu próprio tenant.
 drop policy if exists "tenants_super_admin_all" on public.tenants;
 create policy "tenants_super_admin_all" on public.tenants
-for all using (public.is_super_admin());
+for all to authenticated using (public.is_super_admin()) with check (public.is_super_admin());
 
 drop policy if exists "tenants_gestor_select" on public.tenants;
 create policy "tenants_gestor_select" on public.tenants
-for select using (id = public.get_meu_tenant_id());
+for select to authenticated using (
+  id = public.get_meu_tenant_id() and public.get_meu_role() in ('gestor', 'nutricionista')
+);
+
+-- Regras da Tabela de Descontos Comerciais:
+drop policy if exists "descontos_super_admin_all" on public.tenant_descontos;
+create policy "descontos_super_admin_all" on public.tenant_descontos
+for all to authenticated using (public.is_super_admin()) with check (public.is_super_admin());
+
+drop policy if exists "descontos_gestor_select" on public.tenant_descontos;
+create policy "descontos_gestor_select" on public.tenant_descontos
+for select to authenticated using (
+  tenant_id = public.get_meu_tenant_id() and public.get_meu_role() = 'gestor'
+);
+
+-- Políticas de Gerenciamento pelo Super Admin em Restaurantes e Perfis (sem acessar conteúdo operacional)
+drop policy if exists "restaurantes_super_admin_insert" on public.restaurantes;
+create policy "restaurantes_super_admin_insert" on public.restaurantes
+for insert to authenticated with check (public.is_super_admin());
+
+drop policy if exists "restaurantes_super_admin_update" on public.restaurantes;
+create policy "restaurantes_super_admin_update" on public.restaurantes
+for update to authenticated using (public.is_super_admin()) with check (public.is_super_admin());
+
+drop policy if exists "perfis_super_admin_manage" on public.perfis_usuarios;
+create policy "perfis_super_admin_manage" on public.perfis_usuarios
+for all to authenticated using (public.is_super_admin()) with check (public.is_super_admin());
 
 -- Regras da Tabela de Faturas:
--- Super Admin enxerga e gerencia todas as faturas.
--- Gestor da loja enxerga apenas as faturas do seu próprio tenant.
 drop policy if exists "faturas_super_admin_all" on public.faturas;
 create policy "faturas_super_admin_all" on public.faturas
-for all using (public.is_super_admin());
+for all to authenticated using (public.is_super_admin()) with check (public.is_super_admin());
 
 drop policy if exists "faturas_gestor_select" on public.faturas;
 create policy "faturas_gestor_select" on public.faturas
-for select using (tenant_id = public.get_meu_tenant_id() and public.get_meu_role() in ('gestor', 'super_admin'));
+for select to authenticated using (tenant_id = public.get_meu_tenant_id() and public.get_meu_role() in ('gestor', 'super_admin'));
 
 -- Regras da Tabela de Telemetria:
--- Estritamente Super Admin (métrica agregada) e Gestor (apenas sua própria volumetria)
 drop policy if exists "metrics_super_admin_all" on public.tenant_usage_metrics;
 create policy "metrics_super_admin_all" on public.tenant_usage_metrics
-for all using (public.is_super_admin());
+for all to authenticated using (public.is_super_admin()) with check (public.is_super_admin());
 
 drop policy if exists "metrics_gestor_select" on public.tenant_usage_metrics;
 create policy "metrics_gestor_select" on public.tenant_usage_metrics
-for select using (tenant_id = public.get_meu_tenant_id());
+for select to authenticated using (
+  tenant_id = public.get_meu_tenant_id() and public.get_meu_role() in ('gestor', 'nutricionista')
+);
 
 -- Regras de Auditoria:
--- Apenas Super Admin pode ler seus logs de auditoria; inserts são automáticos
 drop policy if exists "audit_super_admin_select" on public.admin_audit_logs;
 create policy "audit_super_admin_select" on public.admin_audit_logs
-for select using (public.is_super_admin());
+for select to authenticated using (public.is_super_admin());
 
 drop policy if exists "audit_super_admin_insert" on public.admin_audit_logs;
 create policy "audit_super_admin_insert" on public.admin_audit_logs
-for insert with check (public.is_super_admin());
+for insert to authenticated with check (public.is_super_admin());
+
+create or replace trigger trg_proibir_mutacao_admin_audit_logs
+before update or delete on public.admin_audit_logs
+for each row execute function public.impedir_exclusao_sanitaria();
 
 -- ==============================================================================
 -- 11. GARANTIA ABSOLUTA DE ISOLAMENTO OPERACIONAL (SUPER ADMIN NUNCA LÊ OPERAÇÃO)
 -- ==============================================================================
--- As políticas das tabelas operacionais (ex: afericoes_equipamentos, oleo_fritura, etc.)
--- possuem cláusula 'restaurante_id = public.get_meu_restaurante_id()'.
--- Como o Super Admin possui restaurante_id = NULL e NÃO É manipulador, RT ou gestor daquela loja,
--- o banco bloqueia automaticamente o acesso.
 
 -- 12. TRIGGER DE TELEMETRIA SEM VIOLAÇÃO DE PRIVACIDADE
--- Incrementa apenas o contador atômico 'records_created_count' a cada inserção operacional
 create or replace function public.trigger_telemetria_incremento()
 returns trigger
 language plpgsql
 security definer
+set search_path = ''
 as $$
 declare
     v_tenant_id uuid;
 begin
-    -- Descobre o tenant através do restaurante_id
     select tenant_id into v_tenant_id from public.restaurantes where id = NEW.restaurante_id;
     if v_tenant_id is not null then
         insert into public.tenant_usage_metrics (tenant_id, periodo, records_created_count)
@@ -355,6 +322,15 @@ begin
     return NEW;
 end;
 $$;
+
+-- Índices de Performance SaaS Multi-Tenant
+create index if not exists idx_tenants_plano_id on public.tenants (plano_id);
+create index if not exists idx_tenants_status_created on public.tenants (status, created_at desc);
+create index if not exists idx_restaurantes_tenant_id on public.restaurantes (tenant_id);
+create index if not exists idx_perfis_tenant_id on public.perfis_usuarios (tenant_id);
+create index if not exists idx_tenant_descontos_tenant_id on public.tenant_descontos (tenant_id);
+create index if not exists idx_faturas_tenant_id on public.faturas (tenant_id, data_vencimento desc);
+create index if not exists idx_admin_audit_tenant_created on public.admin_audit_logs (tenant_id, created_at desc);
 
 -- Acoplamento do trigger às tabelas de aferição para telemetria cega
 drop trigger if exists trg_telemetria_afericoes on public.afericoes_equipamentos;

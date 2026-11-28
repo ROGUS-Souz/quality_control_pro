@@ -50,13 +50,13 @@ export default function RendimentoProteinasPage() {
   // 1. SALMÃO FRESCO EVISCERADO
   // =========================================================================
   const [salmaoForm, setSalmaoForm] = useState({
-    pesoBruto: 4.800,
-    custoKgBruto: 68.00,
-    fileNobre: 2.300,
-    barrigaNobre: 0.310,
-    raspaEspinha: 0.240,
-    fornecedor: 'Pescados da Costa Atlântica',
-    lote: 'L-SAL-2026-99'
+    pesoBruto: '',
+    custoKgBruto: '',
+    fileNobre: '',
+    barrigaNobre: '',
+    raspaEspinha: '',
+    fornecedor: '',
+    lote: ''
   });
 
   const salmaoResultados = useMemo(() => {
@@ -92,12 +92,12 @@ export default function RendimentoProteinasPage() {
   // 2. ATUM FRESCO (LOMBO NOBRE & SANGACHO)
   // =========================================================================
   const [atumForm, setAtumForm] = useState({
-    pesoBruto: 14.500,
-    custoKgBruto: 52.00,
-    lomboNobre: 9.100,
-    sangacho: 1.300,
-    fornecedor: 'Mar Azul Pescados',
-    lote: 'L-ATM-2026-44'
+    pesoBruto: '',
+    custoKgBruto: '',
+    lomboNobre: '',
+    sangacho: '',
+    fornecedor: '',
+    lote: ''
   });
 
   const atumResultados = useMemo(() => {
@@ -134,12 +134,12 @@ export default function RendimentoProteinasPage() {
   // 3. FILÉ MIGNON BOVINO (MEDALHÕES & CORDÃO)
   // =========================================================================
   const [mignonForm, setMignonForm] = useState({
-    pesoBruto: 2.600,
-    custoKgBruto: 58.00,
-    medalhaoNobre: 1.780,
-    cordaoPonta: 0.420,
-    fornecedor: 'Frigorífico Premium Carnes',
-    lote: 'L-MIG-2026-12'
+    pesoBruto: '',
+    custoKgBruto: '',
+    medalhaoNobre: '',
+    cordaoPonta: '',
+    fornecedor: '',
+    lote: ''
   });
 
   const mignonResultados = useMemo(() => {
@@ -176,11 +176,11 @@ export default function RendimentoProteinasPage() {
   // 4. CAMARÃO CONGELADO (TESTE DE GLAZEAMENTO - IN MAPA 23/2019)
   // =========================================================================
   const [camaraoForm, setCamaraoForm] = useState({
-    pesoCongelado: 1.000,
-    pesoDescongeladoEscorrido: 0.880,
-    precoPacote: 58.00,
-    fornecedor: 'Pescados do Norte Frigorífico',
-    lote: 'L-CAM-2026-88'
+    pesoCongelado: '',
+    pesoDescongeladoEscorrido: '',
+    precoPacote: '',
+    fornecedor: '',
+    lote: ''
   });
 
   const camaraoResultados = useMemo(() => {
@@ -209,11 +209,11 @@ export default function RendimentoProteinasPage() {
   // 5. POLVO INTEIRO (FATOR DE COCÇÃO - FCc)
   // =========================================================================
   const [polvoForm, setPolvoForm] = useState({
-    pesoCruLimpo: 2.200,
-    pesoCozidoEscorrido: 1.050,
-    custoKgCru: 76.00,
-    fornecedor: 'Frutos do Mar Oceânica',
-    lote: 'L-POL-2026-03'
+    pesoCruLimpo: '',
+    pesoCozidoEscorrido: '',
+    custoKgCru: '',
+    fornecedor: '',
+    lote: ''
   });
 
   const polvoResultados = useMemo(() => {
@@ -240,44 +240,7 @@ export default function RendimentoProteinasPage() {
   }, [polvoForm]);
 
   // Histórico de Testes Salvos na Unidade
-  const [historicoTestes, setHistoricoTestes] = useState([
-    {
-      id: 1,
-      data: '2026-10-24',
-      proteina: 'Salmão Inteiro Fresco',
-      lote: 'L-SAL-2026-88',
-      operador: 'Carlos Eduardo Souza',
-      pesoBruto: '4.950 kg',
-      pesoLimpo: '2.940 kg',
-      rendimento: '59.4%',
-      custoEfetivoKg: 'R$ 114,20/kg',
-      status: 'excelente'
-    },
-    {
-      id: 2,
-      data: '2026-10-22',
-      proteina: 'Camarão Congelado (Glazeamento)',
-      lote: 'L-CAM-2026-72',
-      operador: 'Mariana Lima Santos',
-      pesoBruto: '1.000 kg',
-      pesoLimpo: '0.865 kg',
-      rendimento: '13.5% gelo',
-      custoEfetivoKg: 'R$ 67,05/kg',
-      status: 'conforme'
-    },
-    {
-      id: 3,
-      data: '2026-10-20',
-      proteina: 'Filé Mignon Bovino',
-      lote: 'L-MIG-2026-09',
-      operador: 'João Pedro da Silva',
-      pesoBruto: '2.450 kg',
-      pesoLimpo: '2.080 kg',
-      rendimento: '84.9%',
-      custoEfetivoKg: 'R$ 81,10/kg (Med.)',
-      status: 'excelente'
-    }
-  ]);
+  const [historicoTestes, setHistoricoTestes] = useState([]);
 
   const handleSalvarTesteAtual = () => {
     const dataHoje = new Date().toISOString().split('T')[0];

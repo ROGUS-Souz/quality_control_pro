@@ -36,6 +36,7 @@ export default function EstoquePage() {
   const { user, roleAtiva } = useAuth();
   const isManipulador = roleAtiva === 'manipulador';
 
+  const [feedback, setFeedback] = useState(null);
   const [abaAtiva, setAbaAtiva] = useState(isManipulador ? 'requisicoes' : 'recebimento'); // 'recebimento' | 'validade' | 'estoque' | 'requisicoes' | 'movimentacoes'
   const [busca, setBusca] = useState('');
   const [filtroCategoria, setFiltroCategoria] = useState('todos');
@@ -66,232 +67,13 @@ export default function EstoquePage() {
   };
 
   // 1. SALDO DE INSUMOS & ESTOQUE (Todos os itens possuem lote e validade obrigatória)
-  const [insumosEstoque, setInsumosEstoque] = useState([
-    { 
-      id: 1, 
-      nome: 'Filé Mignon Bovino Peça', 
-      categoria: 'carnes', 
-      unidade: 'KG', 
-      estoqueAtual: 14.5, 
-      estoqueMinimo: 10.0, 
-      custoUnitario: 58.90, 
-      lote: 'LT-884920', 
-      validadeLote: '2026-10-18', // Vencendo em breve
-      localArmazenamento: 'Câmara Frigorífica de Carnes (-1°C a 3°C)'
-    },
-    { 
-      id: 2, 
-      nome: 'Salmão Fresco Eviscerado', 
-      categoria: 'pescados', 
-      unidade: 'KG', 
-      estoqueAtual: 6.8, 
-      estoqueMinimo: 5.0, 
-      custoUnitario: 68.00, 
-      lote: 'PESC-9912', 
-      validadeLote: '2026-10-16', // Urgente
-      localArmazenamento: 'Geladeira de Pescados (com gelo 0°C a 2°C)'
-    },
-    { 
-      id: 3, 
-      nome: 'Queijo Muçarela Barra', 
-      categoria: 'laticinios', 
-      unidade: 'KG', 
-      estoqueAtual: 3.2, 
-      estoqueMinimo: 8.0, 
-      custoUnitario: 34.50, 
-      lote: 'LT-77112', 
-      validadeLote: '2026-12-15', 
-      localArmazenamento: 'Câmara de Laticínios (2°C a 4°C)'
-    },
-    { 
-      id: 4, 
-      nome: 'Tomate Italiano para Salada', 
-      categoria: 'hortifruti', 
-      unidade: 'KG', 
-      estoqueAtual: 22.0, 
-      estoqueMinimo: 15.0, 
-      custoUnitario: 6.80, 
-      lote: 'HORT-332', 
-      validadeLote: '2026-10-19', 
-      localArmazenamento: 'Geladeira de Hortifrúti (8°C a 10°C)'
-    },
-    { 
-      id: 5, 
-      nome: 'Óleo de Algodão para Fritura', 
-      categoria: 'mercearia', 
-      unidade: 'L', 
-      estoqueAtual: 4.0, 
-      estoqueMinimo: 10.0, 
-      custoUnitario: 12.40, 
-      lote: 'OL-6610', 
-      validadeLote: '2026-12-30', 
-      localArmazenamento: 'Estoque Seco / Despensa Climatizada'
-    },
-    { 
-      id: 6, 
-      nome: 'Creme de Leite Fresco Pasteurizado', 
-      categoria: 'laticinios', 
-      unidade: 'L', 
-      estoqueAtual: 8.0, 
-      estoqueMinimo: 5.0, 
-      custoUnitario: 24.00, 
-      lote: 'LT-9921', 
-      validadeLote: '2026-10-14', // Vence Hoje!
-      localArmazenamento: 'Câmara de Laticínios (2°C a 4°C)'
-    },
-    { 
-      id: 7, 
-      nome: 'Arroz Parboilizado Tipo 1 (Fardo 5kg)', 
-      categoria: 'mercearia', 
-      unidade: 'KG', 
-      estoqueAtual: 45.0, 
-      estoqueMinimo: 30.0, 
-      custoUnitario: 5.80, 
-      lote: 'LT-ARZ-104', 
-      validadeLote: '2027-02-28', 
-      localArmazenamento: 'Estoque Seco / Estrados a 20cm do chão'
-    },
-    { 
-      id: 8, 
-      nome: 'Farinha de Trigo Especial', 
-      categoria: 'mercearia', 
-      unidade: 'KG', 
-      estoqueAtual: 20.0, 
-      estoqueMinimo: 25.0, 
-      custoUnitario: 4.50, 
-      lote: 'LT-FAR-88', 
-      validadeLote: '2026-10-12', // Vencido!
-      localArmazenamento: 'Estoque Seco / Prateleiras laváveis'
-    },
-    { 
-      id: 9, 
-      nome: 'Peito de Frango Desossado e Resfriado', 
-      categoria: 'carnes', 
-      unidade: 'KG', 
-      estoqueAtual: 18.0, 
-      estoqueMinimo: 12.0, 
-      custoUnitario: 21.50, 
-      lote: 'LT-FRG-551', 
-      validadeLote: '2026-10-24', // 10 dias restantes -> Urgente (8 a 15 dias)
-      localArmazenamento: 'Câmara Frigorífica de Aves (0°C a 2°C)'
-    },
-    { 
-      id: 10, 
-      nome: 'Manteiga Extra sem Sal (Bloco 5kg)', 
-      categoria: 'laticinios', 
-      unidade: 'KG', 
-      estoqueAtual: 10.0, 
-      estoqueMinimo: 5.0, 
-      custoUnitario: 42.00, 
-      lote: 'LT-MAN-902', 
-      validadeLote: '2026-10-27', // 13 dias restantes -> Urgente (8 a 15 dias)
-      localArmazenamento: 'Câmara de Laticínios (2°C a 4°C)'
-    }
-  ]);
+  const [insumosEstoque, setInsumosEstoque] = useState([]);
 
   // 2. HISTÓRICO DE ENTRADAS E SAÍDAS (Movimentações de Insumos)
-  const [movimentacoes, setMovimentacoes] = useState([
-    {
-      id: 1,
-      data: '2026-10-14 10:15',
-      insumoNome: 'Filé Mignon Bovino Peça',
-      tipo: 'saida', // 'entrada' | 'saida'
-      quantidade: 5.0,
-      unidade: 'KG',
-      motivo: 'Requisição para Produção (Ficha Técnica Medalhão)',
-      responsavel: 'Marcos Cozinheiro'
-    },
-    {
-      id: 2,
-      data: '2026-10-14 09:30',
-      insumoNome: 'Salmão Fresco Eviscerado',
-      tipo: 'entrada',
-      quantidade: 6.8,
-      unidade: 'KG',
-      motivo: 'Recebimento de Mercadoria - NF 44812 (Pescados Guanabara)',
-      responsavel: 'João Silva'
-    },
-    {
-      id: 3,
-      data: '2026-10-13 16:45',
-      insumoNome: 'Óleo de Algodão para Fritura',
-      tipo: 'saida',
-      quantidade: 16.0,
-      unidade: 'L',
-      motivo: 'Carga das Fritadeiras Elétricas da Cozinha Quente',
-      responsavel: 'Carlos Souza'
-    },
-    {
-      id: 4,
-      data: '2026-10-13 08:20',
-      insumoNome: 'Farinha de Trigo Especial',
-      tipo: 'saida',
-      quantidade: 2.0,
-      unidade: 'KG',
-      motivo: 'Descarte por Avaria de Embalagem / Umidade',
-      responsavel: 'João Silva'
-    }
-  ]);
+  const [movimentacoes, setMovimentacoes] = useState([]);
 
   // 3. REGISTROS DE RECEBIMENTO DE MATÉRIAS-PRIMAS
-  const [recebimentos, setRecebimentos] = useState([
-    {
-      id: 1,
-      dataRecebimento: '2026-10-14',
-      produto: 'Filé Mignon Bovino Resfriado (Peça)',
-      fornecedor: 'Friboi Alimentos / JBS S/A',
-      sif: 'SIF 4507',
-      temperatura: '3.2', // Máx 4°C
-      dataValidade: '2026-10-18',
-      condicaoEmbalagem: '1 - Íntegra',
-      statusConformidade: 'Conforme',
-      medidaCorretiva: '',
-      responsavel: 'João Silva',
-      lote: 'LT-884920'
-    },
-    {
-      id: 2,
-      produto: 'Salmão Fresco Eviscerado',
-      dataRecebimento: '2026-10-14',
-      fornecedor: 'Pescados Guanabara Distribuidora',
-      sif: 'SIM 102/RJ',
-      temperatura: '1.8', // Pescados até 2°C com gelo
-      dataValidade: '2026-10-16',
-      condicaoEmbalagem: '1 - Íntegra',
-      statusConformidade: 'Conforme',
-      medidaCorretiva: '',
-      responsavel: 'João Silva',
-      lote: 'PESC-9912'
-    },
-    {
-      id: 3,
-      produto: 'Queijo Muçarela Barra Fatiada',
-      dataRecebimento: '2026-10-13',
-      fornecedor: 'Laticínios Bela Vista (Piracanjuba)',
-      sif: 'SIF 0034',
-      temperatura: '8.5', // Acima de 4°C (Desvio)
-      dataValidade: '2026-12-15',
-      condicaoEmbalagem: '2 - Rasgada, amassada ou furada',
-      statusConformidade: 'Não Conforme',
-      medidaCorretiva: 'Devolução imediata no ato da entrega (temperatura e embalagem não conformes)',
-      responsavel: 'Carlos Souza',
-      lote: 'LT-77112'
-    },
-    {
-      id: 4,
-      produto: 'Hambúrguer Bovino Congelado (Caixa 36 un)',
-      dataRecebimento: '2026-10-13',
-      fornecedor: 'Wessel Carnes Nobres',
-      sif: 'SIF 1205',
-      temperatura: '-19.2', // <= -18°C
-      dataValidade: '2027-04-10',
-      condicaoEmbalagem: '1 - Íntegra',
-      statusConformidade: 'Conforme',
-      medidaCorretiva: '',
-      responsavel: 'Carlos Souza',
-      lote: 'HMB-5542'
-    }
-  ]);
+  const [recebimentos, setRecebimentos] = useState([]);
 
   // Modais
   const [mostrarModalRecebimento, setMostrarModalRecebimento] = useState(false);
@@ -300,57 +82,7 @@ export default function EstoquePage() {
   const [mostrarModalNovaRequisicao, setMostrarModalNovaRequisicao] = useState(false);
 
   // 4. REQUISIÇÕES INTERNAS DA COZINHA (Workflow Rastreável: Pendente -> Despachado -> Recebido na Cozinha)
-  const [requisicoes, setRequisicoes] = useState([
-    {
-      id: 1,
-      numero: 'REQ-2026-0042',
-      dataHora: '2026-10-14 10:30',
-      solicitante: 'Carlos Eduardo (Cozinheiro)',
-      setorDestino: 'Cozinha Quente',
-      observacoes: 'Produção do almoço - Fichas Técnicas',
-      status: 'pendente', // 'pendente' | 'despachado' | 'recebido'
-      itens: [
-        { insumoId: 1, nome: 'Filé Mignon Bovino Peça', quantidade: 4.5, unidade: 'KG', loteSugerido: 'LT-884920' },
-        { insumoId: 4, nome: 'Tomate Italiano para Salada', quantidade: 6.0, unidade: 'KG', loteSugerido: 'HORT-332' }
-      ],
-      despachadoPor: '',
-      dataDespacho: '',
-      recebidoPor: '',
-      dataRecebimentoCozinha: ''
-    },
-    {
-      id: 2,
-      numero: 'REQ-2026-0041',
-      dataHora: '2026-10-14 09:15',
-      solicitante: 'Mariana Souza (Sushiwoman)',
-      setorDestino: 'Sushi Bar',
-      observacoes: 'Mise en place de sushis e sashimis',
-      status: 'despachado',
-      itens: [
-        { insumoId: 2, nome: 'Salmão Fresco Eviscerado', quantidade: 3.5, unidade: 'KG', loteSugerido: 'PESC-9912' }
-      ],
-      despachadoPor: 'João Silva (Estoquista)',
-      dataDespacho: '2026-10-14 09:40',
-      recebidoPor: '',
-      dataRecebimentoCozinha: ''
-    },
-    {
-      id: 3,
-      numero: 'REQ-2026-0039',
-      dataHora: '2026-10-13 15:20',
-      solicitante: 'Carlos Eduardo (Cozinheiro)',
-      setorDestino: 'Frituras / Cozinha Quente',
-      observacoes: 'Troca de carga das fritadeiras',
-      status: 'recebido',
-      itens: [
-        { insumoId: 5, nome: 'Óleo de Algodão para Fritura', quantidade: 8.0, unidade: 'L', loteSugerido: 'OL-6610' }
-      ],
-      despachadoPor: 'João Silva (Estoquista)',
-      dataDespacho: '2026-10-13 15:35',
-      recebidoPor: 'Carlos Eduardo',
-      dataRecebimentoCozinha: '2026-10-13 15:45'
-    }
-  ]);
+  const [requisicoes, setRequisicoes] = useState([]);
 
   // Estados dos formulários dos modais
   const [novoRecebimento, setNovoRecebimento] = useState({
@@ -419,7 +151,7 @@ export default function EstoquePage() {
   const handleSalvarNovoRecebimento = (e) => {
     e.preventDefault();
     if (!novoRecebimento.lote || !novoRecebimento.dataValidade) {
-      alert('O número do lote e a data de validade são estritamente obrigatórios no recebimento físico de mercadorias.');
+      setFeedback({ type: 'info', text: 'O número do lote e a data de validade são estritamente obrigatórios no recebimento físico de mercadorias.' });
       return;
     }
 
@@ -499,14 +231,14 @@ export default function EstoquePage() {
       medidaCorretiva: '',
       responsavel: user?.name || 'Estoquista Conferente'
     });
-    alert(`Recebimento registrado com sucesso! O custo unitário calculado (R$ ${custoUnitarioCalculado.toFixed(2)}/${novoRecebimento.unidade}) e o lote foram vinculados ao estoque.`);
+    setFeedback({ type: 'info', text: `Recebimento registrado com sucesso! O custo unitário calculado (R$ ${custoUnitarioCalculado.toFixed(2)}/${novoRecebimento.unidade}) e o lote foram vinculados ao estoque.` });
   };
 
   // Cadastrar Novo Insumo no Catálogo Base (Sem lote/validade - parâmetros de compra e ficha técnica)
   const handleSalvarNovoInsumo = (e) => {
     e.preventDefault();
     if (!novoInsumo.nome.trim()) {
-      alert('Informe o nome do insumo.');
+      setFeedback({ type: 'info', text: 'Informe o nome do insumo.' });
       return;
     }
 
@@ -533,7 +265,7 @@ export default function EstoquePage() {
       custoReferencia: '',
       localArmazenamento: 'Estoque Seco / Despensa Climatizada'
     });
-    alert('Insumo cadastrado no catálogo base! O lote e a validade serão atribuídos na conferência de recebimento da nota fiscal.');
+    setFeedback({ type: 'info', text: 'Insumo cadastrado no catálogo base! O lote e a validade serão atribuídos na conferência de recebimento da nota fiscal.' });
   };
 
   // Funções do Workflow Cozinha <-> Estoque (Requisições)
@@ -553,7 +285,7 @@ export default function EstoquePage() {
       });
 
     if (itensValidos.length === 0) {
-      alert('Adicione pelo menos um insumo e quantidade para gerar a requisição.');
+      setFeedback({ type: 'info', text: 'Adicione pelo menos um insumo e quantidade para gerar a requisição.' });
       return;
     }
 
@@ -580,16 +312,14 @@ export default function EstoquePage() {
       observacoes: '',
       itens: [{ insumoId: '', quantidade: '' }]
     });
-    alert('Requisição enviada ao Estoque com sucesso! Aguarde a separação física pelo estoquista.');
+    setFeedback({ type: 'info', text: 'Requisição enviada ao Estoque com sucesso! Aguarde a separação física pelo estoquista.' });
   };
 
   const handleDespacharRequisicao = (reqId) => {
     const req = requisicoes.find(r => r.id === reqId);
     if (!req) return;
 
-    if (!window.confirm(`Confirmar separação e despacho da Requisição ${req.numero} para ${req.setorDestino}? Isso deduzirá os saldos em estoque.`)) {
-      return;
-    }
+    // Despacho direto com feedback inline
 
     // Deduz do estoque e gera saídas no Kardex
     const dataHoraAgora = `${new Date().toISOString().split('T')[0]} ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
@@ -633,7 +363,7 @@ export default function EstoquePage() {
     });
 
     setRequisicoes(reqsAtualizadas);
-    alert(`Requisição ${req.numero} despachada com sucesso! O manipulador na cozinha já pode acusar o recebimento.`);
+    setFeedback({ type: 'info', text: `Requisição ${req.numero} despachada com sucesso! O manipulador na cozinha já pode acusar o recebimento.` });
   };
 
   const handleConfirmarRecebimentoCozinha = (reqId) => {
@@ -654,7 +384,7 @@ export default function EstoquePage() {
     });
 
     setRequisicoes(reqsAtualizadas);
-    alert(`Recebimento da Requisição ${req.numero} acusado com sucesso pela cozinha! Ciclo rastreável finalizado.`);
+    setFeedback({ type: 'info', text: `Recebimento da Requisição ${req.numero} acusado com sucesso pela cozinha! Ciclo rastreável finalizado.` });
   };
 
   // Registrar Movimentação de Entrada ou Saída
@@ -665,12 +395,12 @@ export default function EstoquePage() {
 
     const qtd = parseFloat(novaMovimentacao.quantidade);
     if (isNaN(qtd) || qtd <= 0) {
-      alert('Informe uma quantidade válida.');
+      setFeedback({ type: 'info', text: 'Informe uma quantidade válida.' });
       return;
     }
 
     if (novaMovimentacao.tipo === 'saida' && qtd > insumoAlvo.estoqueAtual) {
-      alert(`Quantidade de saída (${qtd} ${insumoAlvo.unidade}) excede o saldo atual em estoque (${insumoAlvo.estoqueAtual} ${insumoAlvo.unidade}).`);
+      setFeedback({ type: 'info', text: `Quantidade de saída (${qtd} ${insumoAlvo.unidade}) excede o saldo atual em estoque (${insumoAlvo.estoqueAtual} ${insumoAlvo.unidade}).` });
       return;
     }
 
@@ -707,7 +437,7 @@ export default function EstoquePage() {
       motivo: '',
       responsavel: ''
     });
-    alert(`Movimentação de ${mov.tipo.toUpperCase()} efetuada com sucesso! Saldo atualizado.`);
+    setFeedback({ type: 'info', text: `Movimentação de ${mov.tipo.toUpperCase()} efetuada com sucesso! Saldo atualizado.` });
   };
 
   // Planilha de Validade: Lê do saldo de insumos e ordena conforme pedido
@@ -751,6 +481,12 @@ export default function EstoquePage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
+      {feedback && (
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold flex items-center justify-between">
+          <span>{feedback.text}</span>
+          <button type="button" onClick={() => setFeedback(null)} className="underline ml-3 cursor-pointer">Fechar</button>
+        </div>
+      )}
       {/* Topo do Módulo com Identificação Regulatória */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

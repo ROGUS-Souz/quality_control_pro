@@ -1,0 +1,374 @@
+{
+  "$schema_version": "1.0.0",
+  "project": "Quality Control Pro (ADS - SITE)",
+  "generated_at": "2026-11-27T11:20:00-03:00",
+  "purpose": "Mapeamento rápido de habilidades (skills) por domínio técnico, tarefa e distribuição entre os 3 workflows de revisão e auditoria.",
+  "skill_sources": {
+    "builtin": "C:\\Users\\rodri\\.gemini\\antigravity\\builtin\\skills",
+    "workspace_active": ".agents/skills",
+    "installed_plugins": "C:\\Users\\rodri\\.gemini\\config\\plugins",
+    "ecc_harness": "ECC/.agents/skills"
+  },
+  "task_quick_lookup": {
+    "orchestrate_multi_agent_review": {
+      "primary": ["run-workflow"],
+      "supporting": ["ecc:verification-loop", "ecc:strategic-compact"],
+      "workflow_assigned": "ALL"
+    },
+    "auth_session_and_jwt_audit": {
+      "primary": ["supabase", "ecc:security-review"],
+      "supporting": ["cookie-debugging", "ecc:change-impact"],
+      "workflow_assigned": "workflow_1_auth_tenant_security"
+    },
+    "postgres_schema_rls_and_multi_tenant": {
+      "primary": ["supabase-postgres-best-practices", "supabase"],
+      "supporting": ["accidental-data-loss-prevention", "ecc:change-impact"],
+      "workflow_assigned": "workflow_1_auth_tenant_security"
+    },
+    "express_backend_api_and_secrets": {
+      "primary": ["ecc:backend-patterns", "ecc:api-design", "ecc:security-review"],
+      "supporting": ["ecc:coding-standards"],
+      "workflow_assigned": "workflow_1_auth_tenant_security"
+    },
+    "super_admin_lgpd_telemetry_isolation": {
+      "primary": ["supabase", "ecc:security-review", "ecc:change-impact"],
+      "supporting": ["supabase-postgres-best-practices"],
+      "workflow_assigned": "workflow_1_auth_tenant_security"
+    },
+    "production_mock_data_and_empty_states": {
+      "primary": ["redesign-existing-projects", "ecc:frontend-patterns"],
+      "supporting": ["full-output-enforcement", "ecc:coding-standards"],
+      "workflow_assigned": "workflow_2_frontend_mock_ux"
+    },
+    "ui_ux_typography_and_anti_slop_review": {
+      "primary": ["frontend-design", "design-taste-frontend", "high-end-visual-design"],
+      "supporting": ["minimalist-ui", "modern-web-guidance", "redesign-existing-projects"],
+      "workflow_assigned": "workflow_2_frontend_mock_ux"
+    },
+    "modern_html_css_forms_dates_a11y": {
+      "primary": ["modern-web-guidance", "a11y-debugging"],
+      "supporting": ["ecc:frontend-patterns"],
+      "workflow_assigned": "workflow_2_frontend_mock_ux"
+    },
+    "threejs_3d_login_canvas_and_webgl_cleanup": {
+      "primary": ["threejs-fundamentals", "threejs-performance"],
+      "supporting": ["memory-leak-debugging"],
+      "workflow_assigned": "workflow_2_frontend_mock_ux"
+    },
+    "pdf_reports_and_compliance_exports": {
+      "primary": ["pdf"],
+      "supporting": ["xlsx", "docx", "ecc:backend-patterns"],
+      "workflow_assigned": "workflow_3_build_infra_runtime"
+    },
+    "cloudflare_pages_workers_wrangler_deploy": {
+      "primary": ["wrangler", "cloudflare", "frameworks-on-cloudflare"],
+      "supporting": ["workers-best-practices", "cf-cli"],
+      "workflow_assigned": "workflow_3_build_infra_runtime"
+    },
+    "lint_build_and_regression_gates": {
+      "primary": ["ecc:verification-loop", "ecc:module-regression"],
+      "supporting": ["ecc:tdd-workflow", "ecc:test-collaboration"],
+      "workflow_assigned": "workflow_3_build_infra_runtime"
+    },
+    "e2e_browser_runtime_and_web_perf": {
+      "primary": ["webapp-testing", "chrome-devtools", "web-perf"],
+      "supporting": ["a11y-debugging", "debug-optimize-lcp", "ecc:e2e-testing"],
+      "workflow_assigned": "workflow_3_build_infra_runtime"
+    }
+  },
+  "catalog_by_domain": {
+    "orchestration_and_quality_gates": [
+      {
+        "name": "run-workflow",
+        "source": "builtin",
+        "path": "C:\\Users\\rodri\\.gemini\\antigravity\\builtin\\skills\\run-workflow\\SKILL.md",
+        "best_for": ["Orquestração Python de auditorias paralelas e pipelines multi-agente (phase, parallel, pipeline, agent)"],
+        "avoid_when": ["Tarefa única e isolada que um único subagente resolve"]
+      },
+      {
+        "name": "ecc:verification-loop",
+        "source": "ecc_harness",
+        "path": "ECC/.agents/skills/verification-loop/SKILL.md",
+        "best_for": ["Portão final de qualidade: build, lint, varredura de segredos, console.log e git diff"],
+        "avoid_when": ["Exploração inicial sem código para validar"]
+      },
+      {
+        "name": "ecc:change-impact",
+        "source": "ecc_harness",
+        "path": "ECC/.agents/skills/change-impact/SKILL.md",
+        "best_for": ["Análise de impacto cruzado em alterações de auth, banco de dados, rotas e contratos"],
+        "avoid_when": ["Ajuste visual pontual sem efeito colateral em API/dados"]
+      },
+      {
+        "name": "ecc:module-regression",
+        "source": "ecc_harness",
+        "path": "ECC/.agents/skills/module-regression/SKILL.md",
+        "best_for": ["Garantir que refatorações em AuthContext/App/Header não quebrem módulos consumidores"],
+        "avoid_when": ["Módulos totalmente independentes"]
+      },
+      {
+        "name": "full-output-enforcement",
+        "source": "workspace_active",
+        "path": ".agents/skills/full-output-enforcement/SKILL.md",
+        "best_for": ["Detectar código truncado, placeholders TODO/stub e garantir entregas completas"],
+        "avoid_when": ["Resumos executivos curtos"]
+      }
+    ],
+    "auth_database_and_security": [
+      {
+        "name": "supabase",
+        "source": "workspace_active",
+        "path": ".agents/skills/supabase/SKILL.md",
+        "best_for": ["Auditoria de Supabase Auth, sessões, JWT claims (app_metadata vs user_metadata), RLS, Views e Storage"],
+        "avoid_when": ["Operações puras de UI sem persistência"]
+      },
+      {
+        "name": "supabase-postgres-best-practices",
+        "source": "workspace_active",
+        "path": ".agents/skills/supabase-postgres-best-practices/SKILL.md",
+        "best_for": ["Revisão de DDL PostgreSQL, índices em tenant_id, foreign keys, políticas RLS e segurança de views/funções"],
+        "avoid_when": ["Consultas MongoDB/Mongoose"]
+      },
+      {
+        "name": "ecc:security-review",
+        "source": "ecc_harness",
+        "path": "ECC/.agents/skills/security-review/SKILL.md",
+        "best_for": ["Checklist OWASP, vazamento de senhas/chaves no frontend, validação de inputs, upload e XSS"],
+        "avoid_when": ["Estilização pura de CSS"]
+      },
+      {
+        "name": "ecc:backend-patterns",
+        "source": "ecc_harness",
+        "path": "ECC/.agents/skills/backend-patterns/SKILL.md",
+        "best_for": ["Arquitetura Node.js/Express 5, controllers, middlewares de auth, Mongoose e tratamento de erros"],
+        "avoid_when": ["Componentes puramente React"]
+      },
+      {
+        "name": "ecc:api-design",
+        "source": "ecc_harness",
+        "path": "ECC/.agents/skills/api-design/SKILL.md",
+        "best_for": ["Contratos REST, códigos HTTP, paginação, filtros e rate limiting"],
+        "avoid_when": ["Lógica interna de canvas WebGL"]
+      }
+    ],
+    "frontend_react_design_and_3d": [
+      {
+        "name": "redesign-existing-projects",
+        "source": "workspace_active",
+        "path": ".agents/skills/redesign-existing-projects/SKILL.md",
+        "best_for": ["Auditoria de interfaces existentes: estados vazios, erros inline vs window.alert, responsividade e anti-slop"],
+        "avoid_when": ["Scripts backend CLI"]
+      },
+      {
+        "name": "design-taste-frontend",
+        "source": "workspace_active",
+        "path": ".agents/skills/design-taste-frontend/SKILL.md",
+        "best_for": ["Qualidade visual de landing/login, coerência tipográfica e eliminação de padrões genéricos"],
+        "avoid_when": ["Tabelas de backend SQL"]
+      },
+      {
+        "name": "frontend-design",
+        "source": "workspace_active",
+        "path": ".agents/skills/frontend-design/SKILL.md",
+        "best_for": ["Direção visual intencional, microcopy operacional claro (CTAs, erros, empty states) e hierarquia"],
+        "avoid_when": ["Infraestrutura Cloudflare"]
+      },
+      {
+        "name": "high-end-visual-design",
+        "source": "workspace_active",
+        "path": ".agents/skills/high-end-visual-design/SKILL.md",
+        "best_for": ["Refino premium de superfícies, sombras, ritmo espacial, motion e fallbacks mobile (<768px)"],
+        "avoid_when": ["UIs utilitárias estritas sem foco estético"]
+      },
+      {
+        "name": "modern-web-guidance",
+        "source": "plugin:modern-web-guidance-plugin",
+        "path": "C:\\Users\\rodri\\.gemini\\config\\plugins\\modern-web-guidance-plugin\\skills\\modern-web-guidance\\SKILL.md",
+        "best_for": ["Boas práticas HTML/CSS/DOM modernas, formulários, datas/timezones, sanitização e modais"],
+        "avoid_when": ["APIs Express, SQL, Vite config e Git"]
+      },
+      {
+        "name": "ecc:frontend-patterns",
+        "source": "ecc_harness",
+        "path": "ECC/.agents/skills/frontend-patterns/SKILL.md",
+        "best_for": ["Padrões React 19, Context API, hooks, boundaries de privacidade no cliente e performance de render"],
+        "avoid_when": ["SQL migrations"]
+      },
+      {
+        "name": "threejs-fundamentals",
+        "source": "workspace_active",
+        "path": ".agents/skills/threejs-fundamentals/SKILL.md",
+        "best_for": ["Revisão de câmera, iluminação, resize, loop de animação e dispose no KitchenCanvas3D"],
+        "avoid_when": ["Páginas 2D padrão"]
+      },
+      {
+        "name": "threejs-performance",
+        "source": "workspace_active",
+        "path": ".agents/skills/threejs-performance/SKILL.md",
+        "best_for": ["Auditoria de draw calls, sombras, pixel ratio, GPU memory e vazamentos WebGL"],
+        "avoid_when": ["Páginas sem Three.js"]
+      }
+    ],
+    "cloud_deploy_testing_and_observability": [
+      {
+        "name": "wrangler",
+        "source": "plugin:cloudflare",
+        "path": "C:\\Users\\rodri\\.gemini\\config\\plugins\\cloudflare\\skills\\wrangler\\SKILL.md",
+        "best_for": ["Validação de wrangler.toml, assets SPA, compatibilidade e build Cloudflare"],
+        "avoid_when": ["Projetos sem arquivo wrangler"]
+      },
+      {
+        "name": "cloudflare",
+        "source": "plugin:cloudflare",
+        "path": "C:\\Users\\rodri\\.gemini\\config\\plugins\\cloudflare\\skills\\cloudflare\\SKILL.md",
+        "best_for": ["Arquitetura Pages vs Workers Static Assets, cabeçalhos (_headers) e roteamento"],
+        "avoid_when": ["Código local React puro"]
+      },
+      {
+        "name": "frameworks-on-cloudflare",
+        "source": "plugin:cloudflare",
+        "path": "C:\\Users\\rodri\\.gemini\\config\\plugins\\cloudflare\\skills\\frameworks-on-cloudflare\\SKILL.md",
+        "best_for": ["Configuração de React + Vite SPA na Cloudflare"],
+        "avoid_when": ["Backend Mongo/Node puro"]
+      },
+      {
+        "name": "webapp-testing",
+        "source": "workspace_active",
+        "path": ".agents/skills/webapp-testing/SKILL.md",
+        "best_for": ["Testes reais em navegador headless com Playwright no servidor local Vite/Preview"],
+        "avoid_when": ["Análise puramente estática de SQL"]
+      },
+      {
+        "name": "chrome-devtools",
+        "source": "plugin:chrome-devtools-plugin",
+        "path": "C:\\Users\\rodri\\.gemini\\config\\plugins\\chrome-devtools-plugin\\skills\\chrome-devtools\\SKILL.md",
+        "best_for": ["Inspeção de console, rede, DOM e erros de runtime no navegador"],
+        "avoid_when": ["Execução puramente CLI sem browser"]
+      },
+      {
+        "name": "a11y-debugging",
+        "source": "plugin:chrome-devtools-plugin",
+        "path": "C:\\Users\\rodri\\.gemini\\config\\plugins\\chrome-devtools-plugin\\skills\\a11y-debugging\\SKILL.md",
+        "best_for": ["Auditoria WCAG: contraste, labels de formulário, navegação por teclado e touch targets >= 44-48px"],
+        "avoid_when": ["Auditoria de banco PostgreSQL"]
+      },
+      {
+        "name": "web-perf",
+        "source": "plugin:cloudflare",
+        "path": "C:\\Users\\rodri\\.gemini\\config\\plugins\\cloudflare\\skills\\web-perf\\SKILL.md",
+        "best_for": ["Core Web Vitals (LCP, CLS), bundle splitting e recursos bloqueantes"],
+        "avoid_when": ["Testes unitários Python"]
+      },
+      {
+        "name": "pdf",
+        "source": "workspace_active",
+        "path": ".agents/skills/pdf/SKILL.md",
+        "best_for": ["Auditoria de geração de laudos e relatórios em PDFKit (pdfGenerator.js e RelatoriosPage)"],
+        "avoid_when": ["Componentes sem geração de PDF"]
+      },
+      {
+        "name": "ecc:e2e-testing",
+        "source": "ecc_harness",
+        "path": "ECC/.agents/skills/e2e-testing/SKILL.md",
+        "best_for": ["Estruturação de testes end-to-end Playwright de fluxos críticos (login, RBAC, checklists)"],
+        "avoid_when": ["Micro-otimizações de SQL"]
+      }
+    ],
+    "non_project_specialized_plugins": {
+      "note": "Plugins instalados no ambiente porém fora do escopo atual do SaaS React/Express/Supabase/Cloudflare (usar apenas se o usuário pedir explicitamente):",
+      "groups": {
+        "mobile_native": ["android-cli-plugin", "flutter"],
+        "firebase_stack": ["firebase"],
+        "design_external_tools": ["figma", "canva", "mobbin"],
+        "gcp_enterprise_data": ["data-agent-kit-plugin", "google-cloud-developer", "google-developer-knowledge"],
+        "observability_saas": ["dynatrace"],
+        "bioinformatics_and_science": ["science", "genomics", "science-overview"]
+      }
+    }
+  },
+  "revision_workflows_distribution": [
+    {
+      "workflow_id": "workflow_1_auth_tenant_security",
+      "script_path": "workflows/verify_1_security_auth_db.py",
+      "title": "Revisão de Autenticação, RBAC, Multi-Tenancy, Banco Supabase/RLS e Backend",
+      "skills_assigned": [
+        "supabase",
+        "supabase-postgres-best-practices",
+        "ecc:security-review",
+        "ecc:backend-patterns",
+        "ecc:api-design",
+        "ecc:change-impact",
+        "cookie-debugging"
+      ],
+      "scope_files": [
+        "frontend/src/context/AuthContext.jsx",
+        "frontend/src/pages/LoginPage.jsx",
+        "frontend/src/App.jsx",
+        "frontend/src/components/layout/Header.jsx",
+        "frontend/src/components/layout/Sidebar.jsx",
+        "frontend/src/modules/admin/**",
+        "frontend/src/services/supabase.js",
+        "frontend/src/services/adminService.js",
+        "frontend/src/utils/security.js",
+        "supabase_schema.sql",
+        "supabase_schema_hardening.sql",
+        "supabase_super_admin_migration.sql",
+        "backend/src/**"
+      ]
+    },
+    {
+      "workflow_id": "workflow_2_frontend_mock_ux",
+      "script_path": "workflows/verify_2_frontend_mock_ux.py",
+      "title": "Revisão de Dados Zerados de Produção, Dashboards, Checklists, UI/UX e Three.js",
+      "skills_assigned": [
+        "redesign-existing-projects",
+        "frontend-design",
+        "design-taste-frontend",
+        "high-end-visual-design",
+        "modern-web-guidance",
+        "threejs-fundamentals",
+        "threejs-performance",
+        "ecc:frontend-patterns",
+        "full-output-enforcement"
+      ],
+      "scope_files": [
+        "frontend/src/modules/checklists/**",
+        "frontend/src/modules/dashboard/**",
+        "frontend/src/modules/inventory/**",
+        "frontend/src/modules/recipes/**",
+        "frontend/src/modules/documents/**",
+        "frontend/src/modules/audit/**",
+        "frontend/src/modules/reports/**",
+        "frontend/src/components/3d/KitchenCanvas3D.jsx",
+        "frontend/src/components/presentation/RoadShowModal.jsx",
+        "frontend/src/index.css"
+      ]
+    },
+    {
+      "workflow_id": "workflow_3_build_infra_runtime",
+      "script_path": "workflows/verify_3_build_infra_runtime.py",
+      "title": "Verificação de Build, Lint, Submódulos Git, Cloudflare Pages, PDF e Smoke Runtime",
+      "skills_assigned": [
+        "ecc:verification-loop",
+        "ecc:module-regression",
+        "wrangler",
+        "cloudflare",
+        "frameworks-on-cloudflare",
+        "webapp-testing",
+        "web-perf",
+        "a11y-debugging",
+        "pdf"
+      ],
+      "scope_files": [
+        "wrangler.toml",
+        "frontend/wrangler.toml",
+        "frontend/public/_headers",
+        "frontend/package.json",
+        "frontend/vite.config.js",
+        "backend/src/utils/pdfGenerator.js",
+        ".gitignore",
+        "tests/test_4d_graph.py"
+      ]
+    }
+  ]
+}

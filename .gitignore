@@ -38,3 +38,8 @@ frontend-legacy/
 ECC/
 *.docx
 *.pptx
+
+# Python cache
+__pycache__/
+*.pyc
+.pytest_cache/

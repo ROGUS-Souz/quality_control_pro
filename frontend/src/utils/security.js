@@ -5,52 +5,110 @@
 
 import { supabase } from '../services/supabase';
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const ALLOWED_CATEGORIES = new Set([
+  'geral',
+  'frio-manha',
+  'frio-tarde',
+  'quente',
+  'oleo',
+  'hortifruti',
+  'calibracao',
+  'auditoria',
+  'documentos',
+]);
+
 /**
  * Sanitiza strings de entrada livre (ações corretivas, observações, motivos)
- * Previne ataques de XSS (Stored e Reflected) sem quebrar acentuação em PT-BR.
+ * Previne ataques de XSS sem quebrar acentuação em PT-BR.
  */
 export function sanitizeText(str) {
   if (typeof str !== 'string') return '';
   return str
-    .replace(/[<>]/g, '') // Remove tags HTML explícitas
-    .replace(/javascript:/gi, '') // Remove esquemas de pseudo-protocolo
-    .replace(/on\w+=/gi, '') // Remove handlers de eventos (ex: onclick=, onerror=)
+    .replace(/[<>]/g, '')
+    .replace(/javascript\s*:/gi, '')
+    .replace(/data\s*:\s*text\/html/gi, '')
+    .replace(/on\w+\s*=/gi, '')
     .trim();
 }
 
+export function isValidUuid(value) {
+  return typeof value === 'string' && UUID_REGEX.test(value.trim());
+}
+
 /**
- * Validação rigorosa de arquivos antes do envio (AppSec & Storage Security)
- * Verifica tamanho máximo, tipo MIME real e extensão.
+ * Verifica magic bytes reais de JPEG, PNG e WebP no cabeçalho binário do arquivo.
  */
-export function validateImageFile(file, maxBytes = 5 * 1024 * 1024) {
-  if (!file) {
-    return { valid: false, error: 'Nenhum arquivo selecionado.' };
+async function hasValidImageMagicBytes(file) {
+  try {
+    const buffer = await file.slice(0, 12).arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    if (bytes.length < 12) return false;
+
+    // JPEG: FF D8 FF
+    const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    // PNG: 89 50 4E 47 0D 0A 1A 0A
+    const isPng =
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47 &&
+      bytes[4] === 0x0d &&
+      bytes[5] === 0x0a &&
+      bytes[6] === 0x1a &&
+      bytes[7] === 0x0a;
+    // WebP: RIFF....WEBP
+    const isWebp =
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50;
+
+    return isJpeg || isPng || isWebp;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Validação rigorosa de arquivos antes da compressão e do envio (AppSec & Storage Security).
+ */
+export async function validateImageFile(file, maxBytes = 5 * 1024 * 1024) {
+  if (!file || typeof file.name !== 'string') {
+    return { valid: false, error: 'Nenhum arquivo válido selecionado.' };
   }
 
-  // 1. Limite estrito de 5MB
-  if (file.size > maxBytes) {
-    return { 
-      valid: false, 
-      error: `O arquivo excede o limite máximo permitido de ${Math.round(maxBytes / 1024 / 1024)}MB.` 
+  if (file.size <= 0 || file.size > maxBytes) {
+    return {
+      valid: false,
+      error: `O arquivo deve ter até ${Math.round(maxBytes / 1024 / 1024)}MB.`,
     };
   }
 
-  // 2. Validação estrita de MIME types aceitos
   const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
-  if (!allowedMimeTypes.includes(file.type.toLowerCase())) {
-    return { 
-      valid: false, 
-      error: 'Formato inválido. Apenas imagens JPEG, PNG ou WebP são permitidas.' 
+  if (!file.type || !allowedMimeTypes.includes(file.type.toLowerCase())) {
+    return {
+      valid: false,
+      error: 'Formato inválido. Apenas imagens JPEG, PNG ou WebP são permitidas.',
     };
   }
 
-  // 3. Validação de extensão de arquivo
-  const ext = file.name.split('.').pop()?.toLowerCase();
-  const allowedExtensions = ['jpg', 'jpeg', 'png', 'webp'];
-  if (!ext || !allowedExtensions.includes(ext)) {
-    return { 
-      valid: false, 
-      error: 'Extensão de arquivo suspeita ou incompatível.' 
+  if (!/\.(jpe?g|png|webp)$/i.test(file.name)) {
+    return {
+      valid: false,
+      error: 'Extensão de arquivo suspeita ou incompatível.',
+    };
+  }
+
+  const magicOk = await hasValidImageMagicBytes(file);
+  if (!magicOk) {
+    return {
+      valid: false,
+      error: 'O conteúdo binário do arquivo não corresponde a uma imagem JPEG, PNG ou WebP válida.',
     };
   }
 
@@ -58,48 +116,62 @@ export function validateImageFile(file, maxBytes = 5 * 1024 * 1024) {
 }
 
 /**
- * Upload seguro de evidências sanitárias para o Supabase Storage
- * Estrutura: evidencias-sanitarias/{restauranteId}/{ano}/{mes}/{uuid}.webp
- * Garante unicidade, previne sobrescrita e respeita as regras RLS do storage.
+ * Upload seguro de evidências sanitárias para o Supabase Storage (bucket privado).
+ * Retorna path persistível e URL assinada temporária para exibição autenticada.
  */
 export async function uploadSanitaryEvidence(file, restauranteId, categoria = 'geral') {
-  const validation = validateImageFile(file);
+  if (!isValidUuid(restauranteId)) {
+    throw new Error('Identificador de unidade inválido para envio de evidência.');
+  }
+
+  const validation = await validateImageFile(file);
   if (!validation.valid) {
     throw new Error(validation.error);
   }
 
+  const { data: sessionData } = await supabase.auth.getUser();
+  if (!sessionData?.user) {
+    throw new Error('Sessão expirada. Faça login novamente para enviar fotos.');
+  }
+
+  const safeCategory = ALLOWED_CATEGORIES.has(categoria) ? categoria : 'geral';
   const date = new Date();
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
-  const uniqueId = typeof crypto !== 'undefined' && crypto?.randomUUID 
-    ? crypto.randomUUID() 
-    : (typeof window !== 'undefined' && window.crypto?.randomUUID 
-        ? window.crypto.randomUUID() 
-        : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`);
-  const ext = file.name.split('.').pop()?.toLowerCase() || 'webp';
-  
-  // Caminho isolado pelo restaurante_id (conforme política RLS de storage)
-  const filePath = `${restauranteId}/${year}/${month}/${categoria}-${uniqueId}.${ext}`;
+  const uniqueId =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
+
+  const extMatch = file.name.match(/\.(jpe?g|png|webp)$/i);
+  const ext = extMatch ? extMatch[1].toLowerCase() : 'webp';
+  const filePath = `${restauranteId}/${year}/${month}/${safeCategory}-${uniqueId}.${ext}`;
 
   const { data, error } = await supabase.storage
     .from('evidencias-sanitarias')
     .upload(filePath, file, {
       cacheControl: '3600',
-      upsert: false // Proíbe estritamente sobrescrita de arquivo existente
+      upsert: false,
     });
 
   if (error) {
     console.error('Erro no upload de evidência sanitária:', error);
-    throw new Error(`Falha ao registrar foto no armazenamento: ${error.message}`);
+    throw new Error('Falha ao registrar foto no armazenamento seguro.');
   }
 
-  // Retorna a URL pública do Supabase Storage
-  const { data: publicUrlData } = supabase.storage
+  const { data: signedData, error: signedError } = await supabase.storage
     .from('evidencias-sanitarias')
-    .getPublicUrl(data.path);
+    .createSignedUrl(data.path, 60 * 60 * 24);
+
+  if (signedError || !signedData?.signedUrl) {
+    return {
+      path: data.path,
+      publicUrl: data.path,
+    };
+  }
 
   return {
     path: data.path,
-    publicUrl: publicUrlData.publicUrl
+    publicUrl: signedData.signedUrl,
   };
 }

@@ -175,7 +175,7 @@ export default function BancoInsumosTab({
                       {item.nutrientes100g?.kcal || item.nutrientes100g?.valorEnergeticoKcal || 0} kcal
                     </td>
                     <td className="py-2.5 px-3 text-right font-black text-slate-900">
-                      R$ {(item.custoUnitario || 10).toFixed(2)}/{item.unidade || 'KG'}
+                      R$ {(item.custoUnitario ?? 0).toFixed(2)}/{item.unidade || 'KG'}
                     </td>
                     <td className="py-2.5 px-3 text-center">
                       <button

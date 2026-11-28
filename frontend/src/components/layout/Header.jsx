@@ -147,7 +147,9 @@ export default function Header({ onToggleSidebar, sidebarOpen }) {
               {activeRestaurant && roleAtiva !== 'super_admin' && (
                 <div className="px-3 py-2 text-xs text-slate-600 flex items-center gap-2 border-b border-slate-100 mb-1">
                   <Store size={14} className="text-[#b86e00] shrink-0" />
-                  <span className="truncate font-medium">{activeRestaurant.name}</span>
+                  <span className="truncate font-medium">
+                    {activeRestaurant.name || activeRestaurant.nome || 'Unidade Operacional'}
+                  </span>
                 </div>
               )}
 

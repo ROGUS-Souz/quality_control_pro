@@ -36,27 +36,12 @@ import {
   Sparkles
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
-// Função Universal de Download de Documentos (Gera PDF/DOC digitalizado autenticado)
+// Função Universal de Download de Documentos (Gera comprovante HTML imprimível)
 function handleDownloadArquivo(nomeArquivo, titulo = 'Documento Sanitário', conteudoCustom = null) {
-  const nomeFinal = nomeArquivo || 'documento_sanitario.pdf';
+  const nomeFinal = (nomeArquivo || 'documento_sanitario.html').replace(/\.pdf$/i, '.html');
   const dataAtual = new Date().toLocaleDateString('pt-BR') + ' ' + new Date().toLocaleTimeString('pt-BR');
-  const authCode = Math.random().toString(36).substring(2, 15).toUpperCase();
-  const conteudo = conteudoCustom || `%PDF-1.4
-% Control Quality Pro - Dossiê Sanitário Contínuo
-% Documento: ${titulo}
-% Arquivo Digital: ${nomeFinal}
-% Data da Consulta / Emissão: ${dataAtual}
-% Validação Sanitária: Portaria S/IVISA-RIO 002/2020 e RDC ANVISA 216/2004
-% Autenticidade Digital: ${authCode}
----------------------------------------------------------------------------------
-COMPROVANTE DE AUTENTICIDADE E ACESSO AO DOCUMENTO REGULAMENTAR
-Restaurante Matriz Rio de Janeiro
-Licença Sanitária VISA: Ativa e Homologada
-Responsável Técnico: Nutricionista RT (CRN-4)
----------------------------------------------------------------------------------
-[Arquivo digitalizado pronto para inspeção da autoridade sanitária ou auditoria externa]
-`;
-  const tipoMime = nomeFinal.endsWith('.txt') ? 'text/plain;charset=utf-8' : (nomeFinal.endsWith('.doc') || nomeFinal.endsWith('.docx')) ? 'application/msword' : 'application/pdf';
+  const conteudo = conteudoCustom || `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${titulo}</title><style>body{font-family:system-ui,sans-serif;padding:32px;color:#0f172a}h1{font-size:18px}p{font-size:12px;color:#475569}.card{border:1px solid #cbd5e1;border-radius:8px;padding:16px;margin-top:16px}</style></head><body><h1>${titulo}</h1><p>Arquivo: ${nomeFinal} • Emitido em: ${dataAtual}</p><div class="card"><p>Base Legal: Portaria S/IVISA-RIO 002/2020 e RDC ANVISA 216/2004</p><p>Documento gerado pelo sistema Quality Control Pro.</p></div></body></html>`;
+  const tipoMime = nomeFinal.endsWith('.txt') ? 'text/plain;charset=utf-8' : 'text/html;charset=utf-8';
   const blob = new Blob([conteudo], { type: tipoMime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -81,60 +66,12 @@ export default function DocumentosPage() {
   const [mostrarModalRevisaoAnual, setMostrarModalRevisaoAnual] = useState(false);
   const [modeloSelecionado, setModeloSelecionado] = useState(null);
   const [copiadoFeedback, setCopiadoFeedback] = useState(false);
+  const [feedback, setFeedback] = useState(null);
 
   // =========================================================================
   // 1. GESTÃO DE MTR & CDF (Sistema INEA / SINIR - Óleo, Orgânicos e Gordura)
   // =========================================================================
-  const [manifestosMTR, setManifestosMTR] = useState([
-    {
-      id: 1,
-      numeroMTR: 'MTR-INEA-2026-08841',
-      tipoResiduo: 'Óleo Vegetal Usado (Saturação Frituras)',
-      quantidade: '120 Litros (6 bombonas de 20L)',
-      dataEmissaoMTR: '2026-09-20',
-      transportador: 'PAC Óleo Reciclagem e Transporte Ltda',
-      destinadorFinal: 'Reveg Biodiesel e Saboaria Industrial',
-      tecnologiaDestinacao: 'Reciclagem / Produção de Biodiesel',
-      numeroCDF: 'CDF-2026-0941',
-      dataEmissaoCDF: '2026-10-05',
-      prazoLimiteCDF: '2026-11-04',
-      statusCDF: 'emitido',
-      arquivoMTR: 'mtr_oleo_set26_assinado.pdf',
-      arquivoCDF: 'cdf_oleo_set26_destinador.pdf'
-    },
-    {
-      id: 2,
-      numeroMTR: 'MTR-INEA-2026-09102',
-      tipoResiduo: 'Resíduos Orgânicos de Pré-Preparo / Sobras de Alimento',
-      quantidade: '450 Kg (Bombonas Herméticas)',
-      dataEmissaoMTR: '2026-09-30',
-      transportador: 'Bragatec Ambiental / Coleta Especial',
-      destinadorFinal: 'Ciclo Orgânico Compostagem Urbana',
-      tecnologiaDestinacao: 'Compostagem Termofílica / Adubo Orgânico',
-      numeroCDF: '',
-      dataEmissaoCDF: '',
-      prazoLimiteCDF: '2026-11-14',
-      statusCDF: 'pendente',
-      arquivoMTR: 'mtr_organicos_set26.pdf',
-      arquivoCDF: null
-    },
-    {
-      id: 3,
-      numeroMTR: 'MTR-INEA-2026-08120',
-      tipoResiduo: 'Lodo Gorduroso de Caixa de Gordura (Esgotamento)',
-      quantidade: '1.200 Litros (Caminhão Auto-Vácuo)',
-      dataEmissaoMTR: '2026-06-10',
-      transportador: 'Desentupidora e Limpadora Rio Limpo',
-      destinadorFinal: 'Estação de Tratamento de Efluentes (ETE) Alegria',
-      tecnologiaDestinacao: 'Tratamento Biológico de Efluentes Sanitários',
-      numeroCDF: 'CDF-ETE-2026-0044',
-      dataEmissaoCDF: '2026-07-08',
-      prazoLimiteCDF: '2026-07-25',
-      statusCDF: 'emitido',
-      arquivoMTR: 'mtr_caixa_gordura_jun26.pdf',
-      arquivoCDF: 'cdf_caixa_gordura_jun26.pdf'
-    }
-  ]);
+  const [manifestosMTR, setManifestosMTR] = useState([]);
 
   const [novoMTR, setNovoMTR] = useState({
     numeroMTR: '',
@@ -150,12 +87,7 @@ export default function DocumentosPage() {
   // =========================================================================
   // 2. EXTINTORES DE INCÊNDIO DA UNIDADE (Múltiplas Entradas)
   // =========================================================================
-  const [extintores, setExtintores] = useState([
-    { id: 1, codigo: 'EXT-01', tipo: 'Água Pressurizada (AP 10L)', local: 'Cozinha Quente / Fogões', cargaValidade: '2027-03-10', hidrostaticoValidade: '2029-03-10', status: 'valido' },
-    { id: 2, codigo: 'EXT-02', tipo: 'Pó Químico Seco (PQS 4kg)', local: 'Fritadeiras / Coifa', cargaValidade: '2027-03-10', hidrostaticoValidade: '2029-03-10', status: 'valido' },
-    { id: 3, codigo: 'EXT-03', tipo: 'Gás Carbônico (CO2 6kg)', local: 'Quadro de Luz / Salão', cargaValidade: '2026-11-15', hidrostaticoValidade: '2028-11-15', status: 'valido' },
-    { id: 4, codigo: 'EXT-04', tipo: 'Pó Especial Classe K (Gorduras/Óleos)', local: 'Bancada de Fritura e Chapas', cargaValidade: '2027-05-20', hidrostaticoValidade: '2030-05-20', status: 'valido' }
-  ]);
+  const [extintores, setExtintores] = useState([]);
 
   const [novoExtintor, setNovoExtintor] = useState({
     codigo: '',
@@ -169,137 +101,7 @@ export default function DocumentosPage() {
   // =========================================================================
   // 3. GESTÃO INDIVIDUAL DE ASO DOS MANIPULADORES (Até 100, 250+ com até 3 ASOs cada)
   // =========================================================================
-  const [manipuladores, setManipuladores] = useState([
-    {
-      id: 1,
-      matricula: 'MAN-001',
-      nome: 'Carlos Eduardo Souza',
-      cargo: 'Cozinheiro Chefe',
-      setor: 'Cozinha Quente',
-      cpf: '***.451.887-**',
-      dataAdmissao: '2023-03-15',
-      asos: [
-        {
-          id: 101,
-          tipo: 'Periódico Anual',
-          dataEmissao: '2026-02-15',
-          dataValidade: '2027-02-15',
-          status: 'Apto',
-          medico: 'Dr. Roberto Lemos (CRM 52.8841-1)',
-          clinica: 'MedWork Ocupacional RJ',
-          exames: 'EPF (Negativo), Coprocultura (Negativo), Hemograma',
-          arquivoNome: 'aso_carlos_2026.pdf',
-          vigente: true
-        },
-        {
-          id: 102,
-          tipo: 'Periódico Anual',
-          dataEmissao: '2025-02-10',
-          dataValidade: '2026-02-10',
-          status: 'Apto',
-          medico: 'Dra. Ana Paula (CRM 52.7102-3)',
-          clinica: 'MedWork Ocupacional RJ',
-          exames: 'EPF, Coprocultura',
-          arquivoNome: 'aso_carlos_2025.pdf',
-          vigente: false
-        },
-        {
-          id: 103,
-          tipo: 'Admissional',
-          dataEmissao: '2024-02-05',
-          dataValidade: '2025-02-05',
-          status: 'Apto',
-          medico: 'Dr. Roberto Lemos (CRM 52.8841-1)',
-          clinica: 'MedWork Ocupacional RJ',
-          exames: 'EPF, Coprocultura, VDRL',
-          arquivoNome: 'aso_carlos_2024.pdf',
-          vigente: false
-        }
-      ]
-    },
-    {
-      id: 2,
-      matricula: 'MAN-002',
-      nome: 'Mariana Lima Santos',
-      cargo: 'Auxiliar de Cozinha / Saladeira',
-      setor: 'Pré-Preparo & Hortifrúti',
-      cpf: '***.332.910-**',
-      dataAdmissao: '2024-04-10',
-      asos: [
-        {
-          id: 201,
-          tipo: 'Periódico Anual',
-          dataEmissao: '2026-04-10',
-          dataValidade: '2027-04-10',
-          status: 'Apto',
-          medico: 'Dr. Roberto Lemos (CRM 52.8841-1)',
-          clinica: 'MedWork Ocupacional RJ',
-          exames: 'EPF (Negativo), Coprocultura (Negativo)',
-          arquivoNome: 'aso_mariana_2026.pdf',
-          vigente: true
-        },
-        {
-          id: 202,
-          tipo: 'Admissional',
-          dataEmissao: '2025-04-08',
-          dataValidade: '2026-04-08',
-          status: 'Apto',
-          medico: 'Dra. Ana Paula (CRM 52.7102-3)',
-          clinica: 'MedWork Ocupacional RJ',
-          exames: 'EPF, Coprocultura',
-          arquivoNome: 'aso_mariana_2025.pdf',
-          vigente: false
-        }
-      ]
-    },
-    {
-      id: 3,
-      matricula: 'MAN-003',
-      nome: 'João Pedro da Silva',
-      cargo: 'Chapeiro & Manipulador de Carnes',
-      setor: 'Chapa / Frituras',
-      cpf: '***.889.124-**',
-      dataAdmissao: '2023-01-20',
-      asos: [
-        {
-          id: 301,
-          tipo: 'Periódico Anual',
-          dataEmissao: '2026-01-20',
-          dataValidade: '2027-01-20',
-          status: 'Apto',
-          medico: 'Dr. Roberto Lemos (CRM 52.8841-1)',
-          clinica: 'MedWork Ocupacional RJ',
-          exames: 'EPF (Negativo), Coprocultura (Negativo), Micologia',
-          arquivoNome: 'aso_joao_2026.pdf',
-          vigente: true
-        },
-        {
-          id: 302,
-          tipo: 'Periódico Anual',
-          dataEmissao: '2025-01-18',
-          dataValidade: '2026-01-18',
-          status: 'Apto',
-          medico: 'Dra. Ana Paula (CRM 52.7102-3)',
-          clinica: 'MedWork Ocupacional RJ',
-          exames: 'EPF, Coprocultura',
-          arquivoNome: 'aso_joao_2025.pdf',
-          vigente: false
-        },
-        {
-          id: 303,
-          tipo: 'Admissional',
-          dataEmissao: '2024-01-15',
-          dataValidade: '2025-01-15',
-          status: 'Apto',
-          medico: 'Dr. Roberto Lemos (CRM 52.8841-1)',
-          clinica: 'MedWork Ocupacional RJ',
-          exames: 'EPF, Coprocultura',
-          arquivoNome: 'aso_joao_2024.pdf',
-          vigente: false
-        }
-      ]
-    }
-  ]);
+  const [manipuladores, setManipuladores] = useState([]);
 
   const [mostrarModalManipulador, setMostrarModalManipulador] = useState(false);
   const [novoManipulador, setNovoManipulador] = useState({
@@ -327,470 +129,7 @@ export default function DocumentosPage() {
   // 4. ESPELHO CONTÍNUO DE DOCUMENTOS & RETENÇÃO HISTÓRICA REGULAMENTAR
   // Regras de Retenção: Semestrais até 6, Anuais até 3, Mensais até 24, Trimestrais até 12
   // =========================================================================
-  const [documentos, setDocumentos] = useState([
-    {
-      id: 1,
-      isCore: true,
-      titulo: 'Alvará Sanitário da Unidade (Licença Sanitária)',
-      orgao: 'IVISA-Rio / SISVISA / Prefeitura do RJ',
-      periodicidade: 'Anual',
-      limiteHistorico: 3, // Até 3 registros passados (3 anos)
-      baseLegal: 'Código Sanitário Municipal RJ (LC 197/18) e Portaria S/IVISA-RIO 002/20',
-      dataEmissao: '2026-01-10',
-      dataValidade: '2027-01-10',
-      status: 'valido',
-      arquivoNome: 'alvara_sanitario_2026.pdf',
-      categoria: 'legal',
-      explicacaoLei: 'Atesta que o restaurante atende integralmente às exigências higiênico-sanitárias municipais. O número do licenciamento deve permanecer afixado em local visível aos clientes no salão.',
-      parametrosInspecao: 'Condições de higiene das instalações, fluxo unidirecional de alimentos, ausência de contaminação cruzada, armazenamento adequado e documentação técnica em dia.',
-      limitesCriterios: 'Licenciamento anual condicionado à aprovação em inspeção do fiscal sanitário do IVISA-Rio.',
-      registrosPassados: [
-        { id: 'h1', ano: '2025', dataEmissao: '2025-01-10', dataValidade: '2026-01-10', arquivoNome: 'alvara_sanitario_2025.pdf', status: 'arquivado' },
-        { id: 'h2', ano: '2024', dataEmissao: '2024-01-12', dataValidade: '2025-01-12', arquivoNome: 'alvara_sanitario_2024.pdf', status: 'arquivado' },
-        { id: 'h3', ano: '2023', dataEmissao: '2023-01-15', dataValidade: '2024-01-15', arquivoNome: 'alvara_sanitario_2023.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 2,
-      isCore: true,
-      titulo: 'Análise Microbiológica da Potabilidade de Água',
-      orgao: 'Laboratório de Análises Ambientais Credenciado',
-      periodicidade: 'Semestral',
-      limiteHistorico: 6, // Até 6 registros anteriores (3 anos)
-      baseLegal: 'Portaria GM/MS nº 888/2021 e RDC ANVISA 216/2004 (Item 4.4.4)',
-      dataEmissao: '2026-05-20',
-      dataValidade: '2026-11-20',
-      status: 'valido',
-      arquivoNome: 'laudo_potabilidade_agua_mai26.pdf',
-      categoria: 'laudo',
-      explicacaoLei: 'Garante que a água utilizada no preparo de alimentos, higienização de vegetais e consumo direto seja potável e isenta de contaminantes patogênicos.',
-      parametrosInspecao: 'Coleta em ponto de consumo (torneira da cozinha ou pia de manipulação) após limpeza de reservatório.',
-      limitesCriterios: 'Ausência de Escherichia coli em 100 mL; Ausência de Coliformes Totais em 100 mL; Cloro residual livre entre 0,2 e 2,0 mg/L; Turbidez < 5,0 uT; pH entre 6,0 e 9,5.',
-      registrosPassados: [
-        { id: 'hp1', ciclo: '2º Sem/2025', dataEmissao: '2025-11-18', dataValidade: '2026-05-18', arquivoNome: 'laudo_agua_nov25.pdf', status: 'arquivado' },
-        { id: 'hp2', ciclo: '1º Sem/2025', dataEmissao: '2025-05-15', dataValidade: '2025-11-15', arquivoNome: 'laudo_agua_mai25.pdf', status: 'arquivado' },
-        { id: 'hp3', ciclo: '2º Sem/2024', dataEmissao: '2024-11-20', dataValidade: '2025-05-20', arquivoNome: 'laudo_agua_nov24.pdf', status: 'arquivado' },
-        { id: 'hp4', ciclo: '1º Sem/2024', dataEmissao: '2024-05-10', dataValidade: '2024-11-10', arquivoNome: 'laudo_agua_mai24.pdf', status: 'arquivado' },
-        { id: 'hp5', ciclo: '2º Sem/2023', dataEmissao: '2023-11-12', dataValidade: '2024-05-12', arquivoNome: 'laudo_agua_nov23.pdf', status: 'arquivado' },
-        { id: 'hp6', ciclo: '1º Sem/2023', dataEmissao: '2023-05-15', dataValidade: '2023-11-15', arquivoNome: 'laudo_agua_mai23.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 3,
-      isCore: true,
-      titulo: 'Controle de Pragas - Aplicação Mensal (Certificado de Execução)',
-      orgao: 'Empresa Dedetizadora Credenciada com RT (ART)',
-      periodicidade: 'Mensal',
-      limiteHistorico: 24, // Até 24 registros anteriores (2 anos de histórico mensal)
-      baseLegal: 'Portaria S/IVISA-RIO 002/2020 (Item 4.3) e RDC ANVISA 52/2009',
-      dataEmissao: '2026-09-15',
-      dataValidade: '2026-10-15',
-      status: 'vencendo',
-      arquivoNome: 'comprovante_aplicacao_set26.pdf',
-      categoria: 'manutencao',
-      explicacaoLei: 'No município do Rio de Janeiro, o controle químico de pragas (baratas, roedores, moscas) exige execução e atestado mensal nas cozinhas profissionais.',
-      parametrosInspecao: 'Comprovante assinado pelo técnico aplicador indicando produto químico utilizado, princípio ativo, registro no Ministério da Saúde e mapa das iscas/porta-iscas.',
-      limitesCriterios: 'Aplicação a cada 30 dias com manutenção preventiva contínua de barreiras físicas.',
-      registrosPassados: [
-        { id: 'pm1', ciclo: 'Agosto/2026', dataEmissao: '2026-08-15', dataValidade: '2026-09-15', arquivoNome: 'comprovante_ago26.pdf', status: 'arquivado' },
-        { id: 'pm2', ciclo: 'Julho/2026', dataEmissao: '2026-07-15', dataValidade: '2026-08-15', arquivoNome: 'comprovante_jul26.pdf', status: 'arquivado' },
-        { id: 'pm3', ciclo: 'Junho/2026', dataEmissao: '2026-06-15', dataValidade: '2026-07-15', arquivoNome: 'comprovante_jun26.pdf', status: 'arquivado' },
-        { id: 'pm4', ciclo: 'Maio/2026', dataEmissao: '2026-05-15', dataValidade: '2026-06-15', arquivoNome: 'comprovante_mai26.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 4,
-      isCore: true,
-      titulo: 'Higienização e Desengorduramento dos Dutos de Exaustão / Coifa',
-      orgao: 'Empresa Especializada em Engenharia Térmica / Ar',
-      periodicidade: 'Trimestral',
-      limiteHistorico: 12, // Até 12 registros anteriores (3 anos de histórico trimestral)
-      baseLegal: 'Portaria S/IVISA-RIO 002/2020 (Item 4.1.7) e Lei Estadual RJ nº 3.987/2002',
-      dataEmissao: '2026-08-01',
-      dataValidade: '2026-11-01',
-      status: 'valido',
-      arquivoNome: 'limpeza_coifa_ago26.pdf',
-      categoria: 'manutencao',
-      explicacaoLei: 'Limpeza e remoção do acúmulo de gordura dos dutos e coifas industriais para prevenir risco de incêndio e gotejamento de óleo queimado sobre os alimentos.',
-      parametrosInspecao: 'Laudo com ART do engenheiro mecânico, registro fotográfico antes e depois da raspagem e limpeza hidrojato.',
-      limitesCriterios: 'Espessura de camada gordurosa máxima aceitável antes de limpeza: < 2 mm.',
-      registrosPassados: [
-        { id: 't1', ciclo: '2º Trim/2026', dataEmissao: '2026-05-02', dataValidade: '2026-08-02', arquivoNome: 'limpeza_coifa_mai26.pdf', status: 'arquivado' },
-        { id: 't2', ciclo: '1º Trim/2026', dataEmissao: '2026-02-01', dataValidade: '2026-05-01', arquivoNome: 'limpeza_coifa_fev26.pdf', status: 'arquivado' },
-        { id: 't3', ciclo: '4º Trim/2025', dataEmissao: '2025-11-01', dataValidade: '2026-02-01', arquivoNome: 'limpeza_coifa_nov25.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 5,
-      isCore: true,
-      titulo: 'Certificado de Aprovação Contra Incêndio e Pânico (CBMERJ) + ART',
-      orgao: 'Corpo de Bombeiros Militar do Estado do RJ',
-      periodicidade: 'Anual',
-      limiteHistorico: 3,
-      baseLegal: 'Decreto Estadual RJ nº 42/2018 (COSCIP) e Lei Estadual nº 9.141/2020',
-      dataEmissao: '2026-02-01',
-      dataValidade: '2027-02-01',
-      status: 'valido',
-      arquivoNome: 'certificado_bombeiros_cbmerj_2026.pdf',
-      categoria: 'legal',
-      explicacaoLei: 'Certifica conformidade da central de gás GLP canalizado, rotas de fuga, sinalização de emergência, portas corta-fogo e extintores.',
-      parametrosInspecao: 'Anotação de Responsabilidade Técnica (ART) recolhida por engenheiro credenciado no CBMERJ.',
-      limitesCriterios: 'Vigência rigorosamente em dia; ausência acarreta interdição imediata pelo Corpo de Bombeiros e cassação do alvará de funcionamento.',
-      registrosPassados: [
-        { id: 'cb1', ano: '2025', dataEmissao: '2025-02-01', dataValidade: '2026-02-01', arquivoNome: 'certificado_cbmerj_2025.pdf', status: 'arquivado' },
-        { id: 'cb2', ano: '2024', dataEmissao: '2024-02-01', dataValidade: '2025-02-01', arquivoNome: 'certificado_cbmerj_2024.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 6,
-      isCore: true,
-      titulo: 'Limpeza e Desinfecção Semestral do Reservatório de Água (INEA)',
-      orgao: 'Empresa Especializada Credenciada no INEA',
-      periodicidade: 'Semestral',
-      limiteHistorico: 6,
-      baseLegal: 'Lei Estadual RJ nº 1.893/1991 e RDC ANVISA 216/2004 (Item 4.4.4)',
-      dataEmissao: '2026-05-18',
-      dataValidade: '2026-11-18',
-      status: 'valido',
-      arquivoNome: 'certificado_limpeza_caixa_dagua_mai26.pdf',
-      categoria: 'manutencao',
-      explicacaoLei: 'No estado do Rio de Janeiro, a higienização de caixas d\'água deve ser executada obrigatoriamente a cada seis meses por empresa credenciada no INEA.',
-      parametrosInspecao: 'Certificado oficial emitido com número de registro no INEA, produto utilizado, método de desinfecção e assinatura do Responsável Técnico (CRQ/CRBio).',
-      limitesCriterios: 'Execução a cada 6 meses com lacração física da tampa da cisterna e caixa superior.',
-      registrosPassados: [
-        { id: 'cx1', ciclo: '2º Sem/2025', dataEmissao: '2025-11-15', dataValidade: '2026-05-15', arquivoNome: 'limpeza_caixa_nov25.pdf', status: 'arquivado' },
-        { id: 'cx2', ciclo: '1º Sem/2025', dataEmissao: '2025-05-10', dataValidade: '2025-11-10', arquivoNome: 'limpeza_caixa_mai25.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 7,
-      isCore: true,
-      titulo: 'Laudo de Teste de Estanqueidade da Rede de Gás GLP/GN',
-      orgao: 'Engenheiro Mecânico Habilitado com ART (CREA-RJ)',
-      periodicidade: 'Anual',
-      limiteHistorico: 3,
-      baseLegal: 'ABNT NBR 15526 / NBR 15358 e Decreto Estadual CBMERJ nº 42/2018',
-      dataEmissao: '2026-03-12',
-      dataValidade: '2027-03-12',
-      status: 'valido',
-      arquivoNome: 'laudo_estanqueidade_gas_2026.pdf',
-      categoria: 'legal',
-      explicacaoLei: 'Atesta a integridade pneumática e estanqueidade das tubulações, registros e reguladores de gás da cozinha, eliminando risco de vazamento e explosão.',
-      parametrosInspecao: 'Teste de pressão pneumática com manômetro calibrado e ART anexada assinada por engenheiro mecânico.',
-      limitesCriterios: 'Queda de pressão zero durante teste de pressurização contínua de 60 minutos.',
-      registrosPassados: [
-        { id: 'gas1', ano: '2025', dataEmissao: '2025-03-10', dataValidade: '2026-03-10', arquivoNome: 'laudo_gas_2025.pdf', status: 'arquivado' },
-        { id: 'gas2', ano: '2024', dataEmissao: '2024-03-08', dataValidade: '2025-03-08', arquivoNome: 'laudo_gas_2024.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 8,
-      isCore: true,
-      titulo: 'Calibração e Aferição de Termômetros e Balanças de Precisão',
-      orgao: 'Laboratório RBC (Rede Brasileira de Calibração) / INMETRO',
-      periodicidade: 'Anual',
-      limiteHistorico: 3,
-      baseLegal: 'RDC ANVISA 216/2004 (Item 4.1.11) e Portarias INMETRO',
-      dataEmissao: '2026-04-15',
-      dataValidade: '2027-04-15',
-      status: 'valido',
-      arquivoNome: 'certificado_calibracao_termometros_2026.pdf',
-      categoria: 'manutencao',
-      explicacaoLei: 'Assegura que termômetros de espeto para medição de PCC (cocção e frio) e balanças operem com rastreabilidade metrológica oficial.',
-      parametrosInspecao: 'Certificados individuais de calibração para cada termômetro ativo na operação com curva de incerteza metrológica.',
-      limitesCriterios: 'Incerteza máxima admissível em termômetros: ± 0,5 °C.',
-      registrosPassados: [
-        { id: 'cal1', ano: '2025', dataEmissao: '2025-04-10', dataValidade: '2026-04-10', arquivoNome: 'calibracao_2025.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 9,
-      isCore: true,
-      titulo: 'Manual de Boas Práticas de Fabricação (MBPF) Atualizado',
-      orgao: 'Responsável Técnico (RT / Nutricionista CRN-4)',
-      periodicidade: 'Anual',
-      limiteHistorico: 3,
-      baseLegal: 'RDC ANVISA 216/2004 e Portaria S/IVISA-RIO 002/2020',
-      dataEmissao: '2026-01-05',
-      dataValidade: '2027-01-05',
-      status: 'valido',
-      arquivoNome: 'manual_boas_praticas_mbpf_2026.pdf',
-      categoria: 'legal',
-      explicacaoLei: 'Documento mestre obrigatório que formaliza as diretrizes higiênico-sanitárias, fluxo de alimentos, controles de processo e critérios da unidade.',
-      parametrosInspecao: 'Revisão anual obrigatória assinada pela RT, correspondência com os procedimentos reais observados na vistoria.',
-      limitesCriterios: 'Revisão anual ou imediata sempre que houver alteração estrutural ou operacional na cozinha.',
-      registrosPassados: [
-        { id: 'mb1', ano: '2025', dataEmissao: '2025-01-08', dataValidade: '2026-01-08', arquivoNome: 'mbpf_2025.pdf', status: 'arquivado' },
-        { id: 'mb2', ano: '2024', dataEmissao: '2024-01-10', dataValidade: '2025-01-10', arquivoNome: 'mbpf_2024.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 10,
-      isCore: true,
-      titulo: 'Procedimentos Operacionais Padronizados (POPs 01 a 06 - RDC 216/04)',
-      orgao: 'Responsável Técnico (RT / Nutricionista)',
-      periodicidade: 'Anual',
-      limiteHistorico: 3,
-      baseLegal: 'RDC ANVISA 216/2004 (Item 4.11) e Portaria CVS 5/2013',
-      dataEmissao: '2026-01-05',
-      dataValidade: '2027-01-05',
-      status: 'valido',
-      arquivoNome: 'pops_01_a_06_unidade_2026.pdf',
-      categoria: 'legal',
-      explicacaoLei: 'Instruções sequenciais e rotineiras de 6 áreas críticas: higienização de instalações/utensílios, pragas, água, manipuladores, resíduos e manutenção.',
-      parametrosInspecao: 'Existência dos 6 POPs descritos, formulários de monitoramento preenchidos e comprovação de treinamento da equipe.',
-      limitesCriterios: 'Cumprimento estrito das frequências e registros arquivados por no mínimo 90 dias.',
-      registrosPassados: [
-        { id: 'pop1', ano: '2025', dataEmissao: '2025-01-08', dataValidade: '2026-01-08', arquivoNome: 'pops_2025.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 11,
-      isCore: true,
-      titulo: 'Programa de Controle Médico de Saúde Ocupacional (PCMSO / NR-7) & ASOs',
-      orgao: 'Médico do Trabalho Coordenador / Clínica de Saúde Ocupacional',
-      periodicidade: 'Anual',
-      limiteHistorico: 3,
-      baseLegal: 'NR-7 (Portaria GM nº 6.734/2020) e Portaria S/IVISA-RIO 002/2020',
-      dataEmissao: '2026-02-15',
-      dataValidade: '2027-02-15',
-      status: 'valido',
-      arquivoNome: 'pcmso_programa_medico_2026.pdf',
-      categoria: 'legal',
-      explicacaoLei: 'Define o protocolo de vigilância médica da equipe, exigindo exames coprológicos periódicos (parasitológico e coprocultura) para manipuladores de alimentos.',
-      parametrosInspecao: 'Relatório analítico anual do PCMSO assinado pelo médico coordenador e ASOs de 100% dos manipuladores ativos.',
-      limitesCriterios: '100% dos manipuladores com ASO apto e exames coprológicos negativos dentro da vigência de 1 ano.',
-      registrosPassados: [
-        { id: 'pcm1', ano: '2025', dataEmissao: '2025-02-10', dataValidade: '2026-02-10', arquivoNome: 'pcmso_2025.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 12,
-      isCore: true,
-      titulo: 'Laudos Microbiológicos de Alimentos Prontos & Superfícies (IN 161/22)',
-      orgao: 'Laboratório de Microbiologia Credenciado REBLAS',
-      periodicidade: 'Semestral',
-      limiteHistorico: 6,
-      baseLegal: 'RDC ANVISA 724/2022 e Instrução Normativa ANVISA 161/2022',
-      dataEmissao: '2026-05-10',
-      dataValidade: '2026-11-10',
-      status: 'valido',
-      arquivoNome: 'laudo_microbiologico_alimentos_mai26.pdf',
-      categoria: 'laudo',
-      explicacaoLei: 'Verificação analítica da eficácia dos processos de manipulação através de coleta e ensaio de amostras de pratos prontos e swabs de superfícies.',
-      parametrosInspecao: 'Pesquisa microbiológica de Salmonella sp., Listeria monocytogenes, E. coli e contagem de estafilococos coagulase positiva.',
-      limitesCriterios: 'Ausência em 25g de Salmonella e Listeria; contagens dentro dos limites estabelecidos na IN 161/2022.',
-      registrosPassados: [
-        { id: 'mic1', ciclo: '2º Sem/2025', dataEmissao: '2025-11-12', dataValidade: '2026-05-12', arquivoNome: 'laudo_microbio_nov25.pdf', status: 'arquivado' },
-        { id: 'mic2', ciclo: '1º Sem/2025', dataEmissao: '2025-05-08', dataValidade: '2025-11-08', arquivoNome: 'laudo_microbio_mai25.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 13,
-      isCore: true,
-      titulo: 'Licença Ambiental / Gestão de Resíduos e Efluentes (MTR / CDF - INEA)',
-      orgao: 'INEA - Instituto Estadual do Ambiente / Secretaria Municipal de Ambiente',
-      periodicidade: 'Anual',
-      limiteHistorico: 3,
-      baseLegal: 'Lei Federal 12.305/2010 (PNRS) e Resolução INEA nº 107/2015',
-      dataEmissao: '2026-01-20',
-      dataValidade: '2027-01-20',
-      status: 'valido',
-      arquivoNome: 'licenca_inea_residuos_2026.pdf',
-      categoria: 'legal',
-      explicacaoLei: 'Regularidade ambiental para geração e destinação correta de resíduos especiais da cozinha: óleo vegetal, lodo gorduroso e orgânicos rastreados por MTR/CDF.',
-      parametrosInspecao: 'Comprovação de emissão de MTRs no SINIR e certificados CDF de destinação final emitidos pelos destinatários licenciados.',
-      limitesCriterios: 'CDF emitido em até 45 dias para 100% dos lotes de resíduos coletados.',
-      registrosPassados: [
-        { id: 'amb1', ano: '2025', dataEmissao: '2025-01-22', dataValidade: '2026-01-22', arquivoNome: 'licenca_amb_2025.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 14,
-      isCore: true,
-      titulo: 'Análise Microbiológica do Gelo em Cubos para Consumo Humano',
-      orgao: 'Laboratório de Microbiologia Credenciado REBLAS',
-      periodicidade: 'Semestral',
-      limiteHistorico: 6,
-      baseLegal: 'Portaria GM/MS nº 888/2021 e RDC ANVISA 216/2004 (Item 4.4.4)',
-      dataEmissao: '2026-05-18',
-      dataValidade: '2026-11-18',
-      status: 'valido',
-      arquivoNome: 'laudo_microbiologico_gelo_mai26.pdf',
-      categoria: 'laudo',
-      explicacaoLei: 'Atesta que o gelo fabricado internamente na máquina de gelo ou fornecido para contato com bebidas e alimentos atende aos mesmos padrões de potabilidade da água tratada.',
-      parametrosInspecao: 'Ausência de Escherichia coli em 100 mL, ausência de Coliformes Totais e contagem de bactérias heterotróficas dentro do padrão regulamentar.',
-      limitesCriterios: 'E. coli ausente em 100 mL; Coliformes totais ausentes em 100 mL; Bactérias heterotróficas até 500 UFC/mL.',
-      registrosPassados: [
-        { id: 'gelo1', ciclo: '2º Sem/2025', dataEmissao: '2025-11-10', dataValidade: '2026-05-10', arquivoNome: 'laudo_gelo_nov25.pdf', status: 'arquivado' },
-        { id: 'gelo2', ciclo: '1º Sem/2025', dataEmissao: '2025-05-08', dataValidade: '2025-11-08', arquivoNome: 'laudo_gelo_mai25.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 15,
-      isCore: true,
-      titulo: 'PMOC - Plano de Manutenção, Operação e Controle (Qualidade do Ar Interior)',
-      orgao: 'Engenharia Mecânica Especializada (com ART CREA-RJ) & Laboratório Analítico',
-      periodicidade: 'Semestral',
-      limiteHistorico: 6,
-      baseLegal: 'Lei Federal 13.589/2018 e Resolução RE ANVISA nº 09/2003',
-      dataEmissao: '2026-04-15',
-      dataValidade: '2026-10-15',
-      status: 'vencendo',
-      arquivoNome: 'laudo_qualidade_ar_pmoc_abr26.pdf',
-      categoria: 'laudo',
-      explicacaoLei: 'Obrigatório para sistemas de climatização coletivos. Exige laudo laboratorial semestral de bioaerossóis (fungos) e manutenção mensal dos sistemas de ar-condicionado.',
-      parametrosInspecao: 'Contagem de fungos no ar interior vs ar exterior (relação I/E ≤ 1,5), ausência de fungos patogênicos e toxigênicos, temperatura, umidade e CO2.',
-      limitesCriterios: 'Relação I/E de fungos ≤ 1,5; Dióxido de carbono (CO2) ≤ 1.000 ppm; Poeira total ≤ 80 µg/m³.',
-      registrosPassados: [
-        { id: 'pmoc1', ciclo: '2º Sem/2025', dataEmissao: '2025-10-10', dataValidade: '2026-04-10', arquivoNome: 'laudo_ar_out25.pdf', status: 'arquivado' },
-        { id: 'pmoc2', ciclo: '1º Sem/2025', dataEmissao: '2025-04-12', dataValidade: '2025-10-12', arquivoNome: 'laudo_ar_abr25.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 16,
-      isCore: true,
-      titulo: 'Troca Periódica de Elementos Filtrantes de Água (Filtros e Purificadores)',
-      orgao: 'Empresa Técnica Especializada em Filtração e Purificação',
-      periodicidade: 'Semestral',
-      limiteHistorico: 6,
-      baseLegal: 'Portaria GM/MS nº 888/2021 e RDC ANVISA 216/2004',
-      dataEmissao: '2026-03-25',
-      dataValidade: '2026-09-25',
-      status: 'vencido',
-      arquivoNome: 'comprovante_troca_filtros_mar26.pdf',
-      categoria: 'manutencao',
-      explicacaoLei: 'Substituição regular dos refis de polipropileno e carvão ativado dos pontos de água da cozinha, máquinas de gelo e pias de higienização de hortifrúti.',
-      parametrosInspecao: 'Registros de troca com data, marca/modelo do elemento filtrante e identificação do ponto atendido (Mapa de Filtros da Unidade).',
-      limitesCriterios: 'Substituição preventiva no prazo máximo de 6 meses ou saturação indicada pelo fabricante.',
-      registrosPassados: [
-        { id: 'flt1', ciclo: '2º Sem/2025', dataEmissao: '2025-09-20', dataValidade: '2026-03-20', arquivoNome: 'troca_filtros_set25.pdf', status: 'arquivado' },
-        { id: 'flt2', ciclo: '1º Sem/2025', dataEmissao: '2025-03-15', dataValidade: '2025-09-15', arquivoNome: 'troca_filtros_mar25.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 17,
-      isCore: true,
-      titulo: 'Certificados de Capacitação Periódica dos Manipuladores em Boas Práticas',
-      orgao: 'Nutricionista Responsável Técnica (RT) / Instituição de Ensino Homologada',
-      periodicidade: 'Anual',
-      limiteHistorico: 3,
-      baseLegal: 'RDC ANVISA nº 216/2004 (Item 4.6.1) e Portaria S/IVISA-RIO 002/2020',
-      dataEmissao: '2026-02-28',
-      dataValidade: '2027-02-28',
-      status: 'valido',
-      arquivoNome: 'certificado_treinamento_bpf_2026.pdf',
-      categoria: 'legal',
-      explicacaoLei: 'Comprova que 100% dos manipuladores ativos receberam capacitação formal comprovada em contaminação cruzada, higiene pessoal, controle de tempo/temperatura e doenças transmitidas por alimentos.',
-      parametrosInspecao: 'Lista de presença com assinaturas dos colaboradores, conteúdo programático detalhado e certificado individual/coletivo com carga horária.',
-      limitesCriterios: 'Carga horária mínima recomendada de 8 a 12 horas com reciclagem anual obrigatória.',
-      registrosPassados: [
-        { id: 'trein1', ano: '2025', dataEmissao: '2025-02-25', dataValidade: '2026-02-25', arquivoNome: 'treinamento_bpf_2025.pdf', status: 'arquivado' },
-        { id: 'trein2', ano: '2024', dataEmissao: '2024-02-20', dataValidade: '2025-02-20', arquivoNome: 'treinamento_bpf_2024.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 18,
-      isCore: true,
-      titulo: 'Esgotamento e Limpeza da Caixa de Gordura (MTR e Destinação de Efluentes)',
-      orgao: 'Empresa Desentupidora e Transportadora Licenciada pelo INEA',
-      periodicidade: 'Trimestral',
-      limiteHistorico: 12,
-      baseLegal: 'Lei Estadual RJ nº 1.898/1991, Decreto Municipal RJ 38.601/14 e Resolução INEA 107/15',
-      dataEmissao: '2026-08-10',
-      dataValidade: '2026-11-10',
-      status: 'valido',
-      arquivoNome: 'mtr_limpeza_caixa_gordura_ago26.pdf',
-      categoria: 'manutencao',
-      explicacaoLei: 'Esgotamento por sucção a vácuo dos resíduos graxos retidos na caixa de gordura da cozinha profissional, impedindo o entupimento da rede pública e contaminações.',
-      parametrosInspecao: 'MTR de transporte e CDF (Certificado de Destinação Final) emitido pela estação de tratamento de efluentes licenciada.',
-      limitesCriterios: 'Intervalo máximo de 90 dias entre as limpezas mecanizadas com retenção do manifesto SINIR.',
-      registrosPassados: [
-        { id: 'cg1', ciclo: '2º Trim/2026', dataEmissao: '2026-05-10', dataValidade: '2026-08-10', arquivoNome: 'mtr_caixa_gordura_mai26.pdf', status: 'arquivado' },
-        { id: 'cg2', ciclo: '1º Trim/2026', dataEmissao: '2026-02-08', dataValidade: '2026-05-08', arquivoNome: 'mtr_caixa_gordura_fev26.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 19,
-      isCore: true,
-      titulo: 'Laudos de Eficácia e Notificação/Registro ANVISA de Saneantes e Desinfetantes',
-      orgao: 'ANVISA / Ministério da Saúde / Fabricante Homologado',
-      periodicidade: 'Anual',
-      limiteHistorico: 3,
-      baseLegal: 'RDC ANVISA nº 59/2010, Portaria MS nº 152/1999 e RDC 216/2004 (Item 4.2.1)',
-      dataEmissao: '2026-01-15',
-      dataValidade: '2027-01-15',
-      status: 'valido',
-      arquivoNome: 'fichas_tecnicas_saneantes_anvisa_2026.pdf',
-      categoria: 'laudo',
-      explicacaoLei: 'Garante que os produtos químicos de higienização de superfícies e alimentos (cloro orgânico, detergentes desengordurantes, desinfetantes quaternários) possuam registro ativo na ANVISA e laudos de ação bactericida.',
-      parametrosInspecao: 'FISPQ (Ficha de Informações de Segurança de Produtos Químicos), notificação na ANVISA e laudos de eficácia contra patógenos alimentares.',
-      limitesCriterios: '100% dos saneantes utilizados na área de preparo devem ser de uso institucional registrado.',
-      registrosPassados: [
-        { id: 'san1', ano: '2025', dataEmissao: '2025-01-15', dataValidade: '2026-01-15', arquivoNome: 'fispq_saneantes_2025.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 20,
-      isCore: true,
-      titulo: 'Programa de Gerenciamento de Riscos Ocupacionais (PGR / NR-01)',
-      orgao: 'Engenharia de Segurança e Medicina do Trabalho Especializada',
-      periodicidade: 'Anual',
-      limiteHistorico: 3,
-      baseLegal: 'Norma Regulamentadora nº 01 (NR-01) - Portaria MTP nº 6.730/2020',
-      dataEmissao: '2026-01-25',
-      dataValidade: '2027-01-25',
-      status: 'valido',
-      arquivoNome: 'pgr_seguranca_trabalho_2026.pdf',
-      categoria: 'legal',
-      explicacaoLei: 'Levantamento e controle dos riscos ocupacionais da operação: calor excessivo nos fogões, riscos ergonômicos, cortes por facas e máquinas de lâmina e uso correto de EPIs térmicos e de corte.',
-      parametrosInspecao: 'Inventário de riscos com matriz de probabilidade e severidade, cronograma de ações corretivas e integração com o PCMSO (NR-7).',
-      limitesCriterios: 'Revisão periódica a cada ano ou sempre que houver modificação de processos ou acidentes de trabalho.',
-      registrosPassados: [
-        { id: 'pgr1', ano: '2025', dataEmissao: '2025-01-20', dataValidade: '2026-01-20', arquivoNome: 'pgr_2025.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 21,
-      isCore: true,
-      titulo: 'Certidão de Regularidade Técnica da Nutricionista RT (CRN-4 / CFN)',
-      orgao: 'CRN-4 - Conselho Regional de Nutricionistas 4ª Região (RJ/ES)',
-      periodicidade: 'Anual',
-      limiteHistorico: 3,
-      baseLegal: 'Lei Federal nº 6.583/1978 e Resolução CFN nº 600/2018',
-      dataEmissao: '2026-01-10',
-      dataValidade: '2027-01-10',
-      status: 'valido',
-      arquivoNome: 'certidao_regularidade_crn4_2026.pdf',
-      categoria: 'legal',
-      explicacaoLei: 'Comprova a habilitação legal e inscrição ativa da Nutricionista Responsável Técnica perante o conselho profissional para responder pelas Boas Práticas da unidade perante a Vigilância Sanitária.',
-      parametrosInspecao: 'Certidão negativa de débitos emitida pelo conselho e Anotação de Responsabilidade Técnica (ART) vigente vinculada ao CNPJ do restaurante.',
-      limitesCriterios: 'Renovação anual obrigatória com emissão direta pelo portal do CRN-4.',
-      registrosPassados: [
-        { id: 'crn1', ano: '2025', dataEmissao: '2025-01-08', dataValidade: '2026-01-08', arquivoNome: 'crn_regularidade_2025.pdf', status: 'arquivado' }
-      ]
-    },
-    {
-      id: 22,
-      isCore: true,
-      titulo: 'Comprovante de Inscrição e Situação Cadastral (CNPJ & Cadastro Mobiliário)',
-      orgao: 'Secretaria da Receita Federal do Brasil & Secretaria Municipal de Fazenda do RJ',
-      periodicidade: 'Anual',
-      limiteHistorico: 3,
-      baseLegal: 'Instrução Normativa RFB nº 2.119/2022 e Código Tributário Municipal RJ',
-      dataEmissao: '2026-01-05',
-      dataValidade: '2027-01-05',
-      status: 'valido',
-      arquivoNome: 'comprovante_cnpj_situacao_cadastral_2026.pdf',
-      categoria: 'legal',
-      explicacaoLei: 'Comprova a existência jurídica regular, CNAE principal compatível (56.11-2 Restaurantes e Similares) e situação fiscal ativa para operação perante os órgãos de fiscalização sanitária e de posturas.',
-      parametrosInspecao: 'Situação ATIVA na Receita Federal, compatibilidade de endereço com a licença sanitária do IVISA-Rio e ausência de restrições de funcionamento.',
-      limitesCriterios: 'Situação cadastral Ativa em consulta pública online.',
-      registrosPassados: [
-        { id: 'cnpj1', ano: '2025', dataEmissao: '2025-01-05', dataValidade: '2026-01-05', arquivoNome: 'comprovante_cnpj_2025.pdf', status: 'arquivado' }
-      ]
-    }
-  ]);
+  const [documentos, setDocumentos] = useState([]);
 
   // =========================================================================
   // MODELOS OFICIAIS EDITÁVEIS DE MBPF E POPS 01 A 06 (RDC ANVISA 216/2004)
@@ -1074,7 +413,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
     setManipuladores([...manipuladores, novo]);
     setMostrarModalManipulador(false);
     setNovoManipulador({ nome: '', cargo: 'Auxiliar de Cozinha', setor: 'Cozinha Quente', cpf: '', dataAdmissao: '' });
-    alert('Manipulador cadastrado com sucesso! Agora você pode anexar até 3 ASOs para acompanhamento médico contínuo.');
+    setFeedback({ type: 'info', text: 'Manipulador cadastrado com sucesso! Agora você pode anexar até 3 ASOs para acompanhamento médico contínuo.' });
   };
 
   const handleSalvarNovoASO = (e) => {
@@ -1121,7 +460,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
       status: 'Apto',
       arquivoNome: 'aso_anexo.pdf'
     });
-    alert('ASO registrado com sucesso! O histórico do colaborador agora mantém até 3 ASOs regulatórios.');
+    setFeedback({ type: 'info', text: 'ASO registrado com sucesso! O histórico do colaborador agora mantém até 3 ASOs regulatórios.' });
   };
 
   // MTR Handlers
@@ -1150,7 +489,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
 
     setManifestosMTR([item, ...manifestosMTR]);
     setMostrarModalMTR(false);
-    alert('Manifesto MTR cadastrado com sucesso!');
+    setFeedback({ type: 'info', text: 'Manifesto MTR cadastrado com sucesso!' });
   };
 
   const handleSalvarExtintor = (e) => {
@@ -1166,7 +505,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
     };
     setExtintores([...extintores, ext]);
     setMostrarModalExtintor(false);
-    alert('Extintor cadastrado com sucesso!');
+    setFeedback({ type: 'info', text: 'Extintor cadastrado com sucesso!' });
   };
 
   // =========================================================================
@@ -1220,7 +559,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
 
   const handleAbrirEdicaoDoc = (doc) => {
     if (isManipulador) {
-      alert('Manipuladores de alimentos possuem acesso de visualização, auditoria e download. Alterações de cadastro ou validade devem ser realizadas pela Nutricionista RT ou Gestor.');
+      setFeedback({ type: 'info', text: 'Manipuladores de alimentos possuem acesso de visualização, auditoria e download. Alterações de cadastro ou validade devem ser realizadas pela Nutricionista RT ou Gestor.' });
       return;
     }
     setDocEditando({
@@ -1248,7 +587,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
 
   const handleAdicionarRegistroPassado = () => {
     if (!novoRegistroPassado.ciclo || !novoRegistroPassado.dataValidade) {
-      alert('Informe o ciclo/ano e a data de validade do registro passado.');
+      setFeedback({ type: 'info', text: 'Informe o ciclo/ano e a data de validade do registro passado.' });
       return;
     }
 
@@ -1284,7 +623,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
   const handleSalvarNovoDocumento = (e) => {
     e.preventDefault();
     if (!novoDocumento.titulo || !novoDocumento.dataValidade) {
-      alert('Informe o título e a data de validade do documento.');
+      setFeedback({ type: 'info', text: 'Informe o título e a data de validade do documento.' });
       return;
     }
 

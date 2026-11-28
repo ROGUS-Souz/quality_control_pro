@@ -89,127 +89,164 @@ $$;
 
 -- Perfis de Usuário: Cada usuário só visualiza seu próprio perfil ou os perfis de sua loja se for Gestor/RT
 create policy "perfis_select_proprio_ou_mesma_loja" on public.perfis_usuarios
-for select using (
-  auth.uid() = id or (
+for select to authenticated using (
+  (select auth.uid()) = id or (
     restaurante_id = public.get_meu_restaurante_id() and 
     public.get_meu_role() in ('gestor', 'nutricionista')
   )
 );
 
 create policy "perfis_update_proprio" on public.perfis_usuarios
-for update using (auth.uid() = id)
+for update to authenticated using ((select auth.uid()) = id)
 with check (
-  auth.uid() = id and 
-  -- Impede auto-escalada de privilégios (role e restaurante_id não podem ser alterados pelo próprio usuário)
-  role = (select role from public.perfis_usuarios where id = auth.uid()) and
-  restaurante_id = (select restaurante_id from public.perfis_usuarios where id = auth.uid())
+  (select auth.uid()) = id and 
+  -- Impede auto-escalada de privilégios (role, restaurante_id e tenant_id são imutáveis pelo próprio usuário)
+  role is not distinct from (select p.role from public.perfis_usuarios p where p.id = (select auth.uid())) and
+  restaurante_id is not distinct from (select p.restaurante_id from public.perfis_usuarios p where p.id = (select auth.uid())) and
+  tenant_id is not distinct from (select p.tenant_id from public.perfis_usuarios p where p.id = (select auth.uid()))
 );
 
 -- Restaurantes: Apenas leitura da própria unidade homologada
 create policy "restaurantes_select_propria_unidade" on public.restaurantes
-for select using (
+for select to authenticated using (
   id = public.get_meu_restaurante_id()
 );
 
 -- Aferições de Temperatura (Frio e Quente): Leitura e Inserção isoladas por estabelecimento
 create policy "afericoes_select_mesma_unidade" on public.afericoes_equipamentos
-for select using (
-  auth.role() = 'authenticated' and restaurante_id = public.get_meu_restaurante_id()
+for select to authenticated using (
+  restaurante_id = public.get_meu_restaurante_id()
 );
 
 create policy "afericoes_insert_mesma_unidade" on public.afericoes_equipamentos
-for insert with check (
-  auth.role() = 'authenticated' and restaurante_id = public.get_meu_restaurante_id()
+for insert to authenticated with check (
+  restaurante_id = public.get_meu_restaurante_id()
 );
 
 -- Buffet de Distribuição: Isolamento multi-tenant
 create policy "buffet_select_mesma_unidade" on public.afericoes_buffet
-for select using (
-  auth.role() = 'authenticated' and restaurante_id = public.get_meu_restaurante_id()
+for select to authenticated using (
+  restaurante_id = public.get_meu_restaurante_id()
 );
 
 create policy "buffet_insert_mesma_unidade" on public.afericoes_buffet
-for insert with check (
-  auth.role() = 'authenticated' and restaurante_id = public.get_meu_restaurante_id()
+for insert to authenticated with check (
+  restaurante_id = public.get_meu_restaurante_id()
 );
 
--- Óleo de Fritura e MTR: Isolamento multi-tenant
+-- Óleo de Fritura, Parceiros e MTR: Isolamento multi-tenant
 create policy "oleo_select_mesma_unidade" on public.oleo_fritura
-for select using (
-  auth.role() = 'authenticated' and restaurante_id = public.get_meu_restaurante_id()
+for select to authenticated using (
+  restaurante_id = public.get_meu_restaurante_id()
 );
 
 create policy "oleo_insert_mesma_unidade" on public.oleo_fritura
-for insert with check (
-  auth.role() = 'authenticated' and restaurante_id = public.get_meu_restaurante_id()
+for insert to authenticated with check (
+  restaurante_id = public.get_meu_restaurante_id()
+);
+
+create policy "parceiros_oleo_select_mesma_unidade" on public.parceiros_coleta_oleo
+for select to authenticated using (
+  restaurante_id = public.get_meu_restaurante_id()
+);
+
+create policy "parceiros_oleo_mutate_gestao" on public.parceiros_coleta_oleo
+for all to authenticated using (
+  restaurante_id = public.get_meu_restaurante_id() and
+  public.get_meu_role() in ('gestor', 'nutricionista')
+)
+with check (
+  restaurante_id = public.get_meu_restaurante_id() and
+  public.get_meu_role() in ('gestor', 'nutricionista')
 );
 
 create policy "mtr_select_mesma_unidade" on public.mtr_coletas
-for select using (
-  auth.role() = 'authenticated' and restaurante_id = public.get_meu_restaurante_id()
+for select to authenticated using (
+  restaurante_id = public.get_meu_restaurante_id()
 );
 
 create policy "mtr_insert_mesma_unidade" on public.mtr_coletas
-for insert with check (
-  auth.role() = 'authenticated' and restaurante_id = public.get_meu_restaurante_id()
+for insert to authenticated with check (
+  restaurante_id = public.get_meu_restaurante_id()
 );
 
--- Estoque e Validades (FEFO): Leitura para todos da loja, mutação restrita a Gestor/Nutri
+-- Estoque, Validades (FEFO) e Requisições: Isolamento multi-tenant
 create policy "estoque_select_mesma_unidade" on public.insumos_estoque
-for select using (
-  auth.role() = 'authenticated' and restaurante_id = public.get_meu_restaurante_id()
+for select to authenticated using (
+  restaurante_id = public.get_meu_restaurante_id()
 );
 
 create policy "estoque_mutate_gestao" on public.insumos_estoque
-for all using (
-  auth.role() = 'authenticated' and 
+for all to authenticated using (
+  restaurante_id = public.get_meu_restaurante_id() and
+  public.get_meu_role() in ('gestor', 'nutricionista')
+)
+with check (
   restaurante_id = public.get_meu_restaurante_id() and
   public.get_meu_role() in ('gestor', 'nutricionista')
 );
 
 create policy "lotes_select_mesma_unidade" on public.lotes_validade
-for select using (
-  auth.role() = 'authenticated' and restaurante_id = public.get_meu_restaurante_id()
+for select to authenticated using (
+  restaurante_id = public.get_meu_restaurante_id()
 );
 
 create policy "lotes_insert_mesma_unidade" on public.lotes_validade
-for insert with check (
-  auth.role() = 'authenticated' and restaurante_id = public.get_meu_restaurante_id()
+for insert to authenticated with check (
+  restaurante_id = public.get_meu_restaurante_id()
+);
+
+create policy "requisicoes_select_mesma_unidade" on public.requisicoes_cozinha
+for select to authenticated using (
+  restaurante_id = public.get_meu_restaurante_id()
+);
+
+create policy "requisicoes_insert_mesma_unidade" on public.requisicoes_cozinha
+for insert to authenticated with check (
+  restaurante_id = public.get_meu_restaurante_id()
+);
+
+create policy "requisicoes_update_gestao" on public.requisicoes_cozinha
+for update to authenticated using (
+  restaurante_id = public.get_meu_restaurante_id() and
+  public.get_meu_role() in ('gestor', 'nutricionista')
+)
+with check (
+  restaurante_id = public.get_meu_restaurante_id() and
+  public.get_meu_role() in ('gestor', 'nutricionista')
 );
 
 -- Descartes e Perdas: Isolamento multi-tenant
 create policy "descartes_select_mesma_unidade" on public.descartes_perdas
-for select using (
-  auth.role() = 'authenticated' and restaurante_id = public.get_meu_restaurante_id()
+for select to authenticated using (
+  restaurante_id = public.get_meu_restaurante_id()
 );
 
 create policy "descartes_insert_mesma_unidade" on public.descartes_perdas
-for insert with check (
-  auth.role() = 'authenticated' and restaurante_id = public.get_meu_restaurante_id()
+for insert to authenticated with check (
+  restaurante_id = public.get_meu_restaurante_id()
 );
 
 -- Auditorias Sanitárias (Simulador VISA-RIO): Leitura pela loja, inserção restrita a Nutri/Gestor
 create policy "auditorias_select_mesma_unidade" on public.auditorias_sanitarias
-for select using (
-  auth.role() = 'authenticated' and restaurante_id = public.get_meu_restaurante_id()
+for select to authenticated using (
+  restaurante_id = public.get_meu_restaurante_id()
 );
 
 create policy "auditorias_insert_gestao" on public.auditorias_sanitarias
-for insert with check (
-  auth.role() = 'authenticated' and 
+for insert to authenticated with check (
   restaurante_id = public.get_meu_restaurante_id() and
   public.get_meu_role() in ('gestor', 'nutricionista')
 );
 
 -- Termos LGPD: Cada usuário acessa e grava seu próprio consentimento
 create policy "termos_lgpd_proprio" on public.termos_aceite_lgpd
-for all using (auth.uid() = user_id)
-with check (auth.uid() = user_id);
+for all to authenticated using ((select auth.uid()) = user_id)
+with check ((select auth.uid()) = user_id);
 
 -- Audit Logs: Apenas leitura para Gestor/RT e inserção via triggers do sistema
 create policy "audit_logs_select_gestao" on public.audit_logs
-for select using (
-  auth.role() = 'authenticated' and 
+for select to authenticated using (
   restaurante_id = public.get_meu_restaurante_id() and
   public.get_meu_role() in ('gestor', 'nutricionista')
 );
@@ -220,12 +257,13 @@ for select using (
 create or replace function public.forcar_timestamp_servidor()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   new.created_at := timezone('utc'::text, now());
   if tg_op = 'INSERT' and exists (
     select 1 from information_schema.columns 
-    where table_name = tg_table_name and column_name = 'data'
+    where table_schema = tg_table_schema and table_name = tg_table_name and column_name = 'data'
   ) then
     new.data := current_date;
   end if;
@@ -284,6 +322,7 @@ create or replace function public.gravar_trilha_auditoria()
 returns trigger
 language plpgsql
 security definer
+set search_path = ''
 as $$
 begin
   insert into public.audit_logs (
@@ -315,25 +354,38 @@ create or replace trigger trg_audit_descartes
 after update on public.descartes_perdas
 for each row execute function public.gravar_trilha_auditoria();
 
+create or replace trigger trg_proibir_mutacao_audit_logs
+before update or delete on public.audit_logs
+for each row execute function public.impedir_exclusao_sanitaria();
+
 -- 6. BLINDAGEM DO SUPABASE STORAGE (BUCKET 'evidencias-sanitarias')
--- Restrições: autenticado, prefixo de pasta com restaurante_id, max 5MB, somente imagens
 create policy "storage_upload_evidencias_seguro" on storage.objects
-for insert with check (
+for insert to authenticated with check (
   bucket_id = 'evidencias-sanitarias' and
-  auth.role() = 'authenticated' and
-  -- Validação estrita de extensão permitida
   (lower(storage.extension(name)) in ('webp', 'jpg', 'jpeg', 'png')) and
-  -- Isolamento de pasta: o primeiro segmento do path deve ser o restaurante_id do usuário autenticado
   (storage.foldername(name))[1] = public.get_meu_restaurante_id()::text
 );
 
 create policy "storage_select_evidencias_mesma_unidade" on storage.objects
-for select using (
+for select to authenticated using (
   bucket_id = 'evidencias-sanitarias' and
-  auth.role() = 'authenticated' and
   (storage.foldername(name))[1] = public.get_meu_restaurante_id()::text
 );
 
 -- Proibir expressamente remoção de evidências fotográficas anexadas a laudos
 create policy "storage_proibir_delete_evidencias" on storage.objects
-for delete using (false);
+for delete to authenticated using (false);
+
+-- 7. ÍNDICES DE PERFORMANCE MULTI-TENANT (RDC 216/04)
+create index if not exists idx_perfis_restaurante_id on public.perfis_usuarios (restaurante_id);
+create index if not exists idx_afericoes_equip_rest_data on public.afericoes_equipamentos (restaurante_id, data desc);
+create index if not exists idx_afericoes_buffet_rest_data on public.afericoes_buffet (restaurante_id, data desc);
+create index if not exists idx_oleo_fritura_rest_data on public.oleo_fritura (restaurante_id, data desc);
+create index if not exists idx_parceiros_oleo_rest_id on public.parceiros_coleta_oleo (restaurante_id);
+create index if not exists idx_mtr_coletas_rest_id on public.mtr_coletas (restaurante_id);
+create index if not exists idx_insumos_estoque_rest_id on public.insumos_estoque (restaurante_id);
+create index if not exists idx_lotes_validade_rest_insumo on public.lotes_validade (restaurante_id, insumo_id);
+create index if not exists idx_requisicoes_rest_id on public.requisicoes_cozinha (restaurante_id);
+create index if not exists idx_descartes_perdas_rest_data on public.descartes_perdas (restaurante_id, data desc);
+create index if not exists idx_auditorias_rest_id on public.auditorias_sanitarias (restaurante_id);
+create index if not exists idx_audit_logs_rest_created on public.audit_logs (restaurante_id, created_at desc);

@@ -882,7 +882,7 @@ export const BANCO_INSUMOS_REFERENCIA = [
     nutrientes100g: { kcal: 76, carboidratos: 13.6, acucaresTotais: 0.2, acucaresAdicionados: 0.0, proteinas: 4.8, gordurasTotais: 0.5, gordurasSaturadas: 0.1, gordurasTrans: 0.0, fibras: 8.5, sodio: 2 }
   },
   {
-    id: 'ins_farinha_trigo',
+    id: 'ins_farinha_trigo_especial',
     nome: 'Farinha de Trigo Especial Enriquecida',
     fonte: 'TACO / Estoque',
     codigoFonte: 'TACO-190',

@@ -10,8 +10,12 @@ import {
   Sparkles 
 } from 'lucide-react';
 import EvidenceUploader from '../components/EvidenceUploader';
+import { useAuth } from '../../../context/AuthContext';
 
 export default function HigienizacaoHortifrutiPage() {
+  const { user, activeRestaurant } = useAuth();
+  const restauranteId = activeRestaurant?.id || user?.restaurantId || null;
+  const [feedback, setFeedback] = useState(null);
   const [currentDate] = useState(new Date().toLocaleDateString('pt-BR', {
     weekday: 'long',
     year: 'numeric',
@@ -122,11 +126,10 @@ export default function HigienizacaoHortifrutiPage() {
 
   const handleSalvar = (e) => {
     e.preventDefault();
-    console.log("Higienização salva:", {
-      parametrosQuimicos: { principioAtivo, produtoComercial, tempoMinutos, diluicao },
-      alimentos
+    setFeedback({
+      type: 'success',
+      text: `Registro de sanitização de hortifrúti salvo (${alimentos.length} item(ns) com ${principioAtivo}).`
     });
-    alert("Registro de sanitização de hortifrúti salvo com sucesso!");
   };
 
   return (
@@ -167,7 +170,8 @@ export default function HigienizacaoHortifrutiPage() {
         </div>
       </div>
 
-      {/* Parâmetros da Solução Química Sanitizante */}
+      {/* Lista de Alimentos e Parâmetros Químicos dentro do Form */}
+      <form onSubmit={handleSalvar} className="space-y-4">
       <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-4">
         <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
           <Sparkles size={16} className="text-[#ff9d0a]" />
@@ -245,10 +249,9 @@ export default function HigienizacaoHortifrutiPage() {
         </div>
       </div>
 
-      {/* Lista de Alimentos */}
-      <form onSubmit={handleSalvar} className="space-y-4">
         {alimentos.map((alimento, index) => {
           const naoConforme = alimento.statusMedida === 'Não Conforme';
+          const pendente = alimento.statusMedida === 'Pendente' || !alimento.statusMedida;
 
           return (
             <div 
@@ -262,8 +265,14 @@ export default function HigienizacaoHortifrutiPage() {
                   {index + 1}
                 </span>
 
-                <span className={`badge-legal ${naoConforme ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'}`}>
-                  {naoConforme ? <><AlertTriangle size={12} /> Desvio</> : <><CheckCircle2 size={12} /> Conforme</>}
+                <span className={`badge-legal ${
+                  naoConforme
+                    ? 'bg-rose-100 text-rose-700'
+                    : pendente
+                      ? 'bg-slate-100 text-slate-600'
+                      : 'bg-emerald-100 text-emerald-800'
+                }`}>
+                  {naoConforme ? <><AlertTriangle size={12} /> Desvio</> : pendente ? <><Clock size={12} /> Pendente</> : <><CheckCircle2 size={12} /> Conforme</>}
                 </span>
               </div>
 
@@ -312,10 +321,12 @@ export default function HigienizacaoHortifrutiPage() {
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Status / Medida *</label>
                   <select 
-                    value={alimento.statusMedida}
+                    required
+                    value={alimento.statusMedida === 'Pendente' ? '' : alimento.statusMedida}
                     onChange={(e) => updateAlimento(index, 'statusMedida', e.target.value)}
                     className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white font-semibold outline-none cursor-pointer"
                   >
+                    <option value="">Selecione...</option>
                     <option value="Conforme">Conforme (Tempo & Diluição Ok)</option>
                     <option value="Não Conforme">Não Conforme (Desvio)</option>
                   </select>
@@ -354,13 +365,28 @@ export default function HigienizacaoHortifrutiPage() {
               <div className="pt-2 border-t border-slate-100">
                 <EvidenceUploader 
                   label="Registro Fotográfico da Cuba de Sanitização *"
-                  currentPreview={alimento.fotoRegistro?.previewUrl}
+                  currentPreview={alimento.fotoRegistro}
+                  restauranteId={restauranteId}
+                  categoria="hortifruti"
                   onImageSelected={(foto) => updateAlimento(index, 'fotoRegistro', foto)}
                 />
               </div>
             </div>
           );
         })}
+
+        {feedback && (
+          <div className={`p-3.5 rounded-xl border text-xs font-bold flex items-center justify-between ${
+            feedback.type === 'error'
+              ? 'bg-rose-50 border-rose-200 text-rose-800'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          }`}>
+            <span>{feedback.text}</span>
+            <button type="button" onClick={() => setFeedback(null)} className="text-xs underline ml-3 cursor-pointer">
+              Fechar
+            </button>
+          </div>
+        )}
 
         <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex justify-end">
           <button

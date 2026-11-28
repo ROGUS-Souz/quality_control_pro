@@ -32,16 +32,16 @@ export default function DashboardGestaoPage() {
   const listaUnidades = [activeRestaurant || { id: 'rest-1', name: 'Unidade Operacional (Matriz)' }];
 
   // Estados Financeiros Interativos do Gestor
-  const [faturamentoMensal, setFaturamentoMensal] = useState(285400.00);
-  const [faturamentoMeta, setFaturamentoMeta] = useState(300000.00);
-  const [custoInsumosTotal, setCustoInsumosTotal] = useState(89615.60);
-  const [custoPerdasMes, setCustoPerdasMes] = useState(3420.50);
+  const [faturamentoMensal, setFaturamentoMensal] = useState(0);
+  const [faturamentoMeta, setFaturamentoMeta] = useState(0);
+  const [custoInsumosTotal, setCustoInsumosTotal] = useState(0);
+  const [custoPerdasMes, setCustoPerdasMes] = useState(0);
   const [cmvMetaPercent, setCmvMetaPercent] = useState(30.0);
-  const [giroEstoqueDias, setGiroEstoqueDias] = useState(4.8);
+  const [giroEstoqueDias, setGiroEstoqueDias] = useState(0);
 
   const [mostrarModalFaturamento, setMostrarModalFaturamento] = useState(false);
   const [formFaturamento, setFormFaturamento] = useState({
-    faturamentoMensal: '285400',
+    faturamentoMensal: '0',
     faturamentoMeta: '300000',
     custoInsumosTotal: '89615.60',
     custoPerdasMes: '3420.50',
@@ -87,29 +87,13 @@ export default function DashboardGestaoPage() {
   };
 
   // Curva ABC de Insumos (Maior Impacto no CMV da Cozinha)
-  const curvaABCInsumos = [
-    { nome: 'Filé Mignon Bovino Peça', categoria: 'Carnes', custoMes: 18450.00, impactoCmv: '20.6%', fcAtual: 1.20, status: 'alerta_fc' },
-    { nome: 'Salmão Fresco Eviscerado', categoria: 'Pescados', custoMes: 14200.00, impactoCmv: '15.8%', fcAtual: 1.35, status: 'estavel' },
-    { nome: 'Camarão Cinza Limpo 50/60', categoria: 'Pescados', custoMes: 9800.00, impactoCmv: '10.9%', fcAtual: 1.10, status: 'estavel' },
-    { nome: 'Azeite de Oliva Extra Virgem', categoria: 'Mercearia', custoMes: 6450.00, impactoCmv: '7.2%', fcAtual: 1.00, status: 'alta_preco' },
-    { nome: 'Queijo Muçarela Barra', categoria: 'Laticínios', custoMes: 5890.00, impactoCmv: '6.6%', fcAtual: 1.00, status: 'estavel' },
-  ];
+  const curvaABCInsumos = [];
 
   // Composição do CMV por Categoria
-  const categoriasCMV = [
-    { categoria: 'Carnes e Proteínas Bovinas/Aves', valor: 34500.00, percent: 38.5, cor: 'bg-rose-500' },
-    { categoria: 'Pescados e Frutos do Mar', valor: 26800.00, percent: 29.9, cor: 'bg-blue-500' },
-    { categoria: 'Laticínios e Derivados', valor: 11200.00, percent: 12.5, cor: 'bg-amber-500' },
-    { categoria: 'Hortifrúti e Folhosos', valor: 8900.00, percent: 9.9, cor: 'bg-emerald-500' },
-    { categoria: 'Mercearia Seca, Molhos e Óleos', valor: 8215.60, percent: 9.2, cor: 'bg-indigo-500' },
-  ];
+  const categoriasCMV = [];
 
   // Comparativo de Unidades da Rede
-  const rankingUnidades = [
-    { id: 'rest-3', nome: 'Unidade 03 - Ipanema Gourmet', faturamento: 'R$ 112.000', cmv: 29.8, status: 'otimo', perdas: 'R$ 890', nota: 'A+' },
-    { id: 'rest-1', nome: 'Unidade 01 - Centro (Matriz)', faturamento: 'R$ 98.400', cmv: 31.4, status: 'atencao', perdas: 'R$ 1.250', nota: 'A' },
-    { id: 'rest-2', nome: 'Unidade 02 - Barra da Tijuca', faturamento: 'R$ 75.000', cmv: 33.8, status: 'critico', perdas: 'R$ 1.280', nota: 'B' },
-  ];
+  const rankingUnidades = [];
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-10">
@@ -157,7 +141,7 @@ export default function DashboardGestaoPage() {
                 onChange={(e) => setPeriodoFiltro(e.target.value)}
                 className="bg-transparent text-white text-xs font-bold focus:outline-none cursor-pointer"
               >
-                <option value="mes_atual" className="text-slate-900">Mês Atual (Outubro/2026)</option>
+                <option value="mes_atual" className="text-slate-900">Mês Atual</option>
                 <option value="ultimos_30" className="text-slate-900">Últimos 30 dias</option>
                 <option value="trimestre" className="text-slate-900">Último Trimestre</option>
               </select>
@@ -300,7 +284,13 @@ export default function DashboardGestaoPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {curvaABCInsumos.map((item, idx) => (
+                {curvaABCInsumos.length === 0 ? (
+                  <tr>
+                    <td colSpan="6" className="py-8 text-center text-slate-400 text-xs">
+                      Nenhum insumo cadastrado no estoque desta unidade ainda.
+                    </td>
+                  </tr>
+                ) : curvaABCInsumos.map((item, idx) => (
                   <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3 font-bold text-slate-800">
                       <div className="flex items-center gap-2">
@@ -358,7 +348,11 @@ export default function DashboardGestaoPage() {
             </p>
 
             <div className="space-y-3.5">
-              {categoriasCMV.map((cat, idx) => (
+              {categoriasCMV.length === 0 ? (
+                <div className="p-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                  Nenhuma movimentação de estoque registrada para compor o CMV por categoria.
+                </div>
+              ) : categoriasCMV.map((cat, idx) => (
                 <div key={idx} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-slate-700 truncate max-w-[180px]">{cat.categoria}</span>
@@ -381,7 +375,9 @@ export default function DashboardGestaoPage() {
           <div className="mt-5 p-3 rounded-xl bg-purple-50/70 border border-purple-200 text-xs text-purple-950 flex items-start gap-2">
             <Sparkles size={16} className="text-purple-600 shrink-0 mt-0.5" />
             <p className="text-[11px] leading-relaxed">
-              <strong>Insight de Gestão:</strong> Carnes e Pescados concentram <strong>68.4%</strong> dos gastos. Reduzir em 0.05 o Fator de Correção no porcionamento economiza aprox. <strong>R$ 2.450/mês</strong>.
+              <strong>Insight de Gestão:</strong> {categoriasCMV.length > 0
+                ? `A categoria líder (${categoriasCMV[0].categoria}) concentra ${categoriasCMV[0].percent}% do custo de insumos.`
+                : 'Cadastre insumos no estoque e lance o faturamento do mês para acompanhar a distribuição real de CMV.'}
             </p>
           </div>
         </div>

@@ -56,7 +56,10 @@ export default function AdminDashboardPage() {
   }
 
   const mg = telemetria?.metricasGlobais || {};
-  const piloto = tenants.find(t => t.is_piloto_gratuito) || tenants[0];
+  const piloto = tenants.find((t) => t.is_piloto_gratuito) || null;
+  const pilotoTelemetria = piloto
+    ? telemetria?.telemetriaPorTenant?.find((t) => t.tenantId === piloto.id)
+    : null;
 
   return (
     <div className="space-y-6">
@@ -67,10 +70,10 @@ export default function AdminDashboardPage() {
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                MVP Pilot Mode Ativo
+                Console Multi-Tenant
               </span>
               <span className="text-xs text-slate-400 font-mono">
-                Ambiente de Produção Sexta-Feira
+                Operação em Produção
               </span>
             </div>
             <h1 className="text-2xl font-black text-white tracking-tight">
@@ -189,7 +192,7 @@ export default function AdminDashboardPage() {
             </span>
           </div>
 
-          {piloto && (
+          {piloto ? (
             <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
                 <div>
@@ -198,26 +201,32 @@ export default function AdminDashboardPage() {
                 </div>
                 <div className="text-right">
                   <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-purple-500/10 text-purple-300 border border-purple-500/20">
-                    Plano Profissional
+                    {piloto.plano?.nome || 'Plano Ativo'}
                   </span>
-                  <div className="text-[10px] text-slate-400 mt-0.5">{piloto.lojas_contratadas} Lojas Conectadas</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">{piloto.lojas_contratadas || 1} Loja(s) Conectada(s)</div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3 text-xs">
+              <div className="grid grid-cols-3 gap-3 text-xs tabular-nums">
                 <div>
                   <span className="text-slate-400 text-[10px] block">Armazenamento</span>
-                  <span className="font-bold text-slate-200">{piloto.storage_usado_mb} MB / 15 GB</span>
+                  <span className="font-bold text-slate-200">
+                    {pilotoTelemetria?.storageUsadoMb ?? 0} MB / {Math.round((piloto.plano?.limite_storage_mb || 3072) / 1024)} GB
+                  </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 text-[10px] block">Checklists Gerados</span>
-                  <span className="font-bold text-slate-200">{piloto.registros_mes} registros</span>
+                  <span className="text-slate-400 text-[10px] block">Registros Criados</span>
+                  <span className="font-bold text-slate-200">{pilotoTelemetria?.registros ?? 0} registros</span>
                 </div>
                 <div>
                   <span className="text-slate-400 text-[10px] block">Status de Fatura</span>
                   <span className="font-bold text-emerald-400">Isento (R$ 0,00)</span>
                 </div>
               </div>
+            </div>
+          ) : (
+            <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-400">
+              Nenhum restaurante piloto gratuito cadastrado até o momento.
             </div>
           )}
 

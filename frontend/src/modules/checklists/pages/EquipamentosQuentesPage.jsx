@@ -10,12 +10,14 @@ import {
   Clock, 
   Plus, 
   Trash2,
-  Camera,
   Info,
   Ban,
   Check,
   ShieldAlert
 } from 'lucide-react';
+import { supabase } from '../../../services/supabase';
+import { useAuth } from '../../../context/AuthContext';
+import EvidenceUploader from '../components/EvidenceUploader';
 
 const LEGENDA_MEDIDAS = [
   { cod: '1', desc: '1 - Descartar' },
@@ -33,6 +35,10 @@ const calcularValidadeReposicao = (horaStr, tipoExposicao) => {
 };
 
 export default function EquipamentosQuentesPage() {
+  const { user, activeRestaurant } = useAuth();
+  const restauranteId = activeRestaurant?.id || user?.restaurantId || null;
+  const [salvando, setSalvando] = useState(false);
+  const [feedback, setFeedback] = useState(null);
   const [currentDate] = useState(new Date().toLocaleDateString('pt-BR', {
     weekday: 'long',
     year: 'numeric',
@@ -182,96 +188,167 @@ export default function EquipamentosQuentesPage() {
     const ultimoResponsavel = ultimasAfericoes.length > 0 ? ultimasAfericoes[ultimasAfericoes.length - 1].responsavel : '';
     const primeiraValidade = ultimasAfericoes.length > 0 ? ultimasAfericoes[0].validade : '';
 
-    alimento.afericoes.push({
+    const novaAfericao = {
       id: Date.now(),
       hora: proximaHora,
-      tempEquip: equip.tempEquipamento || (equip.tipoExposicao === 'quente' ? '65.0' : '4.0'),
+      tempEquip: equip.tempEquipamento || '',
       tempAlimento: '',
       validade: primeiraValidade,
       medidaCorretiva: '',
       responsavel: ultimoResponsavel,
       foto: null
-    });
+    };
 
-    setEquipamentos(updated);
+    setEquipamentos(prev => prev.map((eq, eIdx) =>
+      eIdx !== equipIndex
+        ? eq
+        : {
+            ...eq,
+            alimentos: eq.alimentos.map((al, aIdx) =>
+              aIdx !== alimIndex ? al : { ...al, afericoes: [...al.afericoes, novaAfericao] }
+            )
+          }
+    ));
   };
 
   // Remover a última aferição se adicionada por engano
   const removerUltimaAfericao = (equipIndex, alimIndex, afericaoIndex) => {
-    const updated = [...equipamentos];
-    const alimento = updated[equipIndex].alimentos[alimIndex];
-    if (alimento.afericoes.length <= 1) {
-      alert("Cada alimento deve ter no mínimo uma aferição registrada.");
+    const alimento = equipamentos[equipIndex]?.alimentos[alimIndex];
+    if (!alimento || alimento.afericoes.length <= 1) {
+      setFeedback({ type: 'error', text: 'Cada alimento deve ter no mínimo uma aferição registrada.' });
       return;
     }
-    alimento.afericoes = alimento.afericoes.filter((_, idx) => idx !== afericaoIndex);
-    setEquipamentos(updated);
+    setEquipamentos(prev => prev.map((eq, eIdx) =>
+      eIdx !== equipIndex
+        ? eq
+        : {
+            ...eq,
+            alimentos: eq.alimentos.map((al, aIdx) =>
+              aIdx !== alimIndex
+                ? al
+                : { ...al, afericoes: al.afericoes.filter((_, idx) => idx !== afericaoIndex) }
+            )
+          }
+    ));
   };
 
   const updateAfericao = (equipIndex, alimentoIndex, afericaoIndex, field, value) => {
-    const updated = [...equipamentos];
-    const equip = updated[equipIndex];
-    const alimento = equip.alimentos[alimentoIndex];
-    const item = alimento.afericoes[afericaoIndex];
-    item[field] = value;
+    setEquipamentos(prev => prev.map((eq, eIdx) => {
+      if (eIdx !== equipIndex) return eq;
+      return {
+        ...eq,
+        alimentos: eq.alimentos.map((al, aIdx) => {
+          if (aIdx !== alimentoIndex) return al;
+          return {
+            ...al,
+            afericoes: al.afericoes.map((af, afIdx) => {
+              if (afIdx !== afericaoIndex) return af;
+              const item = { ...af, [field]: value };
 
-    // Regras de Tempo x Temperatura (Portaria S/IVISA-RIO 002/2020 & RDC 216/04):
-    if (field === 'tempAlimento') {
-      const t = parseFloat(value);
-      if (!isNaN(t)) {
-        if (equip.tipoExposicao === 'quente') {
-          // Quente: se cair abaixo de 60°C, sugere Reaquecer (3) ou Descartar (1)
-          if (t < 60.0 && !item.medidaCorretiva) item.medidaCorretiva = '3';
-          else if (t >= 60.0 && item.medidaCorretiva === '3') item.medidaCorretiva = '';
-        } else {
-          // Frio: se passar de 10°C, sugere Repor (2) ou Descartar (1)
-          if (t > 10.0 && !item.medidaCorretiva) {
-            item.medidaCorretiva = '2';
-            item.validade = calcularValidadeReposicao(item.hora, equip.tipoExposicao);
-          } else if (t <= 10.0 && item.medidaCorretiva === '2') {
-            item.medidaCorretiva = '';
-          }
-        }
-      }
-    }
+              if (field === 'tempAlimento') {
+                const t = parseFloat(value);
+                if (!isNaN(t)) {
+                  if (eq.tipoExposicao === 'quente') {
+                    if (t < 60.0 && !item.medidaCorretiva) item.medidaCorretiva = '3';
+                    else if (t >= 60.0 && item.medidaCorretiva === '3') item.medidaCorretiva = '';
+                  } else {
+                    if (t > 10.0 && !item.medidaCorretiva) {
+                      item.medidaCorretiva = '2';
+                      item.validade = calcularValidadeReposicao(item.hora, eq.tipoExposicao);
+                    } else if (t <= 10.0 && item.medidaCorretiva === '2') {
+                      item.medidaCorretiva = '';
+                    }
+                  }
+                }
+              }
 
-    // Regra da Tarefa: Na rotina de exposição, quando for selecionada a reposição (2),
-    // a validade máxima (em horas) passa a ser 1 hora para quentes ou 2 horas para frios a partir do horário aferido.
-    if (field === 'medidaCorretiva' && value === '2') {
-      item.validade = calcularValidadeReposicao(item.hora, equip.tipoExposicao);
-    }
-    if (field === 'hora' && item.medidaCorretiva === '2') {
-      item.validade = calcularValidadeReposicao(value, equip.tipoExposicao);
-    }
-
-    setEquipamentos(updated);
+              if (field === 'medidaCorretiva' && value === '2') {
+                item.validade = calcularValidadeReposicao(item.hora, eq.tipoExposicao);
+              }
+              if (field === 'hora' && item.medidaCorretiva === '2') {
+                item.validade = calcularValidadeReposicao(value, eq.tipoExposicao);
+              }
+              return item;
+            })
+          };
+        })
+      };
+    }));
   };
 
   const updateNomeAlimento = (equipIndex, alimentoIndex, nome) => {
-    const updated = [...equipamentos];
-    updated[equipIndex].alimentos[alimentoIndex].nome = nome;
-    setEquipamentos(updated);
+    setEquipamentos(prev => prev.map((eq, eIdx) =>
+      eIdx !== equipIndex
+        ? eq
+        : {
+            ...eq,
+            alimentos: eq.alimentos.map((al, aIdx) => (aIdx !== alimentoIndex ? al : { ...al, nome }))
+          }
+    ));
   };
 
   const updateEquipHeader = (equipIndex, field, value) => {
-    const updated = [...equipamentos];
-    updated[equipIndex][field] = value;
-    if (field === 'tipoExposicao') {
-      updated[equipIndex].alimentos.forEach(alimento => {
-        alimento.afericoes.forEach(af => {
-          if (af.medidaCorretiva === '2') {
-            af.validade = calcularValidadeReposicao(af.hora, value);
-          }
-        });
-      });
-    }
-    setEquipamentos(updated);
+    setEquipamentos(prev => prev.map((eq, eIdx) => {
+      if (eIdx !== equipIndex) return eq;
+      const nextEq = { ...eq, [field]: value };
+      if (field === 'tipoExposicao') {
+        nextEq.alimentos = eq.alimentos.map(alimento => ({
+          ...alimento,
+          afericoes: alimento.afericoes.map(af =>
+            af.medidaCorretiva === '2'
+              ? { ...af, validade: calcularValidadeReposicao(af.hora, value) }
+              : af
+          )
+        }));
+      }
+      return nextEq;
+    }));
   };
 
-  const handleSalvar = (e) => {
+  const handleSalvar = async (e) => {
     e.preventDefault();
-    console.log("Planilha de Exposição de Alimentos salva:", { equipamentos });
-    alert("Planilha de Exposição de Alimentos salva com sucesso!");
+    setFeedback(null);
+    setSalvando(true);
+    try {
+      const hoje = new Date().toISOString().split('T')[0];
+      const rows = [];
+      equipamentos.forEach((eq) => {
+        eq.alimentos.forEach((al) => {
+          al.afericoes.forEach((af) => {
+            if (al.nome && af.tempAlimento !== '') {
+              rows.push({
+                restaurante_id: restauranteId,
+                data: hoje,
+                nome_equipamento: eq.nomeEquipamento,
+                tipo_exposicao: eq.tipoExposicao,
+                nome_alimento: al.nome,
+                hora_afericao: af.hora || null,
+                temp_alimento: parseFloat(af.tempAlimento),
+                validade_limite: af.validade || null,
+                medida_corretiva: af.medidaCorretiva || null,
+                responsavel: af.responsavel || user?.name || 'Operador'
+              });
+            }
+          });
+        });
+      });
+
+      if (rows.length === 0) {
+        setFeedback({ type: 'error', text: 'Preencha ao menos um alimento e sua temperatura antes de salvar.' });
+        setSalvando(false);
+        return;
+      }
+
+      if (restauranteId) {
+        const { error } = await supabase.from('afericoes_buffet').insert(rows);
+        if (error) throw error;
+      }
+      setFeedback({ type: 'success', text: `Planilha de Exposição salva com sucesso (${rows.length} aferição(ões) registradas).` });
+    } catch (err) {
+      setFeedback({ type: 'error', text: `Falha ao salvar no Supabase: ${err.message}` });
+    } finally {
+      setSalvando(false);
+    }
   };
 
   return (
@@ -620,9 +697,13 @@ export default function EquipamentosQuentesPage() {
                                     Temperatura do Alimento *
                                   </label>
                                   <span className={`text-[9px] font-black px-1.5 py-0.5 rounded ${
-                                    desvio ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'
+                                    af.tempAlimento === '' || isNaN(tempNum)
+                                      ? 'bg-slate-100 text-slate-600'
+                                      : desvio
+                                        ? 'bg-rose-100 text-rose-800'
+                                        : 'bg-emerald-100 text-emerald-800'
                                   }`}>
-                                    {desvio ? 'Não Conforme' : 'Conforme'}
+                                    {af.tempAlimento === '' || isNaN(tempNum) ? 'Pendente' : desvio ? 'Não Conforme' : 'Conforme'}
                                   </span>
                                 </div>
                                 <div className="relative">
@@ -711,36 +792,13 @@ export default function EquipamentosQuentesPage() {
 
                               {/* 5. EMBAIXO: FOTO DO TERMÔMETRO */}
                               <div className="pt-1.5 border-t border-slate-200">
-                                {af.foto ? (
-                                  <div className="flex items-center justify-between bg-emerald-50 p-2 rounded-lg border border-emerald-200 text-xs text-emerald-800 font-bold">
-                                    <span className="flex items-center gap-1">
-                                      <CheckCircle2 size={13} /> Foto OK
-                                    </span>
-                                    <button 
-                                      type="button" 
-                                      onClick={() => updateAfericao(equipIdx, alimIdx, afIdx, 'foto', null)}
-                                      className="text-rose-600 text-[10px] hover:underline cursor-pointer"
-                                    >
-                                      remover
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <label className="w-full flex items-center justify-center gap-1.5 p-2 bg-white hover:bg-amber-50 border border-dashed border-amber-300 text-[#b86e00] rounded-xl text-xs font-bold cursor-pointer transition-colors shadow-2xs">
-                                    <Camera size={13} /> Foto Termômetro
-                                    <input 
-                                      type="file" 
-                                      accept="image/*" 
-                                      capture="environment" 
-                                      className="hidden" 
-                                      onChange={(e) => {
-                                        const file = e.target.files?.[0];
-                                        if (file) {
-                                          updateAfericao(equipIdx, alimIdx, afIdx, 'foto', { name: file.name });
-                                        }
-                                      }} 
-                                    />
-                                  </label>
-                                )}
+                                <EvidenceUploader
+                                  label="Foto do Termômetro"
+                                  currentPreview={af.foto}
+                                  restauranteId={restauranteId}
+                                  categoria="buffet"
+                                  onImageSelected={(url) => updateAfericao(equipIdx, alimIdx, afIdx, 'foto', url)}
+                                />
                               </div>
                             </div>
                           );
@@ -777,6 +835,19 @@ export default function EquipamentosQuentesPage() {
           );
         })}
 
+        {feedback && (
+          <div className={`p-3.5 rounded-xl border text-xs font-bold flex items-center justify-between ${
+            feedback.type === 'error'
+              ? 'bg-rose-50 border-rose-200 text-rose-800'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          }`}>
+            <span>{feedback.text}</span>
+            <button type="button" onClick={() => setFeedback(null)} className="text-xs underline ml-3 cursor-pointer">
+              Fechar
+            </button>
+          </div>
+        )}
+
         {/* Rodapé e Botão de Salvar */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="space-y-1 text-xs text-slate-500">
@@ -792,10 +863,11 @@ export default function EquipamentosQuentesPage() {
 
           <button
             type="submit"
-            className="w-full sm:w-auto px-6 py-2.5 brand-gradient text-white font-bold rounded-xl text-xs shadow-2xs hover:opacity-95 transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
+            disabled={salvando}
+            className="w-full sm:w-auto px-6 py-2.5 brand-gradient text-white font-bold rounded-xl text-xs shadow-2xs hover:opacity-95 disabled:opacity-60 transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
           >
             <Save size={15} />
-            Salvar Registros de Exposição
+            {salvando ? 'Salvando...' : 'Salvar Registros de Exposição'}
           </button>
         </div>
       </form>

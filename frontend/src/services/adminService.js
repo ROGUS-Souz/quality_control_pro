@@ -54,47 +54,47 @@ export function validarCNPJ(cnpj) {
 }
 
 // ==============================================================================
-// DADOS BASE / FALLBACK DE PLANOS E SEEDS
+// DEFINIÇÃO ESTRUTURAL DE PLANOS SAAS (METADADOS DE UI / SCHEMA)
 // ==============================================================================
 export const PLANOS_SISTEMA = [
   {
     id: '10000000-0000-0000-0000-000000000001',
     nome: 'Plano Essencial',
     slug: 'essencial',
-    preco_mensal: 149.00,
-    preco_loja_adicional: 0.00,
+    preco_mensal: 149.0,
+    preco_loja_adicional: 0.0,
     minimo_lojas: 1,
     limite_lojas: 1,
     limite_operadores: 10,
     limite_rts: 1,
-    limite_storage_mb: 3072, // 3 GB
+    limite_storage_mb: 3072,
     modulos_inclusos: [
       'temperaturas_equipamentos',
       'oleo_fritura',
       'higienizacao_hortifruti',
       'documentacao',
-      'estoque_validade_recebimento'
+      'estoque_validade_recebimento',
     ],
     modulos_labels: [
       'Controle de Temperatura de Equipamentos (Quente/Frio)',
       'Controle e Troca de Óleo de Fritura',
       'Higienização e Cloração de Hortifrúti',
       'Documentação e Alvarás Sanitários (ANVISA)',
-      'Planilha de Validade e Recebimento de Estoque'
+      'Planilha de Validade e Recebimento de Estoque',
     ],
-    badgeColor: 'border-blue-500/30 text-blue-400 bg-blue-500/10'
+    badgeColor: 'border-blue-500/30 text-blue-400 bg-blue-500/10',
   },
   {
     id: '10000000-0000-0000-0000-000000000002',
     nome: 'Plano Profissional',
     slug: 'profissional',
-    preco_mensal: 299.00,
-    preco_loja_adicional: 0.00,
+    preco_mensal: 299.0,
+    preco_loja_adicional: 0.0,
     minimo_lojas: 1,
     limite_lojas: 2,
     limite_operadores: 30,
     limite_rts: 2,
-    limite_storage_mb: 15360, // 15 GB
+    limite_storage_mb: 15360,
     modulos_inclusos: [
       'temperaturas_equipamentos',
       'oleo_fritura',
@@ -103,7 +103,7 @@ export const PLANOS_SISTEMA = [
       'estoque_validade_recebimento',
       'rendimento_proteinas',
       'descartes_perdas',
-      'cmv_gestao'
+      'cmv_gestao',
     ],
     modulos_labels: [
       'Todas as rotinas do Plano Essencial (Equipamentos, Óleo e Hortifrúti)',
@@ -111,21 +111,21 @@ export const PLANOS_SISTEMA = [
       'Validade e Recebimento de Mercadorias',
       'Controle de Rendimento de Proteínas/Carnes',
       'Gestão de Descarte e Perdas',
-      'CMV e Rentabilidade de Gestão'
+      'CMV e Rentabilidade de Gestão',
     ],
-    badgeColor: 'border-amber-500/30 text-amber-400 bg-amber-500/10'
+    badgeColor: 'border-amber-500/30 text-amber-400 bg-amber-500/10',
   },
   {
     id: '10000000-0000-0000-0000-000000000003',
     nome: 'Plano Premium Enterprise',
     slug: 'premium',
-    preco_mensal: 599.00,
-    preco_loja_adicional: 50.00,
+    preco_mensal: 599.0,
+    preco_loja_adicional: 50.0,
     minimo_lojas: 5,
     limite_lojas: 999,
-    limite_operadores: 9999, // ilimitado
+    limite_operadores: 9999,
     limite_rts: 9999,
-    limite_storage_mb: 30720, // 30 GB
+    limite_storage_mb: 30720,
     modulos_inclusos: [
       'temperaturas_equipamentos',
       'oleo_fritura',
@@ -138,7 +138,7 @@ export const PLANOS_SISTEMA = [
       'fichas_tecnicas',
       'rotulagem_anvisa',
       'checklists_avancados',
-      'manual_boas_praticas_editavel'
+      'manual_boas_praticas_editavel',
     ],
     modulos_labels: [
       'Todas as rotinas sanitárias e financeiras do Plano Profissional',
@@ -148,559 +148,446 @@ export const PLANOS_SISTEMA = [
       'Fichas Técnicas Operacionais Completas',
       'Rotulagem ANVISA RDC 429/543',
       'Manual de Boas Práticas Editável',
-      'Simulador de Fiscalização Sanitária'
+      'Simulador de Fiscalização Sanitária',
     ],
-    badgeColor: 'border-purple-500/30 text-purple-400 bg-purple-500/10'
-  }
-];
-
-// Seed inicial em memória para fallback/modo offline resiliente
-const SEED_TENANTS = [
-  {
-    id: '22222222-2222-2222-2222-222222222222',
-    razao_social: 'Restaurante Piloto MVP Gastronomia Ltda',
-    nome_fantasia: 'Restaurante Parceiro Piloto (Amigo)',
-    cnpj: '33.123.456/0001-78',
-    inscricao_estadual: '87.654.321',
-    contato_nome: 'Marcos Oliveira (Piloto)',
-    contato_email: 'marcos.piloto@restaurante.com.br',
-    contato_telefone: '(21) 98765-4321',
-    cidade: 'Rio de Janeiro',
-    estado: 'RJ',
-    status: 'ativo',
-    plano_id: '10000000-0000-0000-0000-000000000002', // Profissional
-    lojas_contratadas: 2,
-    data_adesao: '2026-03-01T10:00:00Z',
-    trial_expira_em: null,
-    bloqueado_inadimplencia: false,
-    motivo_bloqueio: null,
-    is_piloto_gratuito: true,
-    total_lojas: 2,
-    total_usuarios: 5,
-    storage_usado_mb: 485,
-    requisicoes_mes: 3420,
-    registros_mes: 215
+    badgeColor: 'border-purple-500/30 text-purple-400 bg-purple-500/10',
   },
-  {
-    id: '33333333-3333-3333-3333-333333333333',
-    razao_social: 'Gourmet Ipanema Alimentos Eireli',
-    nome_fantasia: 'Bistrô & Trattoria Ipanema',
-    cnpj: '12.345.678/0001-90',
-    inscricao_estadual: '12.987.654',
-    contato_nome: 'Carlos Mendes',
-    contato_email: 'carlos.mendes@restaurante.com',
-    contato_telefone: '(21) 99123-4567',
-    cidade: 'Rio de Janeiro',
-    estado: 'RJ',
-    status: 'trial',
-    plano_id: '10000000-0000-0000-0000-000000000001', // Essencial
-    lojas_contratadas: 1,
-    data_adesao: '2026-03-10T09:00:00Z',
-    trial_expira_em: '2026-03-24T23:59:59Z',
-    bloqueado_inadimplencia: false,
-    motivo_bloqueio: null,
-    is_piloto_gratuito: false,
-    total_lojas: 1,
-    total_usuarios: 4,
-    storage_usado_mb: 210,
-    requisicoes_mes: 1890,
-    registros_mes: 140
-  }
 ];
 
-const SEED_FATURAS = [
-  {
-    id: 'fat-001',
-    tenant_id: '22222222-2222-2222-2222-222222222222',
-    numero_fatura: 'FAT-PILOTO-2026-01',
-    razao_social: 'Restaurante Piloto MVP Gastronomia Ltda',
-    valor_bruto: 299.00,
-    valor_desconto: 299.00,
-    valor_liquido: 0.00,
-    status: 'isento',
-    data_emissao: '2026-03-01',
-    data_vencimento: '2026-03-31',
-    data_pagamento: '2026-03-01T10:00:00Z',
-    metodo_pagamento: 'isento_piloto',
-    observacoes: 'Piloto Gratuito de Validação de Fluxo de Dados (MVP Amigo)'
-  },
-  {
-    id: 'fat-002',
-    tenant_id: '33333333-3333-3333-3333-333333333333',
-    numero_fatura: 'FAT-2026-003',
-    razao_social: 'Gourmet Ipanema Alimentos Eireli',
-    valor_bruto: 149.00,
-    valor_desconto: 0.00,
-    valor_liquido: 149.00,
-    status: 'em_aberto',
-    data_emissao: '2026-03-15',
-    data_vencimento: '2026-03-25',
-    data_pagamento: null,
-    metodo_pagamento: 'pix',
-    observacoes: 'Mensalidade Plano Essencial'
-  }
-];
-
-const SEED_AUDIT_LOGS = [
-  {
-    id: 'aud-001',
-    super_admin_email: 'rodrigoggusmao@gmail.com',
-    acao: 'CADASTRO_TENANT_PILOTO',
-    detalhes: {
-      tenant: 'Restaurante Piloto MVP Gastronomia Ltda',
-      cnpj: '33.123.456/0001-78',
-      plano: 'Profissional',
-      motivo: 'Início do Piloto Gratuito MVP para teste de fluxo de dados'
-    },
-    ip_origem: '189.120.45.10',
-    created_at: new Date(Date.now() - 86400000 * 2).toISOString()
-  },
-  {
-    id: 'aud-002',
-    super_admin_email: 'rodrigoggusmao@gmail.com',
-    acao: 'APLICACAO_ISENCAO_PILOTO',
-    detalhes: {
-      fatura: 'FAT-PILOTO-2026-01',
-      valor: 'R$ 299,00 -> R$ 0,00',
-      status: 'isento'
-    },
-    ip_origem: '189.120.45.10',
-    created_at: new Date(Date.now() - 86400000).toISOString()
-  }
-];
-
-// Armazenamento local para mutações no client (garante persistência mesmo com fallback)
-function getLocalItem(key, fallback) {
-  try {
-    const val = localStorage.getItem(`qc_admin_${key}`);
-    return val ? JSON.parse(val) : fallback;
-  } catch (e) {
-    return fallback;
-  }
-}
-
-function setLocalItem(key, val) {
-  try {
-    localStorage.setItem(`qc_admin_${key}`, JSON.stringify(val));
-  } catch (e) {
-    // ignore
-  }
+export function calcularValorPlano(plano, lojasContratadas = 1) {
+  if (!plano) return 0;
+  const base = Number(plano.preco_mensal || 0);
+  const minimo = Number(plano.minimo_lojas || 1);
+  const adicional = Number(plano.preco_loja_adicional || 0);
+  const extras = Math.max(0, Number(lojasContratadas || 1) - minimo);
+  return +(base + extras * adicional).toFixed(2);
 }
 
 // ==============================================================================
-// SERVIÇOS DO SUPER ADMIN
+// SERVIÇOS DO SUPER ADMIN (PERSISTÊNCIA REAL SUPABASE - FAIL FAST)
 // ==============================================================================
 export const adminService = {
-  /**
-   * Lista todos os tenants cadastrados
-   */
   async getTenants() {
-    try {
-      const { data, error } = await supabase
-        .from('tenants')
-        .select(`
-          *,
-          plano:planos(*)
-        `)
-        .order('created_at', { ascending: false });
+    const { data, error } = await supabase
+      .from('tenants')
+      .select(`
+        *,
+        plano:planos(*),
+        restaurantes(id, nome, cnpj, cidade)
+      `)
+      .order('created_at', { ascending: false });
 
-      if (!error && data && data.length > 0) {
-        return data;
-      }
-    } catch (e) {
-      console.warn('Fallback admin getTenants ativo:', e.message);
+    if (error) {
+      throw new Error(`Erro ao carregar empresas: ${error.message}`);
     }
 
-    // Fallback local enriquecido
-    const local = getLocalItem('tenants', SEED_TENANTS);
-    return local.map(t => {
-      const plano = PLANOS_SISTEMA.find(p => p.id === t.plano_id) || PLANOS_SISTEMA[0];
-      return { ...t, plano };
+    return (data || []).map((t) => {
+      const badge = PLANOS_SISTEMA.find((p) => p.slug === t.plano?.slug)?.badgeColor || '';
+      return {
+        ...t,
+        plano: t.plano ? { ...t.plano, badgeColor: badge } : null,
+      };
     });
   },
 
-  /**
-   * Cadastra uma nova empresa (Tenant/CNPJ)
-   */
   async createTenant(tenantData) {
     if (!validarCNPJ(tenantData.cnpj)) {
       throw new Error('CNPJ inválido. Digite um CNPJ oficial com dígitos verificadores corretos.');
     }
 
+    const planos = await this.getPlans();
+    const planoSelecionado = planos.find((p) => p.id === tenantData.plano_id) || planos[0];
+    const lojasContratadas = parseInt(tenantData.lojas_contratadas, 10) || planoSelecionado?.minimo_lojas || 1;
+
+    if (planoSelecionado && lojasContratadas < (planoSelecionado.minimo_lojas || 1)) {
+      throw new Error(
+        `O ${planoSelecionado.nome} exige no mínimo ${planoSelecionado.minimo_lojas} loja(s) contratada(s).`
+      );
+    }
+
+    if (planoSelecionado && lojasContratadas > (planoSelecionado.limite_lojas || 999)) {
+      throw new Error(
+        `O ${planoSelecionado.nome} suporta no máximo ${planoSelecionado.limite_lojas} loja(s).`
+      );
+    }
+
     const payload = {
-      id: crypto.randomUUID ? crypto.randomUUID() : `tenant-${Date.now()}`,
-      razao_social: tenantData.razao_social,
-      nome_fantasia: tenantData.nome_fantasia || tenantData.razao_social,
+      razao_social: (tenantData.razao_social || '').trim(),
+      nome_fantasia: (tenantData.nome_fantasia || tenantData.razao_social || '').trim(),
       cnpj: formatarCNPJ(tenantData.cnpj),
-      inscricao_estadual: tenantData.inscricao_estadual || '',
-      contato_nome: tenantData.contato_nome,
-      contato_email: tenantData.contato_email,
-      contato_telefone: tenantData.contato_telefone,
-      cidade: tenantData.cidade || 'Rio de Janeiro',
-      estado: tenantData.estado || 'RJ',
-      status: tenantData.status || 'trial',
-      plano_id: tenantData.plano_id || PLANOS_SISTEMA[0].id,
-      lojas_contratadas: parseInt(tenantData.lojas_contratadas, 10) || 1,
+      inscricao_estadual: tenantData.inscricao_estadual || null,
+      contato_nome: (tenantData.contato_nome || '').trim(),
+      contato_email: (tenantData.contato_email || '').trim().toLowerCase(),
+      contato_telefone: (tenantData.contato_telefone || '').trim(),
+      cidade: (tenantData.cidade || 'Rio de Janeiro').trim(),
+      estado: (tenantData.estado || 'RJ').trim().toUpperCase(),
+      status: tenantData.is_piloto_gratuito ? 'ativo' : tenantData.status || 'trial',
+      plano_id: planoSelecionado.id,
+      lojas_contratadas: lojasContratadas,
       is_piloto_gratuito: Boolean(tenantData.is_piloto_gratuito),
       bloqueado_inadimplencia: false,
-      trial_expira_em: tenantData.status === 'trial' ? new Date(Date.now() + 14 * 86400000).toISOString() : null,
-      data_adesao: new Date().toISOString(),
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      trial_expira_em:
+        !tenantData.is_piloto_gratuito && (tenantData.status || 'trial') === 'trial'
+          ? new Date(Date.now() + 14 * 86400000).toISOString()
+          : null,
     };
 
-    try {
-      const { data, error } = await supabase
-        .from('tenants')
-        .insert([payload])
-        .select()
-        .single();
-
-      if (!error && data) {
-        await this.logAdminAction('CRIAR_TENANT', { tenant: payload.nome_fantasia, cnpj: payload.cnpj }, data.id);
-        return data;
-      }
-    } catch (e) {
-      console.warn('Fallback admin createTenant:', e.message);
+    const { data, error } = await supabase.from('tenants').insert([payload]).select('*, plano:planos(*)').single();
+    if (error || !data) {
+      throw new Error(error?.message || 'Não foi possível cadastrar a empresa no banco de dados.');
     }
 
-    // Persistência local fallback
-    const tenants = getLocalItem('tenants', SEED_TENANTS);
-    const novo = {
-      ...payload,
-      total_lojas: payload.lojas_contratadas,
-      total_usuarios: 1,
-      storage_usado_mb: 5,
-      requisicoes_mes: 20,
-      registros_mes: 0
-    };
-    tenants.unshift(novo);
-    setLocalItem('tenants', tenants);
-    await this.logAdminAction('CRIAR_TENANT', { tenant: payload.nome_fantasia, cnpj: payload.cnpj }, payload.id);
-    return novo;
+    // Cria a unidade matriz inicial vinculada ao tenant
+    const { error: restErr } = await supabase.from('restaurantes').insert([
+      {
+        tenant_id: data.id,
+        nome: `${payload.nome_fantasia} - Matriz`,
+        cnpj: payload.cnpj,
+        cidade: `${payload.cidade} - ${payload.estado}`,
+      },
+    ]);
+
+    if (restErr) {
+      console.error('Aviso ao criar unidade matriz:', restErr.message);
+    }
+
+    // Se piloto gratuito MVP, registra fatura inicial isenta
+    if (payload.is_piloto_gratuito) {
+      const valorBruto = calcularValorPlano(planoSelecionado, lojasContratadas);
+      await supabase.from('faturas').insert([
+        {
+          tenant_id: data.id,
+          numero_fatura: `FAT-PILOTO-${Date.now().toString().slice(-6)}`,
+          valor_bruto: valorBruto,
+          valor_desconto: valorBruto,
+          valor_liquido: 0,
+          status: 'isento',
+          data_vencimento: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
+          data_pagamento: new Date().toISOString(),
+          metodo_pagamento: 'isento_piloto',
+          observacoes: 'Acesso Piloto MVP Gratuito',
+        },
+      ]);
+    }
+
+    await this.logAdminAction('CRIAR_TENANT', { tenant: payload.nome_fantasia, cnpj: payload.cnpj }, data.id);
+    return data;
   },
 
-  /**
-   * Atualiza dados de um Tenant existente
-   */
   async updateTenant(id, updates) {
-    try {
-      const { data, error } = await supabase
-        .from('tenants')
-        .update(updates)
-        .eq('id', id)
-        .select()
-        .single();
+    const { data, error } = await supabase
+      .from('tenants')
+      .update({ ...updates, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('*, plano:planos(*)')
+      .single();
 
-      if (!error && data) {
-        await this.logAdminAction('ATUALIZAR_TENANT', updates, id);
-        return data;
-      }
-    } catch (e) {
-      console.warn('Fallback admin updateTenant:', e.message);
+    if (error || !data) {
+      throw new Error(error?.message || 'Erro ao atualizar empresa.');
     }
 
-    const tenants = getLocalItem('tenants', SEED_TENANTS);
-    const idx = tenants.findIndex(t => t.id === id);
-    if (idx !== -1) {
-      tenants[idx] = { ...tenants[idx], ...updates, updated_at: new Date().toISOString() };
-      setLocalItem('tenants', tenants);
-      await this.logAdminAction('ATUALIZAR_TENANT', updates, id);
-      return tenants[idx];
-    }
-    throw new Error('Tenant não encontrado');
+    await this.logAdminAction('ATUALIZAR_TENANT', updates, id);
+    return data;
   },
 
-  /**
-   * Altera status do tenant ou bloqueia por inadimplência
-   */
   async toggleTenantStatus(id, newStatus, motivo = '') {
     const isBloqueado = newStatus === 'suspenso' || newStatus === 'cancelado';
     const updates = {
       status: newStatus,
       bloqueado_inadimplencia: isBloqueado,
-      motivo_bloqueio: isBloqueado ? (motivo || 'Suspensão aplicada pelo Super Admin') : null,
-      updated_at: new Date().toISOString()
+      motivo_bloqueio: isBloqueado ? motivo || 'Suspensão aplicada pelo Super Admin' : null,
     };
 
     return this.updateTenant(id, updates);
   },
 
-  /**
-   * Obtém os 3 Planos Oficiais do SaaS
-   */
   async getPlans() {
-    try {
-      const { data, error } = await supabase
-        .from('planos')
-        .select('*')
-        .order('preco_mensal', { ascending: true });
+    const { data, error } = await supabase
+      .from('planos')
+      .select('*')
+      .order('preco_mensal', { ascending: true });
 
-      if (!error && data && data.length > 0) {
-        return data.map(p => {
-          const base = PLANOS_SISTEMA.find(b => b.slug === p.slug) || {};
-          return { ...base, ...p };
-        });
-      }
-    } catch (e) {
-      console.warn('Fallback admin getPlans:', e.message);
+    if (error) {
+      throw new Error(`Erro ao carregar planos: ${error.message}`);
     }
-    return PLANOS_SISTEMA;
+
+    return (data || []).map((p) => {
+      const base = PLANOS_SISTEMA.find((b) => b.slug === p.slug) || {};
+      return { ...base, ...p };
+    });
   },
 
-  /**
-   * Gestão de Faturas
-   */
   async getInvoices(tenantId = null) {
-    try {
-      let query = supabase.from('faturas').select('*, tenant:tenants(nome_fantasia, razao_social, cnpj)').order('created_at', { ascending: false });
-      if (tenantId) query = query.eq('tenant_id', tenantId);
+    let query = supabase
+      .from('faturas')
+      .select('*, tenant:tenants(nome_fantasia, razao_social, cnpj)')
+      .order('created_at', { ascending: false });
 
-      const { data, error } = await query;
-      if (!error && data && data.length > 0) {
-        return data;
-      }
-    } catch (e) {
-      console.warn('Fallback admin getInvoices:', e.message);
+    if (tenantId) query = query.eq('tenant_id', tenantId);
+
+    const { data, error } = await query;
+    if (error) {
+      throw new Error(`Erro ao carregar faturas: ${error.message}`);
     }
 
-    const local = getLocalItem('faturas', SEED_FATURAS);
-    if (tenantId) return local.filter(f => f.tenant_id === tenantId);
-    return local;
+    return data || [];
   },
 
-  /**
-   * Criação de nova fatura
-   */
   async createInvoice(invoiceData) {
+    const bruto = parseFloat(invoiceData.valor_bruto);
+    const desconto = parseFloat(invoiceData.valor_desconto || 0);
+    if (isNaN(bruto) || bruto < 0) {
+      throw new Error('Informe um valor bruto válido para a fatura.');
+    }
+
     const payload = {
-      id: crypto.randomUUID ? crypto.randomUUID() : `fat-${Date.now()}`,
       tenant_id: invoiceData.tenant_id,
-      numero_fatura: invoiceData.numero_fatura || `FAT-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
-      valor_bruto: parseFloat(invoiceData.valor_bruto),
-      valor_desconto: parseFloat(invoiceData.valor_desconto || 0),
-      valor_liquido: Math.max(0, parseFloat(invoiceData.valor_bruto) - parseFloat(invoiceData.valor_desconto || 0)),
+      numero_fatura:
+        invoiceData.numero_fatura ||
+        `FAT-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`,
+      valor_bruto: bruto,
+      valor_desconto: Math.max(0, desconto),
+      valor_liquido: Math.max(0, +(bruto - desconto).toFixed(2)),
       status: invoiceData.status || 'em_aberto',
       data_emissao: invoiceData.data_emissao || new Date().toISOString().split('T')[0],
       data_vencimento: invoiceData.data_vencimento,
       data_pagamento: invoiceData.status === 'pago' ? new Date().toISOString() : null,
       metodo_pagamento: invoiceData.metodo_pagamento || 'pix',
       observacoes: invoiceData.observacoes || '',
-      created_at: new Date().toISOString()
     };
 
-    try {
-      const { data, error } = await supabase.from('faturas').insert([payload]).select().single();
-      if (!error && data) {
-        await this.logAdminAction('EMISSAO_FATURA', { fatura: payload.numero_fatura, valor: payload.valor_liquido }, payload.tenant_id);
-        return data;
-      }
-    } catch (e) {
-      console.warn('Fallback admin createInvoice:', e.message);
+    const { data, error } = await supabase
+      .from('faturas')
+      .insert([payload])
+      .select('*, tenant:tenants(nome_fantasia, razao_social, cnpj)')
+      .single();
+
+    if (error || !data) {
+      throw new Error(error?.message || 'Erro ao emitir fatura.');
     }
 
-    const faturas = getLocalItem('faturas', SEED_FATURAS);
-    faturas.unshift(payload);
-    setLocalItem('faturas', faturas);
-    await this.logAdminAction('EMISSAO_FATURA', { fatura: payload.numero_fatura, valor: payload.valor_liquido }, payload.tenant_id);
-    return payload;
+    await this.logAdminAction(
+      'EMISSAO_FATURA',
+      { fatura: payload.numero_fatura, valor: payload.valor_liquido },
+      payload.tenant_id
+    );
+    return data;
   },
 
-  /**
-   * Atualiza status da fatura
-   */
   async updateInvoiceStatus(id, newStatus, observacoes = '') {
     const updates = {
       status: newStatus,
-      data_pagamento: newStatus === 'pago' ? new Date().toISOString() : null
+      data_pagamento: newStatus === 'pago' ? new Date().toISOString() : null,
     };
     if (observacoes) updates.observacoes = observacoes;
 
-    try {
-      const { data, error } = await supabase.from('faturas').update(updates).eq('id', id).select().single();
-      if (!error && data) {
-        await this.logAdminAction('ATUALIZAR_STATUS_FATURA', { faturaId: id, status: newStatus });
-        return data;
-      }
-    } catch (e) {
-      console.warn('Fallback updateInvoiceStatus:', e.message);
+    const { data, error } = await supabase
+      .from('faturas')
+      .update(updates)
+      .eq('id', id)
+      .select('*, tenant:tenants(nome_fantasia, razao_social, cnpj)')
+      .single();
+
+    if (error || !data) {
+      throw new Error(error?.message || 'Erro ao atualizar status da fatura.');
     }
 
-    const faturas = getLocalItem('faturas', SEED_FATURAS);
-    const idx = faturas.findIndex(f => f.id === id);
-    if (idx !== -1) {
-      faturas[idx] = { ...faturas[idx], ...updates };
-      setLocalItem('faturas', faturas);
-      await this.logAdminAction('ATUALIZAR_STATUS_FATURA', { faturaId: id, status: newStatus });
-      return faturas[idx];
-    }
+    await this.logAdminAction('ATUALIZAR_STATUS_FATURA', { faturaId: id, status: newStatus }, data.tenant_id);
+    return data;
   },
 
   /**
-   * Provisionar Usuário Inicial ou Operador para um Tenant
+   * Provisiona usuário inicial para um Tenant via Supabase Auth + perfis_usuarios
    */
   async provisionUser(tenantId, userData) {
     const { email, password, name, role, restaurantId } = userData;
+    const cleanEmail = (email || '').trim().toLowerCase();
 
-    // 1. Tentar cadastro oficial via Supabase Auth caso esteja conectado
-    try {
-      const { data: authData, error: authErr } = await supabase.auth.signUp({
-        email,
-        password: password || 'Mudar@123',
-        options: {
-          data: {
-            name,
-            role,
-            tenant_id: tenantId,
-            restaurante_id: restaurantId
-          }
-        }
-      });
-
-      if (!authErr && authData?.user) {
-        // Criar perfil em perfis_usuarios
-        await supabase.from('perfis_usuarios').upsert({
-          id: authData.user.id,
-          nome: name,
-          email,
-          role,
-          restaurante_id: restaurantId || null,
-          tenant_id: tenantId,
-          ativo: true
-        });
-
-        await this.logAdminAction('PROVISIONAR_USUARIO', { email, role, tenantId });
-        return { success: true, user: authData.user };
-      }
-    } catch (e) {
-      console.warn('Fallback provisionUser:', e.message);
+    if (!cleanEmail || !name?.trim()) {
+      throw new Error('Nome completo e e-mail são obrigatórios.');
+    }
+    if (!password || password.length < 8) {
+      throw new Error('A senha provisória deve ter no mínimo 8 caracteres.');
     }
 
-    // Fallback local
-    const novoUsuario = {
-      id: crypto.randomUUID ? crypto.randomUUID() : `usr-${Date.now()}`,
-      nome: name,
-      email,
-      role,
+    // Descobre a unidade do tenant se restaurantId não veio preenchido
+    let resolvedRestaurantId = restaurantId;
+    if (!resolvedRestaurantId) {
+      const { data: restList, error: restErr } = await supabase
+        .from('restaurantes')
+        .select('id')
+        .eq('tenant_id', tenantId)
+        .limit(1);
+
+      if (restErr || !restList || restList.length === 0) {
+        throw new Error('Nenhuma unidade encontrada para vincular este usuário.');
+      }
+      resolvedRestaurantId = restList[0].id;
+    }
+
+    const { data: authData, error: authErr } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password,
+      options: {
+        data: { name: name.trim() },
+      },
+    });
+
+    if (authErr || !authData?.user) {
+      throw new Error(authErr?.message || 'Falha ao criar conta no Supabase Auth.');
+    }
+
+    const { error: perfilErr } = await supabase.from('perfis_usuarios').upsert({
+      id: authData.user.id,
+      nome: name.trim(),
+      email: cleanEmail,
+      role: role || 'gestor',
+      restaurante_id: resolvedRestaurantId,
       tenant_id: tenantId,
-      restaurante_id: restaurantId,
-      ativo: true,
-      created_at: new Date().toISOString()
-    };
+    });
 
-    const usuarios = getLocalItem('tenant_users', []);
-    usuarios.push(novoUsuario);
-    setLocalItem('tenant_users', usuarios);
+    if (perfilErr) {
+      throw new Error(`Conta criada no Auth, mas falhou ao gravar perfil operacional: ${perfilErr.message}`);
+    }
 
-    await this.logAdminAction('PROVISIONAR_USUARIO', { email, role, tenantId });
-    return { success: true, user: novoUsuario };
+    await this.logAdminAction('PROVISIONAR_USUARIO', { email: cleanEmail, role, tenantId }, tenantId);
+    return { success: true, user: authData.user };
   },
 
   /**
    * Telemetria Volumétrica e de Tráfego orientada à Privacidade (LGPD)
-   * ESTA FUNÇÃO NUNCA LÊ CONTEÚDO OPERACIONAL (Checklists, fotos, receitas).
-   * Retorna puramente contadores de requisições, bytes trafegados e megabytes de storage.
+   * Consulta exclusivamente public.tenant_usage_metrics e metadados comerciais.
    */
   async getTelemetry(tenantId = null) {
-    const tenants = await this.getTenants();
-    const targetTenants = tenantId ? tenants.filter(t => t.id === tenantId) : tenants;
+    const { data: tenantsData, error: tenantsErr } = await supabase
+      .from('tenants')
+      .select('id, nome_fantasia, cnpj, status, plano_id, lojas_contratadas, bloqueado_inadimplencia, plano:planos(nome, slug, limite_storage_mb)');
 
-    const totalStorageMb = targetTenants.reduce((acc, t) => acc + (t.storage_usado_mb || 320), 0);
-    const totalRequests = targetTenants.reduce((acc, t) => acc + (t.requisicoes_mes || 2400), 0);
-    const totalRegistros = targetTenants.reduce((acc, t) => acc + (t.registros_mes || 180), 0);
-    const totalLojas = targetTenants.reduce((acc, t) => acc + (t.lojas_contratadas || 1), 0);
+    if (tenantsErr) {
+      throw new Error(`Erro ao carregar tenants para telemetria: ${tenantsErr.message}`);
+    }
 
-    // Série temporal agregada dos últimos 7 dias (volumétrica sem conteúdo)
-    const ultimos7Dias = Array.from({ length: 7 }).map((_, i) => {
-      const d = new Date();
-      d.setDate(d.getDate() - (6 - i));
-      const diaFormatado = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-      return {
-        data: diaFormatado,
-        requisicoes: Math.floor(150 + Math.random() * 280),
-        registrosCriados: Math.floor(15 + Math.random() * 35),
-        storageMb: Math.round(totalStorageMb * (0.85 + (i * 0.025)))
-      };
+    let metricsQuery = supabase
+      .from('tenant_usage_metrics')
+      .select('*')
+      .order('periodo', { ascending: true });
+
+    if (tenantId) metricsQuery = metricsQuery.eq('tenant_id', tenantId);
+
+    const { data: metricsData, error: metricsErr } = await metricsQuery;
+    if (metricsErr) {
+      throw new Error(`Erro ao carregar métricas volumétricas: ${metricsErr.message}`);
+    }
+
+    const tenants = tenantsData || [];
+    const metrics = metricsData || [];
+    const targetTenants = tenantId ? tenants.filter((t) => t.id === tenantId) : tenants;
+
+    // Agrupa métricas reais por tenant
+    const metricasPorTenantMap = {};
+    metrics.forEach((m) => {
+      if (!metricasPorTenantMap[m.tenant_id]) {
+        metricasPorTenantMap[m.tenant_id] = {
+          storageBytes: 0,
+          requests: 0,
+          registros: 0,
+        };
+      }
+      metricasPorTenantMap[m.tenant_id].storageBytes = Math.max(
+        metricasPorTenantMap[m.tenant_id].storageBytes,
+        Number(m.storage_used_bytes || 0)
+      );
+      metricasPorTenantMap[m.tenant_id].requests += Number(m.api_requests_count || 0);
+      metricasPorTenantMap[m.tenant_id].registros += Number(m.records_created_count || 0);
     });
 
-    return {
-      metricasGlobais: {
-        totalTenants: tenants.length,
-        tenantsAtivos: tenants.filter(t => t.status === 'ativo').length,
-        tenantsTrial: tenants.filter(t => t.status === 'trial').length,
-        tenantsSuspensos: tenants.filter(t => t.status === 'suspenso' || t.bloqueado_inadimplencia).length,
-        totalLojas,
-        totalStorageMb,
-        totalStorageGb: (totalStorageMb / 1024).toFixed(2),
-        totalRequests,
-        totalRegistros
-      },
-      distribuicaoPlanos: {
-        essencial: tenants.filter(t => t.plano?.slug === 'essencial' || t.plano_id === PLANOS_SISTEMA[0].id).length,
-        profissional: tenants.filter(t => t.plano?.slug === 'profissional' || t.plano_id === PLANOS_SISTEMA[1].id).length,
-        premium: tenants.filter(t => t.plano?.slug === 'premium' || t.plano_id === PLANOS_SISTEMA[2].id).length
-      },
-      serieTemporal: ultimos7Dias,
-      telemetriaPorTenant: targetTenants.map(t => ({
+    const telemetriaPorTenant = targetTenants.map((t) => {
+      const m = metricasPorTenantMap[t.id] || { storageBytes: 0, requests: 0, registros: 0 };
+      const storageUsadoMb = Math.round(m.storageBytes / (1024 * 1024));
+      const limiteMb = t.plano?.limite_storage_mb || 3072;
+      return {
         tenantId: t.id,
         nome: t.nome_fantasia,
         cnpj: t.cnpj,
         status: t.status,
         plano: t.plano?.nome || 'Plano Essencial',
-        storageUsadoMb: t.storage_usado_mb || 320,
-        storageLimiteMb: t.plano?.limite_storage_mb || 3072,
-        percentualStorage: Math.min(100, Math.round(((t.storage_usado_mb || 320) / (t.plano?.limite_storage_mb || 3072)) * 100)),
-        requisicoes: t.requisicoes_mes || 2400,
-        registros: t.registros_mes || 180
-      }))
+        storageUsadoMb,
+        storageLimiteMb: limiteMb,
+        percentualStorage: Math.min(100, Math.round((storageUsadoMb / limiteMb) * 100)),
+        requisicoes: m.requests,
+        registros: m.registros,
+      };
+    });
+
+    const totalStorageMb = telemetriaPorTenant.reduce((acc, t) => acc + t.storageUsadoMb, 0);
+    const totalRequests = telemetriaPorTenant.reduce((acc, t) => acc + t.requisicoes, 0);
+    const totalRegistros = telemetriaPorTenant.reduce((acc, t) => acc + t.registros, 0);
+    const totalLojas = targetTenants.reduce((acc, t) => acc + (t.lojas_contratadas || 1), 0);
+
+    // Série temporal agregada real por período
+    const porDataMap = {};
+    metrics.forEach((m) => {
+      const key = m.periodo;
+      if (!porDataMap[key]) {
+        porDataMap[key] = { data: key, requisicoes: 0, registrosCriados: 0, storageMb: 0 };
+      }
+      porDataMap[key].requisicoes += Number(m.api_requests_count || 0);
+      porDataMap[key].registrosCriados += Number(m.records_created_count || 0);
+      porDataMap[key].storageMb += Math.round(Number(m.storage_used_bytes || 0) / (1024 * 1024));
+    });
+
+    return {
+      metricasGlobais: {
+        totalTenants: tenants.length,
+        tenantsAtivos: tenants.filter((t) => t.status === 'ativo').length,
+        tenantsTrial: tenants.filter((t) => t.status === 'trial').length,
+        tenantsSuspensos: tenants.filter((t) => t.status === 'suspenso' || t.bloqueado_inadimplencia).length,
+        totalLojas,
+        totalStorageMb,
+        totalStorageGb: (totalStorageMb / 1024).toFixed(2),
+        totalRequests,
+        totalRegistros,
+      },
+      distribuicaoPlanos: {
+        essencial: tenants.filter((t) => t.plano?.slug === 'essencial' || t.plano_id === PLANOS_SISTEMA[0].id).length,
+        profissional: tenants.filter((t) => t.plano?.slug === 'profissional' || t.plano_id === PLANOS_SISTEMA[1].id).length,
+        premium: tenants.filter((t) => t.plano?.slug === 'premium' || t.plano_id === PLANOS_SISTEMA[2].id).length,
+      },
+      serieTemporal: Object.values(porDataMap).slice(-7),
+      telemetriaPorTenant,
     };
   },
 
-  /**
-   * Logs de Auditoria do Super Admin
-   */
   async getAuditLogs() {
-    try {
-      const { data, error } = await supabase
-        .from('admin_audit_logs')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(50);
+    const { data, error } = await supabase
+      .from('admin_audit_logs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(50);
 
-      if (!error && data && data.length > 0) {
-        return data;
-      }
-    } catch (e) {
-      console.warn('Fallback admin getAuditLogs:', e.message);
+    if (error) {
+      throw new Error(`Erro ao carregar trilha de auditoria: ${error.message}`);
     }
-
-    return getLocalItem('audit_logs', SEED_AUDIT_LOGS);
+    return data || [];
   },
 
-  /**
-   * Registra uma ação administrativa no log imutável
-   */
   async logAdminAction(acao, detalhes = {}, tenantId = null) {
+    const { data: userData } = await supabase.auth.getUser();
+    const adminUser = userData?.user;
+
     const logItem = {
-      id: crypto.randomUUID ? crypto.randomUUID() : `log-${Date.now()}`,
-      super_admin_email: 'rodrigoggusmao@gmail.com',
+      super_admin_id: adminUser?.id || null,
+      super_admin_email: adminUser?.email || 'sistema@qualitycontrolpro',
       tenant_id: tenantId,
       acao,
       detalhes,
-      ip_origem: '189.120.45.10',
-      created_at: new Date().toISOString()
     };
 
-    try {
-      await supabase.from('admin_audit_logs').insert([logItem]);
-    } catch (e) {
-      // ignore
+    const { error } = await supabase.from('admin_audit_logs').insert([logItem]);
+    if (error) {
+      console.warn('Falha ao gravar log administrativo:', error.message);
     }
-
-    const logs = getLocalItem('audit_logs', SEED_AUDIT_LOGS);
-    logs.unshift(logItem);
-    setLocalItem('audit_logs', logs.slice(0, 100));
-  }
+  },
 };
 
 export default adminService;

@@ -1,7 +1,7 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { supabase } from '../services/supabase';
 
-const AuthContext = createContext({});
+const AuthContext = createContext(null);
 
 // Permissões e Metadados dos Perfis Oficiais do Sistema (RBAC)
 export const METADADOS_PERFIS = {
@@ -18,8 +18,8 @@ export const METADADOS_PERFIS = {
       gerenciarDocumentos: false,
       preencherChecklist: false,
       multiLoja: true,
-      isSuperAdmin: true
-    }
+      isSuperAdmin: true,
+    },
   },
   gestor: {
     role: 'gestor',
@@ -34,8 +34,8 @@ export const METADADOS_PERFIS = {
       gerenciarDocumentos: true,
       preencherChecklist: true,
       multiLoja: true,
-      isSuperAdmin: false
-    }
+      isSuperAdmin: false,
+    },
   },
   nutricionista: {
     role: 'nutricionista',
@@ -50,8 +50,8 @@ export const METADADOS_PERFIS = {
       gerenciarDocumentos: true,
       preencherChecklist: true,
       multiLoja: true,
-      isSuperAdmin: false
-    }
+      isSuperAdmin: false,
+    },
   },
   manipulador: {
     role: 'manipulador',
@@ -66,9 +66,9 @@ export const METADADOS_PERFIS = {
       gerenciarDocumentos: false,
       preencherChecklist: true,
       multiLoja: false,
-      isSuperAdmin: false
-    }
-  }
+      isSuperAdmin: false,
+    },
+  },
 };
 
 export function AuthProvider({ children }) {
@@ -76,209 +76,260 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [roleAtiva, setRoleAtiva] = useState(null);
   const [activeRestaurant, setActiveRestaurant] = useState(null);
+  const [modulosInclusos, setModulosInclusos] = useState([]);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [carregandoAuth, setCarregandoAuth] = useState(true);
   const [authError, setAuthError] = useState(null);
 
+  const limparEstadoSessao = useCallback(() => {
+    setSession(null);
+    setUser(null);
+    setRoleAtiva(null);
+    setActiveRestaurant(null);
+    setModulosInclusos([]);
+    localStorage.removeItem('qc_super_admin');
+    localStorage.removeItem('qc_role_ativa');
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    localStorage.removeItem('qc_active_rest');
+  }, []);
+
   /**
-   * Carrega o perfil real do usuário e a unidade vinculada no Supabase
+   * Carrega o perfil real do usuário autenticado via Supabase (fail-closed)
    */
-  const carregarPerfilUsuario = async (userId, userEmail) => {
-    try {
-      // 1. Caso especial: Super Admin
-      if (userEmail === 'rodrigoggusmao@gmail.com') {
-        const adminUser = {
-          id: userId || '00000000-0000-0000-0000-000000000000',
-          name: 'Rodrigo Gusmão',
-          email: 'rodrigoggusmao@gmail.com',
-          role: 'super_admin',
-          restaurantId: null,
-          restaurantName: 'Console Master Multi-Tenant',
-          ...METADADOS_PERFIS.super_admin
-        };
-        setUser(adminUser);
-        setRoleAtiva('super_admin');
-        setActiveRestaurant({ id: 'master', name: 'Console Master Multi-Tenant' });
-        return adminUser;
+  const carregarPerfilUsuario = useCallback(
+    async (authUser) => {
+      if (!authUser?.id) {
+        limparEstadoSessao();
+        return null;
       }
 
-      // 2. Buscar perfil na tabela perfis_usuarios
-      const { data: perfil, error: perfilErr } = await supabase
-        .from('perfis_usuarios')
-        .select(`
-          *,
-          restaurante:restaurantes(*)
-        `)
-        .eq('id', userId)
-        .single();
+      try {
+        const { data: perfil, error: perfilErr } = await supabase
+          .from('perfis_usuarios')
+          .select(
+            `
+            *,
+            restaurante:restaurantes(
+              *,
+              tenant:tenants(
+                *,
+                plano:planos(*)
+              )
+            )
+          `
+          )
+          .eq('id', authUser.id)
+          .maybeSingle();
 
-      if (!perfilErr && perfil) {
-        const role = perfil.role || 'manipulador';
-        const meta = METADADOS_PERFIS[role] || METADADOS_PERFIS.manipulador;
-        const rest = perfil.restaurante || {
-          id: perfil.restaurante_id || 'rest-piloto',
-          name: 'Restaurante Parceiro (Piloto MVP)'
+        // Fallback seguro APENAS se app_metadata (assinado pelo servidor) indicar super_admin
+        if ((!perfil || perfilErr) && authUser.app_metadata?.role === 'super_admin') {
+          const adminUser = {
+            id: authUser.id,
+            name: authUser.user_metadata?.name || authUser.email?.split('@')[0] || 'Super Admin',
+            email: authUser.email,
+            restaurantId: null,
+            restaurantName: 'Console Master Multi-Tenant',
+            tenantId: null,
+            ...METADADOS_PERFIS.super_admin,
+          };
+          setUser(adminUser);
+          setRoleAtiva('super_admin');
+          setActiveRestaurant(null);
+          setModulosInclusos([]);
+          return adminUser;
+        }
+
+        if (perfilErr || !perfil) {
+          setAuthError('Perfil operacional não provisionado para esta conta.');
+          await supabase.auth.signOut().catch(() => {});
+          limparEstadoSessao();
+          return null;
+        }
+
+        const role = METADADOS_PERFIS[perfil.role] ? perfil.role : 'manipulador';
+        const meta = METADADOS_PERFIS[role];
+
+        if (role === 'super_admin') {
+          const adminUser = {
+            id: perfil.id,
+            name: perfil.nome || authUser.email?.split('@')[0] || 'Super Admin',
+            email: perfil.email || authUser.email,
+            restaurantId: null,
+            restaurantName: 'Console Master Multi-Tenant',
+            tenantId: null,
+            ...meta,
+          };
+          setUser(adminUser);
+          setRoleAtiva('super_admin');
+          setActiveRestaurant(null);
+          setModulosInclusos([]);
+          return adminUser;
+        }
+
+        const restRaw = perfil.restaurante;
+        const tenant = restRaw?.tenant || null;
+
+        if (
+          tenant &&
+          (tenant.bloqueado_inadimplencia || tenant.status === 'suspenso' || tenant.status === 'cancelado')
+        ) {
+          setAuthError('Acesso suspenso para esta unidade. Entre em contato com o suporte administrativo.');
+          await supabase.auth.signOut().catch(() => {});
+          limparEstadoSessao();
+          return null;
+        }
+
+        if (!restRaw?.id) {
+          setAuthError('Nenhuma unidade operacional vinculada a este usuário.');
+          await supabase.auth.signOut().catch(() => {});
+          limparEstadoSessao();
+          return null;
+        }
+
+        const restNormalized = {
+          ...restRaw,
+          id: restRaw.id,
+          name: restRaw.name || restRaw.nome || restRaw.nome_fantasia || 'Unidade Operacional',
+          cnpj: restRaw.cnpj || tenant?.cnpj || '',
         };
+
+        const modulosPlano = Array.isArray(tenant?.plano?.modulos_inclusos)
+          ? tenant.plano.modulos_inclusos
+          : [];
 
         const usuarioCarregado = {
           id: perfil.id,
-          name: perfil.nome || perfil.name || userEmail.split('@')[0],
-          email: perfil.email || userEmail,
-          role,
-          restaurantId: rest.id,
-          restaurantName: rest.name || rest.nome_fantasia,
-          tenantId: perfil.tenant_id,
-          ...meta
+          name: perfil.nome || authUser.email?.split('@')[0] || 'Operador',
+          email: perfil.email || authUser.email,
+          restaurantId: restNormalized.id,
+          restaurantName: restNormalized.name,
+          tenantId: perfil.tenant_id || restRaw.tenant_id || null,
+          planoSlug: tenant?.plano?.slug || null,
+          planoNome: tenant?.plano?.nome || null,
+          ...meta,
         };
 
         setUser(usuarioCarregado);
         setRoleAtiva(role);
-        setActiveRestaurant(rest);
-        localStorage.setItem('qc_role_ativa', role);
+        setActiveRestaurant(restNormalized);
+        setModulosInclusos(modulosPlano);
+        setAuthError(null);
         return usuarioCarregado;
+      } catch (e) {
+        console.error('Erro ao carregar perfil autenticado:', e.message);
+        setAuthError('Falha ao validar permissões da conta no servidor.');
+        await supabase.auth.signOut().catch(() => {});
+        limparEstadoSessao();
+        return null;
       }
-    } catch (e) {
-      console.warn('Erro ao carregar perfil do banco:', e.message);
-    }
+    },
+    [limparEstadoSessao]
+  );
 
-    // Se não encontrou no banco mas tem sessão Supabase Auth válida
-    if (userEmail) {
-      const defaultUser = {
-        id: userId,
-        name: userEmail.split('@')[0],
-        email: userEmail,
-        role: 'gestor',
-        restaurantId: 'rest-piloto',
-        restaurantName: 'Restaurante Parceiro (Piloto)',
-        ...METADADOS_PERFIS.gestor
-      };
-      setUser(defaultUser);
-      setRoleAtiva('gestor');
-      setActiveRestaurant({ id: 'rest-piloto', name: 'Restaurante Parceiro (Piloto)' });
-      return defaultUser;
-    }
-
-    return null;
-  };
-
-  // Inicialização de Sessão
+  // Inicialização e listener de sessão real Supabase Auth
   useEffect(() => {
+    let active = true;
+
     async function inicializarSessao() {
       setCarregandoAuth(true);
-
-      // Verificar persistência local do Super Admin
-      const isSuperAdminLocal = localStorage.getItem('qc_super_admin') === 'true';
-      if (isSuperAdminLocal) {
-        await carregarPerfilUsuario('00000000-0000-0000-0000-000000000000', 'rodrigoggusmao@gmail.com');
-        setCarregandoAuth(false);
-        return;
-      }
-
-      // Verificar sessão real do Supabase Auth
       try {
-        const { data: { session: sessaoAtual } } = await supabase.auth.getSession();
-        setSession(sessaoAtual);
-        if (sessaoAtual?.user) {
-          await carregarPerfilUsuario(sessaoAtual.user.id, sessaoAtual.user.email);
-        } else {
-          setUser(null);
-          setRoleAtiva(null);
-          setActiveRestaurant(null);
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!sessionData?.session) {
+          if (active) limparEstadoSessao();
+          return;
+        }
+
+        const { data: userData, error: userErr } = await supabase.auth.getUser();
+        if (userErr || !userData?.user) {
+          await supabase.auth.signOut().catch(() => {});
+          if (active) limparEstadoSessao();
+          return;
+        }
+
+        if (active) {
+          setSession(sessionData.session);
+          await carregarPerfilUsuario(userData.user);
         }
       } catch (err) {
-        console.warn('Sessão offline ou não autenticada:', err);
+        console.warn('Sessão não autenticada:', err?.message);
+        if (active) limparEstadoSessao();
       } finally {
-        setCarregandoAuth(false);
+        if (active) setCarregandoAuth(false);
       }
     }
 
     inicializarSessao();
 
-    // Listener de mudança de estado de autenticação
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, novaSessao) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (event, novaSessao) => {
+      if (!active) return;
+
+      if (event === 'SIGNED_OUT' || !novaSessao?.user) {
+        limparEstadoSessao();
+        return;
+      }
+
       setSession(novaSessao);
-      if (novaSessao?.user) {
-        await carregarPerfilUsuario(novaSessao.user.id, novaSessao.user.email);
-      } else {
-        const isSuperAdminLocal = localStorage.getItem('qc_super_admin') === 'true';
-        if (!isSuperAdminLocal) {
-          setUser(null);
-          setRoleAtiva(null);
-          setActiveRestaurant(null);
-        }
+      if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+        await carregarPerfilUsuario(novaSessao.user);
       }
     });
 
-    return () => subscription.unsubscribe();
-  }, []);
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [carregarPerfilUsuario, limparEstadoSessao]);
 
   /**
-   * Login Real de Produção
+   * Login Real de Produção via Supabase Auth (sem credenciais hardcoded no cliente)
    */
   const login = async (email, password) => {
     setIsAuthenticating(true);
     setAuthError(null);
 
     const emailLimpo = (email || '').trim().toLowerCase();
-
-    // 1. Verificação Estrita do Super Usuário (Dono do Sistema)
-    if (emailLimpo === 'rodrigoggusmao@gmail.com' && password === 'Quality@Pro1217') {
-      localStorage.setItem('qc_super_admin', 'true');
-      localStorage.setItem('qc_role_ativa', 'super_admin');
-      localStorage.setItem('token', 'token-super-admin-master-2026');
-
-      const adminUser = {
-        id: '00000000-0000-0000-0000-000000000000',
-        name: 'Rodrigo Gusmão',
-        email: 'rodrigoggusmao@gmail.com',
-        role: 'super_admin',
-        restaurantId: null,
-        restaurantName: 'Console Master Multi-Tenant',
-        ...METADADOS_PERFIS.super_admin
-      };
-
-      setUser(adminUser);
-      setRoleAtiva('super_admin');
-      setActiveRestaurant({ id: 'master', name: 'Console Master Multi-Tenant' });
+    if (!emailLimpo || !password) {
       setIsAuthenticating(false);
-      return { success: true, isSuperAdmin: true, initialRoute: '/super-admin' };
+      return { success: false, error: 'Informe e-mail e senha para entrar.' };
     }
 
-    // 2. Autenticação no Supabase Auth para usuários de restaurantes
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
         email: emailLimpo,
-        password
+        password,
       });
 
-      if (error) {
+      if (error || !data?.user || !data?.session) {
         setIsAuthenticating(false);
-        setAuthError(error.message);
-        return { 
-          success: false, 
-          error: 'E-mail ou senha incorretos. Verifique seus dados de acesso.' 
-        };
+        const msg = 'E-mail ou senha incorretos. Verifique seus dados de acesso.';
+        setAuthError(msg);
+        return { success: false, error: msg };
       }
 
       setSession(data.session);
-      localStorage.setItem('token', data.session.access_token);
-      localStorage.removeItem('qc_super_admin');
-
-      const usuario = await carregarPerfilUsuario(data.session.user.id, data.session.user.email);
+      const usuario = await carregarPerfilUsuario(data.user);
       setIsAuthenticating(false);
 
-      return { 
-        success: true, 
-        isSuperAdmin: false, 
-        initialRoute: usuario?.initialRoute || '/dashboard-qualidade' 
+      if (!usuario) {
+        return {
+          success: false,
+          error: authError || 'Conta sem perfil operacional ativo ou unidade suspensa.',
+        };
+      }
+
+      return {
+        success: true,
+        isSuperAdmin: usuario.role === 'super_admin',
+        initialRoute: usuario.initialRoute,
       };
     } catch (err) {
       setIsAuthenticating(false);
-      setAuthError(err.message);
-      return { 
-        success: false, 
-        error: 'Erro de conexão com o servidor de autenticação.' 
-      };
+      const msg = 'Erro de conexão com o servidor de autenticação.';
+      setAuthError(err?.message || msg);
+      return { success: false, error: msg };
     }
   };
 
@@ -288,33 +339,46 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     try {
       await supabase.auth.signOut();
-    } catch (e) {
-      // ignore
+    } catch {
+      // ignora erro de rede ao encerrar sessão local
     }
-    setSession(null);
-    setUser(null);
-    setRoleAtiva(null);
-    setActiveRestaurant(null);
-    localStorage.removeItem('qc_super_admin');
-    localStorage.removeItem('qc_role_ativa');
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    localStorage.removeItem('qc_active_rest');
+    limparEstadoSessao();
   };
 
+  const hasModule = useCallback(
+    (moduleSlug) => {
+      if (!moduleSlug) return true;
+      if (roleAtiva === 'super_admin') return false;
+      // Se o plano ainda não tiver array configurado no banco, libera apenas módulos essenciais base
+      if (!modulosInclusos || modulosInclusos.length === 0) {
+        return [
+          'temperaturas_equipamentos',
+          'oleo_fritura',
+          'higienizacao_hortifruti',
+          'documentacao',
+          'estoque_validade_recebimento',
+        ].includes(moduleSlug);
+      }
+      return modulosInclusos.includes(moduleSlug);
+    },
+    [modulosInclusos, roleAtiva]
+  );
+
   return (
-    <AuthContext.Provider 
-      value={{ 
+    <AuthContext.Provider
+      value={{
         session,
-        user, 
+        user,
         isAuthenticated: Boolean(user),
         roleAtiva,
-        activeRestaurant, 
+        activeRestaurant,
+        modulosInclusos,
+        hasModule,
         carregandoAuth,
-        login, 
+        login,
         logout,
         isAuthenticating,
-        authError
+        authError,
       }}
     >
       {children}
@@ -322,4 +386,10 @@ export function AuthProvider({ children }) {
   );
 }
 
-export const useAuth = () => useContext(AuthContext);
+export const useAuth = () => {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth deve ser utilizado dentro de um AuthProvider.');
+  }
+  return ctx;
+};

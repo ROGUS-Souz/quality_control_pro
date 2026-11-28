@@ -29,14 +29,7 @@ export default function DashboardQualidadePage() {
   const [dataFiltro, setDataFiltro] = useState(new Date().toISOString().split('T')[0]);
 
   // Indicador Global de Conformidade Sanitária (RDC 216/04 e VISA-RIO)
-  const conformidade = {
-    scoreGeral: 96.2,
-    classificacao: 'Nível Ouro (Risco Sanitário Muito Baixo)',
-    totalChecklistsMes: 124,
-    conformesMes: 121,
-    naoConformidadesMes: 3,
-    medidasCorretivasAdotadas: 3
-  };
+  const conformidade = { scoreGeral: 0, classificacao: "Aguardando Registros" };
 
   // Status das Rotinas Diárias de Hoje
   const rotinasHoje = [
@@ -83,29 +76,13 @@ export default function DashboardQualidadePage() {
   ];
 
   // Aferição Térmica Atual dos Equipamentos
-  const equipamentosTermicos = [
-    { nome: 'Câmara Frigorífica de Carnes', tipo: 'Frio', temp: '1.4°C', limite: '-1°C a 4°C', status: 'conforme', horario: '08:30' },
-    { nome: 'Geladeira de Pescados & Frutos do Mar', tipo: 'Frio', temp: '0.8°C', limite: '0°C a 2°C (com gelo)', status: 'conforme', horario: '08:30' },
-    { nome: 'Câmara de Laticínios e Massas', tipo: 'Frio', temp: '3.6°C', limite: '2°C a 4°C', status: 'conforme', horario: '08:30' },
-    { nome: 'Freezer de Estocagem de Congelados', tipo: 'Frio', temp: '-18.2°C', limite: '≤ -18°C', status: 'conforme', horario: '08:30' },
-    { nome: 'Pista Quente de Buffet (Alimentos Prontos)', tipo: 'Quente', temp: '64.8°C', limite: '≥ 60°C (máx 6h)', status: 'conforme', horario: '11:45' }
-  ];
+  const equipamentosTermicos = [];
 
   // Dossiê de Laudos Obrigatórios da Vigilância
-  const laudosObrigatorios = [
-    { nome: 'Controle Integrado de Pragas & Vetores', periodicidade: 'Mensal', vencimento: '2026-11-05', diasRestantes: 10, status: 'atencao' },
-    { nome: 'Higienização de Caixa d\'Água & Laudo Bacteriológico', periodicidade: 'Semestral', vencimento: '2027-01-15', diasRestantes: 81, status: 'em_dia' },
-    { nome: 'Limpeza e Desengorduramento de Coifa e Dutos', periodicidade: 'Semestral', vencimento: '2026-12-10', diasRestantes: 45, status: 'em_dia' },
-    { nome: 'Alvará Sanitário VISA-RIO Vigente', periodicidade: 'Anual', vencimento: '2027-04-20', diasRestantes: 176, status: 'em_dia' },
-  ];
+  const laudosObrigatorios = [];
 
   // Atestados de Saúde Ocupacional (ASO) dos Manipuladores
-  const asosManipuladores = [
-    { nome: 'Lucas Silveira', cargo: 'Cozinheiro Líder', vencimento: '2026-11-08', dias: 13, status: 'urgente' },
-    { nome: 'Mariana Duarte', cargo: 'Auxiliar de Cozinha', vencimento: '2026-11-19', dias: 24, status: 'urgente' },
-    { nome: 'Roberto Alves', cargo: 'Sushiman', vencimento: '2027-03-15', dias: 140, status: 'ok' },
-    { nome: 'Ana Paula Ramos', cargo: 'Pizzaiola', vencimento: '2027-04-02', dias: 158, status: 'ok' },
-  ];
+  const asosManipuladores = [];
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-10">
@@ -173,11 +150,11 @@ export default function DashboardQualidadePage() {
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-black text-slate-900">4 / 4</span>
-            <span className="text-xs text-slate-400">rotinas abertas</span>
+            <span className="text-3xl font-black text-slate-900">{equipamentosTermicos.length}</span>
+            <span className="text-xs text-slate-400">aferições recentes</span>
           </div>
           <p className="mt-2 text-xs text-slate-500">
-            Aferição manhã: <strong className="text-emerald-700">100% preenchida</strong>
+            Status: <strong className="text-emerald-700">{equipamentosTermicos.length > 0 ? 'Registros ativos' : 'Aguardando aferição'}</strong>
           </p>
         </div>
 
@@ -190,10 +167,11 @@ export default function DashboardQualidadePage() {
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-black text-slate-900">1 Alerta</span>
+            <span className="text-3xl font-black text-slate-900">{laudosObrigatorios.length}</span>
+            <span className="text-xs text-slate-400">cadastrados</span>
           </div>
-          <p className="mt-2 text-xs text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded-md inline-block">
-            Dedetização vence em 10 dias
+          <p className="mt-2 text-xs text-slate-500">
+            Consulte a pasta de alvarás e licenças em Documentos.
           </p>
         </div>
 
@@ -206,11 +184,11 @@ export default function DashboardQualidadePage() {
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-black text-slate-900">18 / 20</span>
-            <span className="text-xs text-slate-400">em dia</span>
+            <span className="text-3xl font-black text-slate-900">{asosManipuladores.length}</span>
+            <span className="text-xs text-slate-400">registrados</span>
           </div>
-          <p className="mt-2 text-xs text-rose-700 font-bold bg-rose-50 px-2 py-0.5 rounded-md inline-block">
-            2 ASOs vencem em &lt; 30 dias
+          <p className="mt-2 text-xs text-slate-500">
+            Controle de saúde ocupacional em Documentos.
           </p>
         </div>
       </div>
@@ -238,7 +216,11 @@ export default function DashboardQualidadePage() {
           </div>
 
           <div className="space-y-3">
-            {equipamentosTermicos.map((eq, idx) => (
+            {equipamentosTermicos.length === 0 ? (
+              <div className="p-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                Nenhuma aferição térmica registrada ainda. Acesse "Equipamentos" para iniciar o monitoramento do dia.
+              </div>
+            ) : equipamentosTermicos.map((eq, idx) => (
               <div 
                 key={idx} 
                 className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-slate-50 transition-colors gap-2"
@@ -281,7 +263,11 @@ export default function DashboardQualidadePage() {
             </p>
 
             <div className="space-y-3">
-              {laudosObrigatorios.map((laudo, idx) => (
+              {laudosObrigatorios.length === 0 ? (
+                <div className="p-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                  Nenhum laudo cadastrado ainda. Gerencie em Dossiê de Documentos.
+                </div>
+              ) : laudosObrigatorios.map((laudo, idx) => (
                 <div key={idx} className="p-3 rounded-xl border border-slate-200/80 bg-slate-50/60 space-y-1">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-slate-800 truncate max-w-[190px]">{laudo.nome}</span>
@@ -329,13 +315,17 @@ export default function DashboardQualidadePage() {
                 Controle de exames admissionais e periódicos (coprocultura e hemograma anual)
               </p>
             </div>
-            <span className="text-xs font-bold px-2 py-0.5 bg-rose-50 text-rose-700 rounded-lg border border-rose-200">
-              2 Renovações Urgentes
+            <span className="text-xs font-bold px-2 py-0.5 bg-slate-100 text-slate-600 rounded-lg border border-slate-200">
+              {asosManipuladores.length} colaboradores
             </span>
           </div>
 
           <div className="space-y-2.5">
-            {asosManipuladores.map((aso, idx) => (
+            {asosManipuladores.length === 0 ? (
+              <div className="p-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                Nenhum ASO cadastrado ainda. Cadastre manipuladores e atestados em Documentos.
+              </div>
+            ) : asosManipuladores.map((aso, idx) => (
               <div 
                 key={idx}
                 className="flex items-center justify-between p-3 rounded-xl border border-slate-200/70 bg-slate-50/50"
@@ -374,8 +364,8 @@ export default function DashboardQualidadePage() {
                   Descarte responsável conforme Decreto Municipal e RDC 216/04
                 </p>
               </div>
-              <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[10px] font-extrabold">
-                Fita Teste Conforme
+              <span className="px-2 py-0.5 bg-slate-100 text-slate-700 border border-slate-200 rounded text-[10px] font-extrabold">
+                Monitoramento Ativo
               </span>
             </div>
 
@@ -383,10 +373,10 @@ export default function DashboardQualidadePage() {
               <div className="p-3 bg-amber-50/50 rounded-xl border border-amber-200/60">
                 <div className="flex justify-between text-xs font-bold text-amber-950 mb-1">
                   <span>Bombona de Óleo Residual</span>
-                  <span>38 L / 50 L (76%)</span>
+                  <span>0 L / 50 L (0%)</span>
                 </div>
                 <div className="w-full bg-amber-200/50 rounded-full h-2.5 overflow-hidden">
-                  <div className="bg-amber-500 h-full rounded-full" style={{ width: '76%' }} />
+                  <div className="bg-amber-500 h-full rounded-full" style={{ width: '0%' }} />
                 </div>
                 <p className="text-[10px] text-amber-800 mt-1.5">
                   Agendar recolhimento com empresa licenciada ao atingir 45L.
@@ -396,17 +386,17 @@ export default function DashboardQualidadePage() {
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 text-xs space-y-1">
                 <div className="flex justify-between font-bold text-slate-700">
                   <span>Último Manifesto de Resíduos (MTR):</span>
-                  <span className="text-slate-900">MTR-8829/2026</span>
+                  <span className="text-slate-900">Nenhum MTR registrado</span>
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Coletor: EcoGorduras Licenciado INEA/VISA • 45 Litros coletados em 02/10/2026.
+                  Registre coletas e manifestos INEA na ficha de Controle do Óleo.
                 </p>
               </div>
             </div>
           </div>
 
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-            <span className="text-[11px] text-slate-500">Compostos polares médios: <strong>16%</strong> (limite: 25%)</span>
+            <span className="text-[11px] text-slate-500">Limite legal de compostos polares: <strong>25%</strong></span>
             <Link
               to="/checklists/oleo"
               className="text-xs font-bold text-[#b86e00] hover:underline"

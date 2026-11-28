@@ -144,8 +144,9 @@ export default function AdminTenantsPage() {
     setNovoUsuario({
       name: '',
       email: '',
-      password: 'Quality@Pro2026',
-      role: 'gestor'
+      password: '',
+      role: 'gestor',
+      restaurantId: tenant.restaurantes?.[0]?.id || '',
     });
     setModalProvisionarAberto(true);
   };
@@ -159,33 +160,33 @@ export default function AdminTenantsPage() {
       setModalProvisionarAberto(false);
       setFeedbackMsg({
         tipo: 'sucesso',
-        texto: `Usuário ${novoUsuario.email} provisionado com sucesso para ${tenantSelecionado.nome_fantasia}!`
+        texto: `Usuário ${novoUsuario.email} provisionado com sucesso para ${tenantSelecionado.nome_fantasia}.`,
       });
       setTimeout(() => setFeedbackMsg(null), 4000);
     } catch (err) {
-      alert('Erro ao provisionar usuário: ' + err.message);
+      setFeedbackMsg({ tipo: 'erro', texto: `Erro ao provisionar usuário: ${err.message}` });
+      setTimeout(() => setFeedbackMsg(null), 5000);
     }
   };
 
   // Bloqueio / Desbloqueio Inadimplência
   const handleAlternarBloqueio = async (tenant) => {
     const novoStatus = tenant.bloqueado_inadimplencia ? 'ativo' : 'suspenso';
-    const confirmacao = window.confirm(
-      tenant.bloqueado_inadimplencia
-        ? `Deseja desbloquear o acesso de ${tenant.nome_fantasia}?`
-        : `Deseja suspender o acesso de ${tenant.nome_fantasia} por inadimplência? Todos os operadores deste restaurante serão bloqueados no login.`
-    );
-    if (!confirmacao) return;
-
     try {
       await adminService.toggleTenantStatus(
-        tenant.id, 
-        novoStatus, 
+        tenant.id,
+        novoStatus,
         tenant.bloqueado_inadimplencia ? null : 'Inadimplência de mensalidade após período de carência (5 dias)'
       );
       await carregarDados();
+      setFeedbackMsg({
+        tipo: 'sucesso',
+        texto: `Status de ${tenant.nome_fantasia} atualizado para ${novoStatus}.`,
+      });
+      setTimeout(() => setFeedbackMsg(null), 4000);
     } catch (err) {
-      alert('Erro ao alterar status: ' + err.message);
+      setFeedbackMsg({ tipo: 'erro', texto: `Erro ao alterar status: ${err.message}` });
+      setTimeout(() => setFeedbackMsg(null), 5000);
     }
   };
 
@@ -193,9 +194,18 @@ export default function AdminTenantsPage() {
     <div className="space-y-6">
       {/* Feedback Toast */}
       {feedbackMsg && (
-        <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center justify-between">
+        <div
+          role="status"
+          className={`p-4 rounded-2xl border text-xs font-bold flex items-center justify-between ${
+            feedbackMsg.tipo === 'erro'
+              ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+          }`}
+        >
           <span>{feedbackMsg.texto}</span>
-          <button onClick={() => setFeedbackMsg(null)}><X size={15} /></button>
+          <button type="button" aria-label="Fechar aviso" onClick={() => setFeedbackMsg(null)}>
+            <X size={15} />
+          </button>
         </div>
       )}
 
@@ -304,27 +314,27 @@ export default function AdminTenantsPage() {
                     </td>
 
                     {/* Lojas e Usuários */}
-                    <td className="py-3.5 px-4 space-y-1">
+                    <td className="py-3.5 px-4 space-y-1 tabular-nums">
                       <div className="flex items-center gap-1 text-slate-200 font-semibold">
                         <Building2 size={13} className="text-purple-400" />
                         <span>{tenant.lojas_contratadas || 1} loja(s) contratada(s)</span>
                       </div>
                       <div className="flex items-center gap-1 text-slate-400 text-[11px]">
                         <Users size={13} className="text-blue-400" />
-                        <span>{tenant.total_usuarios || 3} usuários ativos</span>
+                        <span>{tenant.restaurantes?.length ?? 0} unidade(s) ativa(s)</span>
                       </div>
                     </td>
 
                     {/* Storage */}
-                    <td className="py-3.5 px-4 space-y-1">
+                    <td className="py-3.5 px-4 space-y-1 tabular-nums">
                       <div className="flex items-center gap-1 font-semibold text-slate-200">
                         <HardDrive size={13} className="text-emerald-400" />
-                        <span>{tenant.storage_usado_mb || 320} MB</span>
+                        <span>{tenant.storage_usado_mb ?? 0} MB</span>
                       </div>
                       <div className="w-24 h-1.5 bg-slate-800 rounded-full overflow-hidden">
                         <div 
                           className="h-full bg-emerald-500 rounded-full"
-                          style={{ width: `${Math.min(100, ((tenant.storage_usado_mb || 320) / (plano.limite_storage_mb || 3072)) * 100)}%` }}
+                          style={{ width: `${Math.min(100, ((tenant.storage_usado_mb ?? 0) / (plano.limite_storage_mb || 3072)) * 100)}%` }}
                         />
                       </div>
                     </td>
@@ -520,15 +530,40 @@ export default function AdminTenantsPage() {
                   </label>
                   <select
                     value={novoTenant.plano_id}
-                    onChange={(e) => setNovoTenant({ ...novoTenant, plano_id: e.target.value })}
+                    onChange={(e) => {
+                      const pl = planos.find((p) => p.id === e.target.value);
+                      setNovoTenant((prev) => ({
+                        ...prev,
+                        plano_id: e.target.value,
+                        lojas_contratadas: Math.max(pl?.minimo_lojas || 1, Math.min(prev.lojas_contratadas || 1, pl?.limite_lojas || 999)),
+                      }));
+                    }}
                     className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 font-bold outline-none cursor-pointer"
                   >
-                    {planos.map(p => (
+                    {planos.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.nome} (R$ {p.preco_mensal}/mês)
                       </option>
                     ))}
                   </select>
+                </div>
+
+                {/* Quantidade de Lojas Contratadas */}
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                    Lojas Contratadas *
+                  </label>
+                  <input
+                    type="number"
+                    min={planos.find((p) => p.id === novoTenant.plano_id)?.minimo_lojas || 1}
+                    max={planos.find((p) => p.id === novoTenant.plano_id)?.limite_lojas || 999}
+                    required
+                    value={novoTenant.lojas_contratadas}
+                    onChange={(e) =>
+                      setNovoTenant({ ...novoTenant, lojas_contratadas: parseInt(e.target.value, 10) || 1 })
+                    }
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 font-bold outline-none"
+                  />
                 </div>
               </div>
 

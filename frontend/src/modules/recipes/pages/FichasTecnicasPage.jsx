@@ -61,6 +61,7 @@ export default function FichasTecnicasPage() {
   const [modoVisualizacaoGeral, setModoVisualizacaoGeral] = useState('receitas'); // 'receitas' | 'banco_insumos' | 'etiquetas'
   const [categoriaFiltro, setCategoriaFiltro] = useState('todos');
   const [etiquetaModalReceita, setEtiquetaModalReceita] = useState(null);
+  const [feedback, setFeedback] = useState(null);
 
   // Helper para obter a aba ativa da receita (manipulador pode alternar entre 'operacional' e 'nutricional')
   const getAbaReceita = (id) => {
@@ -77,345 +78,7 @@ export default function FichasTecnicasPage() {
   };
 
   // Base de Fichas Técnicas Integradas
-  const [receitas, setReceitas] = useState([
-    {
-      id: 1,
-      nome: 'Filé Mignon ao Molho Gorgonzola & Ervas Frescas',
-      categoria: 'Pratos Principais',
-      tempoPreparo: '25 minutos',
-      rendimentoKg: 0.38,
-      rendimentoPorcoes: 1,
-      pesoPorcaoGramas: 380,
-      medidaCaseira: '1 prato individual raso (380g)',
-      fatorCoccao: 0.90, // Perda de umidade moderada
-      temperaturaFinal: '≥ 74°C no Centro Geométrico (Mínimo 2 minutos)',
-      limiteCriticoPCC: 'Se temperatura interna for < 74°C, retornar à cocção. Para conservação a quente: manter > 60°C por até 6h.',
-      regraResfriamento: 'Resfriamento rápido: 60°C para 10°C em até 2h, e até 4°C em mais 4h (POP-05 & RDC 216/04).',
-      validadePosPreparo: 'Consumo imediato ou até 48h refrigerado (< 4°C)',
-      instrucoesArmazenamento: 'Acondicionar em cuba gastronômica GN inox com tampa vedada e etiqueta PEPS com lote e validade horária.',
-      precoVenda: 79.90,
-      markupPraticado: 3.39,
-      alergenicos: ['Leites de todas as espécies de mamíferos e derivados (Lactose)'],
-      alergenicosPodeConter: [],
-      contemGluten: false,
-      contemLactose: true,
-      lupaRotulagem: {
-        altoAcucar: false,
-        altoGorduraSaturada: true, // > 6g por 100g para sólidos
-        altoSodio: false
-      },
-      nutricao: {
-        por100g: {
-          valorEnergeticoKcal: 215,
-          valorEnergeticoKj: 899,
-          carboidratos: 2.1,
-          acucaresTotais: 1.4,
-          acucaresAdicionados: 0.0,
-          proteinas: 22.4,
-          gordurasTotais: 13.2,
-          gordurasSaturadas: 7.1,
-          gordurasTrans: 0.3,
-          fibras: 0.2,
-          sodio: 310
-        },
-        porPorcao: {
-          valorEnergeticoKcal: 817,
-          valorEnergeticoKj: 3416,
-          carboidratos: 8.0,
-          acucaresTotais: 5.3,
-          acucaresAdicionados: 0.0,
-          proteinas: 85.1,
-          gordurasTotais: 50.2,
-          gordurasSaturadas: 27.0,
-          gordurasTrans: 1.1,
-          fibras: 0.8,
-          sodio: 1178
-        },
-        percentualVD: {
-          valorEnergetico: 41,
-          carboidratos: 3,
-          acucaresAdicionados: 0,
-          proteinas: 170,
-          gordurasTotais: 77,
-          gordurasSaturadas: 135,
-          gordurasTrans: 0,
-          fibras: 3,
-          sodio: 59
-        }
-      },
-      ingredientes: [
-        { nome: 'Filé Mignon Bovino Limpo', fonte: 'TACO / Estoque', pesoBruto: 0.24, pesoLiquido: 0.20, fatorCorrecao: 1.20, unidade: 'KG', custoKg: 58.90, subtotal: 14.14 },
-        { nome: 'Queijo Gorgonzola D.O.P.', fonte: 'TBCA', pesoBruto: 0.08, pesoLiquido: 0.08, fatorCorrecao: 1.00, unidade: 'KG', custoKg: 65.00, subtotal: 5.20 },
-        { nome: 'Creme de Leite Fresco Pasteurizado (35% gordura)', fonte: 'TACO / Estoque', pesoBruto: 0.10, pesoLiquido: 0.10, fatorCorrecao: 1.00, unidade: 'KG', custoKg: 24.00, subtotal: 2.40 },
-        { nome: 'Manteiga Extra sem Sal', fonte: 'TACO / Estoque', pesoBruto: 0.02, pesoLiquido: 0.02, fatorCorrecao: 1.00, unidade: 'KG', custoKg: 45.00, subtotal: 0.90 },
-        { nome: 'Azeite de Oliva Extra Virgem', fonte: 'TACO / Estoque', pesoBruto: 0.015, pesoLiquido: 0.015, fatorCorrecao: 1.00, unidade: 'L', custoKg: 60.00, subtotal: 0.90 }
-      ],
-      passosPreparo: [
-        'Mise en place: Higienizar as mãos e bancada conforme POP-01. Pesar os insumos em balança calibrada.',
-        'Corte da Proteína: Cortar o tornedor de filé mignon na espessura de 3 dedos (aprox. 200g líquido).',
-        'Cocção & Reação de Maillard: Selar o tornedor em frigideira de fundo triplo aquecida a 200°C com azeite e manteiga por 3 min de cada lado.',
-        'PCC Térmico: Aferir a temperatura com termômetro espeto no centro geométrico da carne — meta mínima de 74°C.',
-        'Redução do Molho: Em caçarola inox separada, aquecer o creme de leite a 75°C e dissolver o gorgonzola em fogo brando até atingir emulsão lisa e aveludada.',
-        'Empratamento Seguro: Regar o tornedor com o molho quente e servir imediatamente em prato aquecido a 60°C.'
-      ],
-      equipamentosUtilizados: ['Chapa / Frigideira Inox Fundo Triplo', 'Termômetro Espeto Digital Calibrado', 'Caçarola de Molhos Inox', 'Pinça Culinária Profissional']
-    },
-    {
-      id: 2,
-      nome: 'Hambúrguer Artesanal Smash Duplo com Cheddar & Brioche',
-      categoria: 'Burgers & Lanches',
-      tempoPreparo: '12 minutos',
-      rendimentoKg: 0.32,
-      rendimentoPorcoes: 1,
-      pesoPorcaoGramas: 320,
-      medidaCaseira: '1 sanduíche / hambúrguer montado (320g)',
-      fatorCoccao: 0.82,
-      temperaturaFinal: '≥ 71°C no Centro dos Discos de Carne Moída',
-      limiteCriticoPCC: 'Carne moída requer cocção completa no centro (≥ 71°C) para inativação de patógenos entéricos (E. coli / Salmonella).',
-      regraResfriamento: 'Bolinhos fracionados de carne moída devem ser mantidos refrigerados entre -1°C e 2°C por até 24h antes da chapa.',
-      validadePosPreparo: 'Consumo imediato (delivery: janela térmica de entrega máxima de 35 min a > 60°C)',
-      instrucoesArmazenamento: 'Consumo imediato pós-chapa. Pães armazenados em temperatura ambiente (15°C a 25°C) fechados.',
-      precoVenda: 38.00,
-      markupPraticado: 3.39,
-      alergenicos: [
-        'Trigo, centeio, cevada, aveia e derivados (Glúten)',
-        'Leites de todas as espécies de mamíferos e derivados (Lactose)',
-        'Ovos e derivados',
-        'Soja e derivados'
-      ],
-      alergenicosPodeConter: [],
-      contemGluten: true,
-      contemLactose: true,
-      lupaRotulagem: {
-        altoAcucar: false,
-        altoGorduraSaturada: true,
-        altoSodio: true // > 600mg por 100g para sólidos
-      },
-      nutricao: {
-        por100g: {
-          valorEnergeticoKcal: 284,
-          valorEnergeticoKj: 1188,
-          carboidratos: 18.2,
-          acucaresTotais: 3.8,
-          acucaresAdicionados: 1.5,
-          proteinas: 17.5,
-          gordurasTotais: 15.6,
-          gordurasSaturadas: 7.8,
-          gordurasTrans: 0.5,
-          fibras: 1.4,
-          sodio: 640
-        },
-        porPorcao: {
-          valorEnergeticoKcal: 909,
-          valorEnergeticoKj: 3802,
-          carboidratos: 58.2,
-          acucaresTotais: 12.2,
-          acucaresAdicionados: 4.8,
-          proteinas: 56.0,
-          gordurasTotais: 49.9,
-          gordurasSaturadas: 25.0,
-          gordurasTrans: 1.6,
-          fibras: 4.5,
-          sodio: 2048
-        },
-        percentualVD: {
-          valorEnergetico: 45,
-          carboidratos: 19,
-          acucaresAdicionados: 10,
-          proteinas: 112,
-          gordurasTotais: 77,
-          gordurasSaturadas: 125,
-          gordurasTrans: 0,
-          fibras: 18,
-          sodio: 102
-        }
-      },
-      ingredientes: [
-        { nome: 'Blend Especial Moído (Fraldinha/Peito)', fonte: 'TBCA / Estoque', pesoBruto: 0.18, pesoLiquido: 0.18, fatorCorrecao: 1.00, unidade: 'KG', custoKg: 34.00, subtotal: 6.12 },
-        { nome: 'Pão de Brioche Artesanal com Manteiga', fonte: 'TBCA', pesoBruto: 1.00, pesoLiquido: 1.00, fatorCorrecao: 1.00, unidade: 'UN', custoKg: 2.20, subtotal: 2.20 },
-        { nome: 'Queijo Cheddar Fatiado Legítimo', fonte: 'TBCA', pesoBruto: 0.04, pesoLiquido: 0.04, fatorCorrecao: 1.00, unidade: 'KG', custoKg: 48.00, subtotal: 1.92 },
-        { nome: 'Molho Especial Burger da Casa', fonte: 'TBCA', pesoBruto: 0.03, pesoLiquido: 0.03, fatorCorrecao: 1.00, unidade: 'KG', custoKg: 22.00, subtotal: 0.66 },
-        { nome: 'Picles Artesanal de Pepino Crocante', fonte: 'TBCA', pesoBruto: 0.02, pesoLiquido: 0.02, fatorCorrecao: 1.00, unidade: 'KG', custoKg: 15.00, subtotal: 0.30 }
-      ],
-      passosPreparo: [
-        'Pré-aquecimento: Ajustar chapa a gás ou elétrica para temperatura entre 220°C e 240°C.',
-        'Tostagem do Pão: Cortar o brioche e tostar com manteiga na chapa até barreira dourada hidrofóbica.',
-        'Prensagem Smash: Posicionar 2 bolinhas de 90g do blend e esmagar com espátula pesada de aço inox.',
-        'PCC Térmico: Aferir centro do smash para garantir temperatura mínima de 71°C antes de virar.',
-        'Fusão do Queijo: Colocar fatias de cheddar sobre a carne e abafar por 30s com cloche de inox.',
-        'Montagem: Base do pão brioche, molho especial, carnes fundidas, picles crocante e coroa.'
-      ],
-      equipamentosUtilizados: ['Chapa Profissional 230°C', 'Espátula Smash Inox Pesada', 'Cloche de Vapor', 'Termômetro Laser / Espeto']
-    },
-    {
-      id: 3,
-      nome: 'Salada Caesar com Peito de Frango Grelhado & Parmesão',
-      categoria: 'Saladas & Entradas',
-      tempoPreparo: '15 minutos',
-      rendimentoKg: 0.35,
-      rendimentoPorcoes: 1,
-      pesoPorcaoGramas: 350,
-      medidaCaseira: '1 bowl grande (350g)',
-      fatorCoccao: 0.95,
-      temperaturaFinal: 'Vegetais ≤ 8°C / Peito de Frango ≥ 74°C no Centro',
-      limiteCriticoPCC: 'Vegetais folhosos sanitizados sob cloro ativo (100-200 ppm por 15 min). Frango deve atingir ≥ 74°C.',
-      regraResfriamento: 'Após cocção do frango, refrigerar a < 4°C se não servido imediatamente.',
-      validadePosPreparo: 'Consumo em até 2 horas na pista fria (≤ 10°C) ou até 24h sob refrigeração (< 4°C)',
-      instrucoesArmazenamento: 'Folhas mantidas centrifugadas e secas em recipientes plásticos perfurados com tampa vedada.',
-      precoVenda: 42.00,
-      markupPraticado: 5.32,
-      alergenicos: [
-        'Ovos e derivados',
-        'Peixes e derivados',
-        'Leites de todas as espécies de mamíferos e derivados (Lactose)',
-        'Trigo, centeio, cevada, aveia e derivados (Glúten)'
-      ],
-      alergenicosPodeConter: [],
-      contemGluten: true,
-      contemLactose: true,
-      lupaRotulagem: {
-        altoAcucar: false,
-        altoGorduraSaturada: false,
-        altoSodio: false
-      },
-      nutricao: {
-        por100g: {
-          valorEnergeticoKcal: 142,
-          valorEnergeticoKj: 594,
-          carboidratos: 5.1,
-          acucaresTotais: 1.2,
-          acucaresAdicionados: 0.1,
-          proteinas: 13.8,
-          gordurasTotais: 7.2,
-          gordurasSaturadas: 2.1,
-          gordurasTrans: 0.0,
-          fibras: 1.8,
-          sodio: 260
-        },
-        porPorcao: {
-          valorEnergeticoKcal: 497,
-          valorEnergeticoKj: 2079,
-          carboidratos: 17.8,
-          acucaresTotais: 4.2,
-          acucaresAdicionados: 0.3,
-          proteinas: 48.3,
-          gordurasTotais: 25.2,
-          gordurasSaturadas: 7.4,
-          gordurasTrans: 0.0,
-          fibras: 6.3,
-          sodio: 910
-        },
-        percentualVD: {
-          valorEnergetico: 25,
-          carboidratos: 6,
-          acucaresAdicionados: 1,
-          proteinas: 97,
-          gordurasTotais: 39,
-          gordurasSaturadas: 37,
-          gordurasTrans: 0,
-          fibras: 25,
-          sodio: 45
-        }
-      },
-      ingredientes: [
-        { nome: 'Alface Americana Higienizada', fonte: 'TACO / Estoque', pesoBruto: 0.16, pesoLiquido: 0.12, fatorCorrecao: 1.33, unidade: 'KG', custoKg: 7.50, subtotal: 1.20 },
-        { nome: 'Peito de Frango sem Pele e sem Osso', fonte: 'TACO / Estoque', pesoBruto: 0.15, pesoLiquido: 0.12, fatorCorrecao: 1.25, unidade: 'KG', custoKg: 21.00, subtotal: 3.15 },
-        { nome: 'Molho Caesar Autêntico da Casa (Maionese/Anchova)', fonte: 'TBCA', pesoBruto: 0.05, pesoLiquido: 0.05, fatorCorrecao: 1.00, unidade: 'KG', custoKg: 28.00, subtotal: 1.40 },
-        { nome: 'Queijo Parmesão Ralado Grosso', fonte: 'TACO / Estoque', pesoBruto: 0.02, pesoLiquido: 0.02, fatorCorrecao: 1.00, unidade: 'KG', custoKg: 85.00, subtotal: 1.70 },
-        { nome: 'Croutons Assados com Alecrim e Alho', fonte: 'TBCA', pesoBruto: 0.025, pesoLiquido: 0.025, fatorCorrecao: 1.00, unidade: 'KG', custoKg: 18.00, subtotal: 0.45 }
-      ],
-      passosPreparo: [
-        'Sanitização: Folhas de alface lavadas em água corrente e imersas em solução clorada 150 ppm por 15 min, enxaguadas e secas em centrífuga.',
-        'Grelha do Frango: Temperar o peito de frango e grelhar até atingir 74°C no centro geométrico.',
-        'Descanso & Corte: Descansar a carne por 2 minutos e laminar em fatias uniformes de 1 cm.',
-        'Mistura Homogênea: Em bowl higienizado, misturar as folhas rasgadas com 50% do molho Caesar.',
-        'Finalização: Dispor o frango morno, regar o restante do molho e guarnecer com lascas de parmesão e croutons.'
-      ],
-      equipamentosUtilizados: ['Centrífuga de Vegetais', 'Grelhador / Chapa Inox', 'Bowls de Inox Sanitizados', 'Faca do Chef 8"']
-    },
-    {
-      id: 4,
-      nome: 'Molho Pomodoro Rústico Clássico PREP',
-      categoria: 'PREPS & Molhos',
-      tempoPreparo: '35 minutos',
-      rendimentoKg: 0.80,
-      rendimentoPorcoes: 8,
-      pesoPorcaoGramas: 100,
-      medidaCaseira: '1 concha média (100g)',
-      fatorCoccao: 0.80, // Redução lenta de líquidos
-      temperaturaFinal: '≥ 85°C em Fervura Lenta por 20 minutos',
-      limiteCriticoPCC: 'Cocção com fervura contínua (≥ 85°C) para inativação enzimática e pasteurização. Resfriamento rápido obrigatório.',
-      regraResfriamento: 'Resfriamento rápido: 60°C para 10°C em até 2 horas e até 4°C em mais 4 horas (RDC 216/04).',
-      validadePosPreparo: '5 dias sob refrigeração (< 4°C) ou 90 dias congelado (≤ -18°C)',
-      instrucoesArmazenamento: 'Acondicionar em cubas GN inox sanitizadas ou potes herméticos com identificação PEPS e lote.',
-      precoVenda: 22.00,
-      markupPraticado: 3.20,
-      alergenicos: [],
-      alergenicosPodeConter: [],
-      contemGluten: false,
-      contemLactose: false,
-      lupaRotulagem: {
-        altoAcucar: false,
-        altoGorduraSaturada: false,
-        altoSodio: false
-      },
-      nutricao: {
-        por100g: {
-          valorEnergeticoKcal: 48,
-          valorEnergeticoKj: 201,
-          carboidratos: 5.2,
-          acucaresTotais: 3.8,
-          acucaresAdicionados: 0.0,
-          proteinas: 1.4,
-          gordurasTotais: 2.5,
-          gordurasSaturadas: 0.4,
-          gordurasTrans: 0.0,
-          fibras: 1.6,
-          sodio: 180
-        },
-        porPorcao: {
-          valorEnergeticoKcal: 48,
-          valorEnergeticoKj: 201,
-          carboidratos: 5.2,
-          acucaresTotais: 3.8,
-          acucaresAdicionados: 0.0,
-          proteinas: 1.4,
-          gordurasTotais: 2.5,
-          gordurasSaturadas: 0.4,
-          gordurasTrans: 0.0,
-          fibras: 1.6,
-          sodio: 180
-        },
-        percentualVD: {
-          valorEnergetico: 2,
-          carboidratos: 2,
-          acucaresAdicionados: 0,
-          proteinas: 3,
-          gordurasTotais: 4,
-          gordurasSaturadas: 2,
-          gordurasTrans: 0,
-          fibras: 6,
-          sodio: 9
-        }
-      },
-      ingredientes: [
-        { nome: 'Tomate Pelado Italiano em Cubos', fonte: 'TACO / Estoque', pesoBruto: 0.60, pesoLiquido: 0.60, fatorCorrecao: 1.00, unidade: 'KG', custoKg: 11.00, subtotal: 6.60 },
-        { nome: 'Cebola Branca Fresca Picada', fonte: 'TACO / Estoque', pesoBruto: 0.15, pesoLiquido: 0.13, fatorCorrecao: 1.15, unidade: 'KG', custoKg: 5.50, subtotal: 0.83 },
-        { nome: 'Alho Roxo Fresco Picado', fonte: 'TACO / Estoque', pesoBruto: 0.04, pesoLiquido: 0.035, fatorCorrecao: 1.14, unidade: 'KG', custoKg: 28.00, subtotal: 1.12 },
-        { nome: 'Azeite de Oliva Extra Virgem', fonte: 'TACO / Estoque', pesoBruto: 0.05, pesoLiquido: 0.05, fatorCorrecao: 1.00, unidade: 'L', custoKg: 55.00, subtotal: 2.75 },
-        { nome: 'Manjericão Fresco em Folhas', fonte: 'TACO / Estoque', pesoBruto: 0.02, pesoLiquido: 0.018, fatorCorrecao: 1.11, unidade: 'KG', custoKg: 25.00, subtotal: 0.50 },
-        { nome: 'Sal Refinado Iodado', fonte: 'TACO / Estoque', pesoBruto: 0.01, pesoLiquido: 0.01, fatorCorrecao: 1.00, unidade: 'KG', custoKg: 3.50, subtotal: 0.04 }
-      ],
-      passosPreparo: [
-        'Mise en place: Higienizar vegetais e ervas frescas conforme POP-01 de higienização de hortifrúti.',
-        'Refogado Base: Em panela de fundo triplo aquecida a 150°C, suar a cebola picada no azeite até translúcida e adicionar o alho picado por 1 minuto.',
-        'Cocção dos Tomates: Verter os tomates pelados e macerar suavemente. Cozinhar em fogo brando (85°C a 90°C) por 25 minutos.',
-        'Finalização Aromática: Ajustar o sal e finalizar com as folhas de manjericão fresco rasgadas à mão no minuto final.',
-        'Resfriamento Rápido (POP-05): Resfriar em banho de gelo ou abatedor até < 10°C em menos de 2 horas antes de estocar.'
-      ],
-      equipamentosUtilizados: ['Caldeirão / Caçarola Fundo Triplo Inox', 'Termômetro Espeto Digital', 'Espátula de Silicone Térmica', 'Abatedor de Temperatura / Cuba de Gelo']
-    }
-  ]);
+  const [receitas, setReceitas] = useState([]);
 
   // Controle de Etapas do Modal Wizard (1 a 4)
   const [passoModal, setPassoModal] = useState(1);
@@ -501,7 +164,7 @@ export default function FichasTecnicasPage() {
       gordurasTotais: '5',
       sodio: '200'
     });
-    alert(`Ingrediente próprio "${criado.nome}" cadastrado com sucesso e disponível para as fichas técnicas!`);
+    setFeedback({ type: 'info', text: `Ingrediente próprio "${criado.nome}" cadastrado com sucesso e disponível para as fichas técnicas!` });
   };
 
   // Abrir Ficha Técnica em Modo de Edição
@@ -810,7 +473,7 @@ export default function FichasTecnicasPage() {
 
   const handleRemoveIngrediente = (index) => {
     if (novaFicha.ingredientes.length <= 1) {
-      alert('A receita precisa conter pelo menos 1 insumo.');
+      setFeedback({ type: 'info', text: 'A receita precisa conter pelo menos 1 insumo.' });
       return;
     }
     const list = novaFicha.ingredientes.filter((_, idx) => idx !== index);
@@ -873,7 +536,7 @@ export default function FichasTecnicasPage() {
   const handleSalvarNovaFicha = (e) => {
     e.preventDefault();
     if (!novaFicha.nome.trim()) {
-      alert('Por favor, informe o nome da preparação.');
+      setFeedback({ type: 'info', text: 'Por favor, informe o nome da preparação.' });
       return;
     }
 
@@ -932,11 +595,11 @@ export default function FichasTecnicasPage() {
       const atualizadas = receitas.map(r => r.id === novaFicha.idEmEdicao ? { ...novaReceitaCriada, id: r.id } : r);
       setReceitas(atualizadas);
       setMostrarModalNovaFicha(false);
-      alert(`Ficha Técnica "${novaReceitaCriada.nome}" atualizada com sucesso!`);
+      setFeedback({ type: 'info', text: `Ficha Técnica "${novaReceitaCriada.nome}" atualizada com sucesso!` });
     } else {
       setReceitas([novaReceitaCriada, ...receitas]);
       setMostrarModalNovaFicha(false);
-      alert('Ficha Técnica & Tabela Nutricional cadastradas com sucesso via TACO/TBCA!');
+      setFeedback({ type: 'info', text: 'Ficha Técnica & Tabela Nutricional cadastradas com sucesso via TACO/TBCA!' });
     }
   };
 
@@ -2459,7 +2122,7 @@ export default function FichasTecnicasPage() {
                     type="button"
                     onClick={() => {
                       if (passoModal === 1 && !novaFicha.nome.trim()) {
-                        alert('Informe o nome da preparação para continuar.');
+                        setFeedback({ type: 'info', text: 'Informe o nome da preparação para continuar.' });
                         return;
                       }
                       setPassoModal(p => p + 1);

@@ -122,8 +122,8 @@ export default function KitchenCanvas3D({ className = "" }) {
     }
   ], []);
 
-  // Coordenadas 2D projetadas na tela dos pinos 3D
-  const [pinPositions, setPinPositions] = useState({});
+  // Coordenadas 2D projetadas via refs diretas (zero re-render React a 60fps)
+  const pinRefs = useRef({});
 
   useEffect(() => {
     if (!isWebGLAvailable()) {
@@ -172,13 +172,14 @@ export default function KitchenCanvas3D({ className = "" }) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.30;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
 
     // RoomEnvironment para reflexos fiéis de aço inoxidável e azulejos
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     pmremGenerator.compileEquirectangularShader();
     const roomEnv = new RoomEnvironment();
-    const envTexture = pmremGenerator.fromScene(roomEnv).texture;
+    const envRenderTarget = pmremGenerator.fromScene(roomEnv);
+    const envTexture = envRenderTarget.texture;
     scene.environment = envTexture;
     roomEnv.dispose();
     pmremGenerator.dispose();
@@ -865,17 +866,20 @@ export default function KitchenCanvas3D({ className = "" }) {
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);
     };
-    window.addEventListener('resize', handleResize);
+    const resizeObserver = new ResizeObserver(handleResize);
+    resizeObserver.observe(container);
 
     // 14. LOOP DE RENDERIZAÇÃO E PROJEÇÃO 3D DOS PINOS DE AUDITORIA
     let lastTime = performance.now();
     let frameCount = 0;
     let fpsTimer = 0;
+    const tempVec = new THREE.Vector3();
 
     const renderLoop = (now) => {
       if (destroyed || isPaused) return;
 
-      const delta = (now - lastTime) / 1000;
+      const rawDelta = (now - lastTime) / 1000;
+      const delta = Math.min(Math.max(rawDelta, 0), 0.1);
       lastTime = now;
       const time = now * 0.001;
 
@@ -931,10 +935,10 @@ export default function KitchenCanvas3D({ className = "" }) {
       const expSpeed = time * 1.8;
       chefExpediter.head.rotation.y = Math.sin(expSpeed) * 0.22;
 
-      // Subida de partículas de vapor da panela
+      // Subida de partículas de vapor da panela (independente de FPS)
       const posArr = steamGeo.attributes.position.array;
       for (let i = 0; i < steamCount; i++) {
-        posArr[i * 3 + 1] += 0.009;
+        posArr[i * 3 + 1] += 0.55 * delta;
         if (posArr[i * 3 + 1] > 2.65) {
           posArr[i * 3 + 1] = 1.35;
           posArr[i * 3] = 2.4 + (Math.random() - 0.5) * 0.28;
@@ -942,21 +946,22 @@ export default function KitchenCanvas3D({ className = "" }) {
       }
       steamGeo.attributes.position.needsUpdate = true;
 
-      // Projeção 3D -> 2D dos pinos interativos sobre os equipamentos reais
-      const newPins = {};
-      const tempVec = new THREE.Vector3();
+      // Projeção 3D -> 2D dos pinos interativos diretamente no DOM (zero re-render)
       estacoesSanitarias.forEach((est) => {
+        const el = pinRefs.current[est.id];
+        if (!el) return;
         tempVec.copy(est.worldPos);
         tempVec.project(camera);
-        // Coordenadas normalizadas [-1, 1] para porcentagem na tela
-        const screenX = ((tempVec.x + 1) / 2) * 100;
-        const screenY = ((-tempVec.y + 1) / 2) * 100;
-        // Só exibe se estiver na frente do frustum da câmera
         if (tempVec.z < 1.0) {
-          newPins[est.id] = { x: screenX, y: screenY };
+          const screenX = ((tempVec.x + 1) / 2) * 100;
+          const screenY = ((-tempVec.y + 1) / 2) * 100;
+          el.style.left = `${screenX.toFixed(2)}%`;
+          el.style.top = `${screenY.toFixed(2)}%`;
+          el.style.display = '';
+        } else {
+          el.style.display = 'none';
         }
       });
-      setPinPositions(newPins);
 
       renderer.render(scene, camera);
       animId = requestAnimationFrame(renderLoop);
@@ -969,7 +974,7 @@ export default function KitchenCanvas3D({ className = "" }) {
       if (animId) cancelAnimationFrame(animId);
       container.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('resize', handleResize);
+      resizeObserver.disconnect();
 
       scene.traverse((obj) => {
         if (obj.geometry) obj.geometry.dispose();
@@ -986,9 +991,8 @@ export default function KitchenCanvas3D({ className = "" }) {
         }
       });
 
-      if (envTexture) envTexture.dispose();
+      if (envRenderTarget) envRenderTarget.dispose();
       renderer.dispose();
-      renderer.forceContextLoss();
     };
   }, [estacoesSanitarias]);
 
@@ -1047,19 +1051,19 @@ export default function KitchenCanvas3D({ className = "" }) {
       {estacoesSanitarias.map((est) => {
         const Icone = est.icone;
         const ativa = estacaoAtiva?.id === est.id;
-        const pos = pinPositions[est.id];
-        if (!pos) return null;
 
         return (
           <div
             key={est.id}
-            style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
+            ref={(el) => { pinRefs.current[est.id] = el; }}
+            style={{ display: 'none' }}
             className="absolute z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-auto"
           >
             <button
               type="button"
+              aria-label={`Inspecionar ${est.nome}`}
               onClick={() => setEstacaoAtiva(ativa ? null : est)}
-              className={`relative flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full shadow-lg transition-all duration-300 cursor-pointer ${
+              className={`touch-target relative flex items-center justify-center w-8 h-8 rounded-full shadow-lg transition-all duration-300 cursor-pointer ${
                 ativa 
                   ? 'bg-amber-500 text-white scale-125 ring-4 ring-amber-300 shadow-amber-500/50' 
                   : `${est.cor} text-white hover:scale-115 hover:ring-2 hover:ring-white active:scale-95`

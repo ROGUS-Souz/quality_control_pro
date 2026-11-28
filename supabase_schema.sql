@@ -24,10 +24,10 @@ on conflict (id) do nothing;
 -- 3. Tabela de Perfis de Usuário (vinculados à autenticação do Supabase)
 create table if not exists public.perfis_usuarios (
     id uuid references auth.users on delete cascade primary key,
-    restaurante_id uuid references public.restaurantes(id) default '11111111-1111-1111-1111-111111111111',
+    restaurante_id uuid references public.restaurantes(id),
     nome text not null,
     email text not null,
-    role text not null check (role in ('gestor', 'nutricionista', 'manipulador')),
+    role text not null check (role in ('super_admin', 'gestor', 'nutricionista', 'manipulador')),
     crn text,
     created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
@@ -217,10 +217,10 @@ create policy "Acesso livre aos lotes no MVP" on public.lotes_validade for all u
 create policy "Acesso livre às requisições no MVP" on public.requisicoes_cozinha for all using (true);
 create policy "Acesso livre aos descartes no MVP" on public.descartes_perdas for all using (true);
 
--- 14. Criar Bucket de Armazenamento para Fotos e Laudos (Storage)
-insert into storage.buckets (id, name, public) 
-values ('evidencias-sanitarias', 'evidencias-sanitarias', true)
-on conflict (id) do nothing;
-
-create policy "Upload livre de evidências no MVP" on storage.objects for insert with check (bucket_id = 'evidencias-sanitarias');
-create policy "Visualização livre de evidências" on storage.objects for select using (bucket_id = 'evidencias-sanitarias');
+-- 14. Criar Bucket Privado de Armazenamento para Fotos e Laudos (Storage)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) 
+values ('evidencias-sanitarias', 'evidencias-sanitarias', false, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update set
+    public = false,
+    file_size_limit = 5242880,
+    allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];

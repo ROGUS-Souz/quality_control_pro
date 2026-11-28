@@ -114,7 +114,7 @@ export default function AdminAuditPage() {
 
                   {/* IP */}
                   <td className="py-3.5 px-4 text-right font-mono text-[11px] text-slate-400">
-                    {log.ip_origem || '127.0.0.1'}
+                    {log.ip_origem || '—'}
                   </td>
                 </tr>
               ))}
