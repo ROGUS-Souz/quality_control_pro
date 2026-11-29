@@ -1,61 +1,85 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Receipt, 
-  Plus, 
-  Search, 
-  CheckCircle2, 
-  AlertCircle, 
-  Clock, 
-  Sparkles, 
-  Filter, 
+import { useOutletContext } from 'react-router-dom';
+import {
+  Receipt,
+  Plus,
+  Search,
+  CheckCircle2,
+  AlertCircle,
+  Clock,
+  Sparkles,
   X,
-  FileText
+  Mail,
+  RefreshCw,
 } from 'lucide-react';
 import { adminService } from '../../../services/adminService';
 
 export default function AdminInvoicesPage() {
+  const outletCtx = useOutletContext() || {};
+  const setEmailModalFatura = outletCtx.setEmailModalFatura || (() => {});
+
   const [faturas, setFaturas] = useState([]);
   const [tenants, setTenants] = useState([]);
   const [carregando, setCarregando] = useState(true);
+  const [gerandoLote, setGerandoLote] = useState(false);
   const [filtroStatus, setFiltroStatus] = useState('todos');
   const [busca, setBusca] = useState('');
+  const [feedback, setFeedback] = useState(null);
 
-  // Modal Nova Fatura
   const [modalNovaAberto, setModalNovaAberto] = useState(false);
   const [novaFatura, setNovaFatura] = useState({
     tenant_id: '',
-    valor_bruto: 299.00,
-    valor_desconto: 0.00,
+    valor_bruto: 299.0,
+    valor_desconto: 0.0,
     status: 'em_aberto',
     data_vencimento: new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
     metodo_pagamento: 'pix',
-    observacoes: ''
+    observacoes: '',
   });
-
-  useEffect(() => {
-    carregarDados();
-  }, []);
 
   async function carregarDados() {
     setCarregando(true);
     try {
       const [fList, tList] = await Promise.all([
         adminService.getInvoices(),
-        adminService.getTenants()
+        adminService.getTenants(),
       ]);
       setFaturas(fList);
       setTenants(tList);
       if (tList.length > 0 && !novaFatura.tenant_id) {
-        setNovaFatura(prev => ({ ...prev, tenant_id: tList[0].id }));
+        setNovaFatura((prev) => ({ ...prev, tenant_id: tList[0].id }));
       }
     } catch (e) {
-      console.error('Erro ao carregar faturas:', e);
+      setFeedback({ type: 'error', text: `Erro ao carregar faturas: ${e.message}` });
     } finally {
       setCarregando(false);
     }
   }
 
-  // Filtragem
+  useEffect(() => {
+    carregarDados();
+  }, []);
+
+  const handleGerarMensalidadesAutomaticas = async () => {
+    setGerandoLote(true);
+    setFeedback(null);
+    try {
+      const criadas = await adminService.gerarFaturasMensaisAutomaticas();
+      await carregarDados();
+      setFeedback({
+        type: 'success',
+        text:
+          criadas.length > 0
+            ? `${criadas.length} fatura(s) mensal(is) emitida(s) automaticamente para o ciclo atual.`
+            : 'Todos os clientes ativos já possuem fatura emitida para este mês. Faturas vencidas foram atualizadas.',
+      });
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.message });
+    } finally {
+      setGerandoLote(false);
+    }
+  };
+
   const faturasFiltradas = faturas.filter((f) => {
     const termo = busca.toLowerCase();
     const razao = f.tenant?.razao_social || f.razao_social || '';
@@ -69,337 +93,314 @@ export default function AdminInvoicesPage() {
     return matchBusca && matchStatus;
   });
 
-  // Métricas de Resumo
-  const totalPago = faturas.filter(f => f.status === 'pago').reduce((a, b) => a + (b.valor_liquido || 0), 0);
-  const totalAberto = faturas.filter(f => f.status === 'em_aberto').reduce((a, b) => a + (b.valor_liquido || 0), 0);
-  const totalAtrasado = faturas.filter(f => f.status === 'atrasado').reduce((a, b) => a + (b.valor_liquido || 0), 0);
-  const totalIsento = faturas.filter(f => f.status === 'isento').reduce((a, b) => a + (b.valor_desconto || 0), 0);
+  const totalPago = faturas.filter((f) => f.status === 'pago').reduce((a, b) => a + (b.valor_liquido || 0), 0);
+  const totalAberto = faturas.filter((f) => f.status === 'em_aberto').reduce((a, b) => a + (b.valor_liquido || 0), 0);
+  const totalAtrasado = faturas.filter((f) => f.status === 'atrasado').reduce((a, b) => a + (b.valor_liquido || 0), 0);
+  const totalIsento = faturas.filter((f) => f.status === 'isento').reduce((a, b) => a + (b.valor_desconto || 0), 0);
 
   const handleSalvarFatura = async (e) => {
     e.preventDefault();
+    setFeedback(null);
     try {
       await adminService.createInvoice(novaFatura);
       setModalNovaAberto(false);
+      setFeedback({ type: 'success', text: 'Fatura emitida com sucesso.' });
       await carregarDados();
     } catch (err) {
-      alert('Erro ao emitir fatura: ' + err.message);
+      setFeedback({ type: 'error', text: `Erro ao emitir fatura: ${err.message}` });
     }
   };
 
   const handleMudarStatus = async (faturaId, novoStatus) => {
+    setFeedback(null);
     try {
       await adminService.updateInvoiceStatus(faturaId, novoStatus);
+      setFeedback({ type: 'success', text: `Status atualizado para "${novoStatus}".` });
       await carregarDados();
     } catch (err) {
-      alert('Erro ao atualizar status: ' + err.message);
+      setFeedback({ type: 'error', text: `Erro ao atualizar status: ${err.message}` });
     }
   };
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-black text-white tracking-tight flex items-center gap-2">
-            <Receipt className="text-rose-400" size={22} />
-            Gestão Comercial, Faturas & Inadimplência
+            <Receipt className="text-[#b86e00]" size={22} />
+            Faturas Mensais Automáticas & Cobrança
           </h1>
           <p className="text-xs text-slate-400">
-            Controle de mensalidades, histórico de vencimentos e isenções especiais de parceiros piloto do MVP.
+            Emissão mensal automática para clientes ativos, alertas de vencimento e comunicação com identidade visual da marca.
           </p>
         </div>
 
-        <button
-          onClick={() => setModalNovaAberto(true)}
-          className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white font-bold text-xs shadow-lg shadow-rose-900/30 flex items-center gap-2 cursor-pointer transition-all self-start sm:self-auto"
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleGerarMensalidadesAutomaticas}
+            disabled={gerandoLote}
+            className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-700 flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw size={14} className={gerandoLote ? 'animate-spin' : ''} />
+            <span>{gerandoLote ? 'Processando...' : 'Gerar Mensalidades do Mês'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setModalNovaAberto(true)}
+            className="px-4 py-2.5 rounded-xl brand-gradient text-white font-bold text-xs shadow-md flex items-center gap-2 cursor-pointer"
+          >
+            <Plus size={16} />
+            <span>Fatura Avulsa</span>
+          </button>
+        </div>
+      </div>
+
+      {feedback && (
+        <div
+          className={`p-3.5 rounded-xl border text-xs font-bold flex items-center justify-between ${
+            feedback.type === 'error'
+              ? 'bg-rose-500/10 border-rose-500/30 text-rose-500'
+              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600'
+          }`}
         >
-          <Plus size={16} />
-          <span>Emitir Fatura Manual</span>
-        </button>
-      </div>
+          <span>{feedback.text}</span>
+          <button type="button" onClick={() => setFeedback(null)} className="underline ml-3 cursor-pointer">
+            Fechar
+          </button>
+        </div>
+      )}
 
-      {/* Cards de Resumo Financeiro */}
+      {/* Métricas */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
-          <div className="flex items-center justify-between text-slate-400 text-xs font-bold uppercase">
-            <span>Recebido (Pago)</span>
-            <CheckCircle2 size={16} className="text-emerald-400" />
+        <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1">
+          <span className="text-[11px] font-bold text-slate-400 uppercase">Total Liquidado</span>
+          <div className="text-xl font-black text-emerald-500">
+            R$ {totalPago.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
           </div>
-          <div className="text-2xl font-black text-white">
-            R$ {totalPago.toFixed(2)}
-          </div>
-          <p className="text-[10px] text-slate-400">Mensalidades liquidadas</p>
         </div>
-
-        <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
-          <div className="flex items-center justify-between text-slate-400 text-xs font-bold uppercase">
-            <span>Em Aberto</span>
-            <Clock size={16} className="text-blue-400" />
+        <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1">
+          <span className="text-[11px] font-bold text-slate-400 uppercase">A Receber (Em Aberto)</span>
+          <div className="text-xl font-black text-[#b86e00]">
+            R$ {totalAberto.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
           </div>
-          <div className="text-2xl font-black text-white">
-            R$ {totalAberto.toFixed(2)}
-          </div>
-          <p className="text-[10px] text-slate-400">A vencer no mês corrente</p>
         </div>
-
-        <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
-          <div className="flex items-center justify-between text-slate-400 text-xs font-bold uppercase">
-            <span>Atrasado (Inadimplente)</span>
-            <AlertCircle size={16} className="text-rose-400" />
+        <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1">
+          <span className="text-[11px] font-bold text-slate-400 uppercase">Vencido / Atrasado</span>
+          <div className="text-xl font-black text-rose-500">
+            R$ {totalAtrasado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
           </div>
-          <div className="text-2xl font-black text-white">
-            R$ {totalAtrasado.toFixed(2)}
-          </div>
-          <p className="text-[10px] text-rose-400 font-semibold">Sujeito a bloqueio de acesso (5d carência)</p>
         </div>
-
-        <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
-          <div className="flex items-center justify-between text-slate-400 text-xs font-bold uppercase">
-            <span>Isenções Piloto MVP</span>
-            <Sparkles size={16} className="text-amber-400" />
+        <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1">
+          <span className="text-[11px] font-bold text-slate-400 uppercase">Isenções / Descontos</span>
+          <div className="text-xl font-black text-blue-500">
+            R$ {totalIsento.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
           </div>
-          <div className="text-2xl font-black text-emerald-400">
-            R$ {totalIsento.toFixed(2)}
-          </div>
-          <p className="text-[10px] text-slate-400">Parceiros em teste gratuito de fluxo</p>
         </div>
       </div>
 
-      {/* Filtros e Busca */}
-      <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800/80 flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="relative w-full md:w-96">
+      {/* Filtros */}
+      <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 flex flex-col md:flex-row items-center justify-between gap-3">
+        <div className="relative w-full md:w-80">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar por número da fatura, empresa ou observação..."
-            className="w-full pl-10 pr-4 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 placeholder:text-slate-400 outline-none focus:border-rose-500 transition-all"
+            placeholder="Buscar por fatura ou empresa..."
+            className="w-full pl-10 pr-4 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 placeholder:text-slate-400 outline-none focus:border-[#ff9d0a]"
           />
         </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
-          <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1">
-            <Filter size={13} /> Status:
-          </span>
-          {['todos', 'isento', 'pago', 'em_aberto', 'atrasado'].map(st => (
+        <div className="flex flex-wrap gap-1.5 w-full md:w-auto">
+          {[
+            { id: 'todos', label: 'Todas' },
+            { id: 'em_aberto', label: 'Em Aberto' },
+            { id: 'atrasado', label: 'Vencidas' },
+            { id: 'pago', label: 'Pagas' },
+            { id: 'isento', label: 'Isentas' },
+          ].map((f) => (
             <button
-              key={st}
-              onClick={() => setFiltroStatus(st)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold uppercase transition-all cursor-pointer ${
-                filtroStatus === st
-                  ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                  : 'bg-slate-950 text-slate-400 border border-slate-800 hover:text-slate-200'
+              key={f.id}
+              type="button"
+              onClick={() => setFiltroStatus(f.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                filtroStatus === f.id
+                  ? 'brand-gradient text-white'
+                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
               }`}
             >
-              {st}
+              {f.label}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Tabela de Faturas */}
-      <div className="rounded-2xl bg-slate-900/80 border border-slate-800/80 overflow-hidden shadow-xl">
+      {/* Tabela */}
+      <div className="rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden shadow-lg">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-slate-300">
             <thead className="bg-slate-950/80 border-b border-slate-800 text-[10px] uppercase font-bold text-slate-400 tracking-wider">
               <tr>
-                <th className="py-3 px-4">Número / Empresa</th>
-                <th className="py-3 px-4">Valores (Bruto / Desc)</th>
-                <th className="py-3 px-4">Valor Líquido</th>
+                <th className="py-3 px-4">Fatura</th>
+                <th className="py-3 px-4">Empresa</th>
                 <th className="py-3 px-4">Vencimento</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Alterar Status</th>
+                <th className="py-3 px-4 text-right">Valor Líquido</th>
+                <th className="py-3 px-4 text-center">Status</th>
+                <th className="py-3 px-4 text-right">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80">
-              {faturasFiltradas.map((fat) => {
-                const tenant = tenants.find(t => t.id === fat.tenant_id);
-                return (
-                  <tr key={fat.id} className="hover:bg-slate-800/40 transition-colors">
-                    {/* Número / Empresa */}
-                    <td className="py-3.5 px-4 space-y-1">
-                      <div className="font-mono font-bold text-white flex items-center gap-2">
-                        <FileText size={14} className="text-amber-400" />
-                        <span>{fat.numero_fatura}</span>
-                      </div>
-                      <div className="text-[11px] text-slate-300 font-semibold">
-                        {tenant?.nome_fantasia || fat.tenant?.nome_fantasia || fat.tenant?.razao_social || 'Empresa Parceira'}
-                      </div>
-                      {fat.observacoes && (
-                        <div className="text-[10px] text-slate-400 italic">
-                          "{fat.observacoes}"
-                        </div>
+              {carregando ? (
+                <tr>
+                  <td colSpan="6" className="py-8 text-center text-slate-400">Carregando faturas...</td>
+                </tr>
+              ) : faturasFiltradas.length === 0 ? (
+                <tr>
+                  <td colSpan="6" className="py-8 text-center text-slate-400">Nenhuma fatura encontrada.</td>
+                </tr>
+              ) : (
+                faturasFiltradas.map((fat) => (
+                  <tr key={fat.id} className="hover:bg-slate-800/30 transition-colors">
+                    <td className="py-3.5 px-4 font-mono font-bold text-white">
+                      {fat.numero_fatura}
+                      <span className="block text-[10px] font-sans font-normal text-slate-400">{fat.observacoes || fat.metodo_pagamento}</span>
+                    </td>
+                    <td className="py-3.5 px-4 font-bold text-slate-200">
+                      {fat.tenant?.nome_fantasia || fat.tenant?.razao_social || '-'}
+                      <span className="block text-[10px] font-mono font-normal text-slate-400">{fat.tenant?.cnpj || ''}</span>
+                    </td>
+                    <td className="py-3.5 px-4 font-mono text-slate-300">
+                      {fat.data_vencimento ? new Date(`${fat.data_vencimento}T12:00:00`).toLocaleDateString('pt-BR') : '-'}
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-black text-white">
+                      R$ {Number(fat.valor_liquido || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    </td>
+                    <td className="py-3.5 px-4 text-center">
+                      {fat.status === 'pago' && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
+                          <CheckCircle2 size={11} /> Pago
+                        </span>
+                      )}
+                      {fat.status === 'em_aberto' && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-[#b86e00] border border-amber-500/30">
+                          <Clock size={11} /> Em Aberto
+                        </span>
+                      )}
+                      {fat.status === 'atrasado' && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-600 border border-rose-500/30">
+                          <AlertCircle size={11} /> Vencida
+                        </span>
+                      )}
+                      {fat.status === 'isento' && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/15 text-blue-600 border border-blue-500/30">
+                          <Sparkles size={11} /> Isento
+                        </span>
                       )}
                     </td>
-
-                    {/* Valores */}
-                    <td className="py-3.5 px-4 space-y-0.5">
-                      <div className="text-slate-300">Bruto: R$ {fat.valor_bruto?.toFixed(2)}</div>
-                      {fat.valor_desconto > 0 && (
-                        <div className="text-emerald-400 text-[11px]">
-                          Desc: - R$ {fat.valor_desconto?.toFixed(2)}
-                        </div>
-                      )}
-                    </td>
-
-                    {/* Líquido */}
-                    <td className="py-3.5 px-4">
-                      <span className="text-sm font-black text-white">
-                        R$ {fat.valor_liquido?.toFixed(2)}
-                      </span>
-                    </td>
-
-                    {/* Vencimento */}
-                    <td className="py-3.5 px-4 space-y-0.5 tabular-nums">
-                      <div className="font-medium text-slate-200">
-                        {fat.data_vencimento ? fat.data_vencimento.split('T')[0].split('-').reverse().join('/') : '-'}
-                      </div>
-                      {fat.data_pagamento && (
-                        <div className="text-[10px] text-emerald-400 font-semibold">
-                          Pago em {new Date(fat.data_pagamento).toLocaleDateString('pt-BR')}
-                        </div>
-                      )}
-                    </td>
-
-                    {/* Status Badge */}
-                    <td className="py-3.5 px-4">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                        fat.status === 'pago'
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                          : fat.status === 'isento'
-                          ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40'
-                          : fat.status === 'atrasado'
-                          ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                          : 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
-                      }`}>
-                        {fat.status}
-                      </span>
-                    </td>
-
-                    {/* Ações */}
                     <td className="py-3.5 px-4 text-right">
-                      <select
-                        value={fat.status}
-                        onChange={(e) => handleMudarStatus(fat.id, e.target.value)}
-                        className="px-2.5 py-1 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 text-xs font-bold outline-none cursor-pointer"
-                      >
-                        <option value="em_aberto">Em aberto</option>
-                        <option value="pago">Pago</option>
-                        <option value="isento">Isento (Piloto)</option>
-                        <option value="atrasado">Atrasado</option>
-                        <option value="cancelado">Cancelado</option>
-                      </select>
+                      <div className="flex items-center justify-end gap-1.5">
+                        {(fat.status === 'em_aberto' || fat.status === 'atrasado') && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setEmailModalFatura(fat)}
+                              className="px-2.5 py-1 rounded-lg bg-[#ffefd6] text-[#b86e00] border border-[#ffce85] font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                              title="Enviar comunicação por e-mail"
+                            >
+                              <Mail size={12} /> E-mail
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleMudarStatus(fat.id, 'pago')}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] cursor-pointer"
+                            >
+                              Dar Baixa
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
-                );
-              })}
+                ))
+              )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Modal Nova Fatura Manual */}
+      {/* Modal Fatura Avulsa */}
       {modalNovaAberto && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4 text-slate-200">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h2 className="text-base font-black text-white flex items-center gap-2">
-                <Receipt size={18} className="text-rose-400" />
-                Emitir Nova Fatura Manual
-              </h2>
-              <button onClick={() => setModalNovaAberto(false)}><X size={20} /></button>
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
+          <div className="bg-white text-slate-900 border border-slate-200 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-black">Emitir Fatura Avulsa</h3>
+              <button type="button" onClick={() => setModalNovaAberto(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                <X size={18} />
+              </button>
             </div>
-
-            <form onSubmit={handleSalvarFatura} className="space-y-3.5 text-xs">
+            <form onSubmit={handleSalvarFatura} className="space-y-3 text-xs">
               <div>
-                <label className="block text-[11px] font-bold text-slate-300 mb-1">Empresa / Tenant *</label>
+                <label className="block font-bold text-slate-700 mb-1">Empresa *</label>
                 <select
+                  required
                   value={novaFatura.tenant_id}
                   onChange={(e) => setNovaFatura({ ...novaFatura, tenant_id: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 outline-none"
-                  required
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white outline-none"
                 >
-                  {tenants.map(t => (
-                    <option key={t.id} value={t.id}>{t.nome_fantasia} ({t.cnpj})</option>
+                  {tenants.map((t) => (
+                    <option key={t.id} value={t.id}>{t.nome_fantasia}</option>
                   ))}
                 </select>
               </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 mb-1">Valor Bruto (R$) *</label>
+                  <label className="block font-bold text-slate-700 mb-1">Valor Bruto (R$) *</label>
                   <input
                     type="number"
                     step="0.01"
                     required
                     value={novaFatura.valor_bruto}
                     onChange={(e) => setNovaFatura({ ...novaFatura, valor_bruto: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 outline-none"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none"
                   />
                 </div>
-
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 mb-1">Desconto (R$)</label>
+                  <label className="block font-bold text-slate-700 mb-1">Desconto (R$)</label>
                   <input
                     type="number"
                     step="0.01"
                     value={novaFatura.valor_desconto}
                     onChange={(e) => setNovaFatura({ ...novaFatura, valor_desconto: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 outline-none"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none"
                   />
                 </div>
               </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-300 mb-1">Data de Vencimento *</label>
-                  <input
-                    type="date"
-                    required
-                    value={novaFatura.data_vencimento}
-                    onChange={(e) => setNovaFatura({ ...novaFatura, data_vencimento: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-300 mb-1">Status Inicial *</label>
-                  <select
-                    value={novaFatura.status}
-                    onChange={(e) => setNovaFatura({ ...novaFatura, status: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 outline-none"
-                  >
-                    <option value="em_aberto">Em aberto</option>
-                    <option value="pago">Pago</option>
-                    <option value="isento">Isento (Piloto)</option>
-                  </select>
-                </div>
-              </div>
-
               <div>
-                <label className="block text-[11px] font-bold text-slate-300 mb-1">Observações</label>
+                <label className="block font-bold text-slate-700 mb-1">Vencimento *</label>
+                <input
+                  type="date"
+                  required
+                  value={novaFatura.data_vencimento}
+                  onChange={(e) => setNovaFatura({ ...novaFatura, data_vencimento: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Observações</label>
                 <input
                   type="text"
                   value={novaFatura.observacoes}
                   onChange={(e) => setNovaFatura({ ...novaFatura, observacoes: e.target.value })}
-                  placeholder="Ex: Mensalidade piloto ou desconto comercial"
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 outline-none"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none"
                 />
               </div>
-
-              <div className="flex justify-end gap-3 pt-3 border-t border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setModalNovaAberto(false)}
-                  className="px-4 py-2 text-slate-400 hover:text-white"
-                >
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onClick={() => setModalNovaAberto(false)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold cursor-pointer">
                   Cancelar
                 </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold"
-                >
+                <button type="submit" className="px-5 py-2 rounded-xl brand-gradient text-white font-bold cursor-pointer">
                   Emitir Fatura
                 </button>
               </div>

@@ -135,3 +135,54 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Identidade Visual QualityControl Pro para o Console Super Admin (Modo Claro padrão) */
+.admin-light .bg-slate-900\/80,
+.admin-light .bg-slate-900\/90,
+.admin-light .bg-slate-900 {
+  background-color: #ffffff;
+}
+.admin-light .bg-slate-950\/80,
+.admin-light .bg-slate-950\/70,
+.admin-light .bg-slate-950\/60,
+.admin-light .bg-slate-950 {
+  background-color: #faf8f5;
+}
+.admin-light .bg-slate-800\/60,
+.admin-light .bg-slate-800 {
+  background-color: #f8fafc;
+}
+.admin-light .border-slate-800\/80,
+.admin-light .border-slate-800,
+.admin-light .border-slate-700 {
+  border-color: #e2e8f0;
+}
+.admin-light .divide-slate-800\/80 > :not(:last-child) {
+  border-color: #f1f5f9;
+}
+.admin-light .text-white {
+  color: #0f172a;
+}
+.admin-light .bg-gradient-to-r.from-slate-900 .text-white,
+.admin-light .brand-gradient .text-white,
+.admin-light .brand-gradient,
+.admin-light .bg-rose-600,
+.admin-light .bg-emerald-600 {
+  color: #ffffff;
+}
+.admin-light .bg-gradient-to-r.from-slate-900,
+.admin-light .bg-gradient-to-b.from-slate-900\/90 {
+  background: linear-gradient(135deg, #fff7ed 0%, #ffefd6 100%);
+  border-color: #ffce85;
+}
+.admin-light .bg-gradient-to-r.from-slate-900 .text-white,
+.admin-light .bg-gradient-to-b.from-slate-900\/90 .text-white {
+  color: #0f172a;
+}
+.admin-light .text-slate-200,
+.admin-light .text-slate-300 {
+  color: #1e293b;
+}
+.admin-light .text-slate-400 {
+  color: #64748b;
+}

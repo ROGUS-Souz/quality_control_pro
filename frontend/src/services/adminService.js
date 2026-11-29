@@ -4,7 +4,36 @@
  * Conformidade estrita com LGPD & Isolamento Operacional Absoluto (Zero Content Inspection)
  */
 
+import { createClient } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+
+// Cliente isolado sem persistência de sessão para provisionar usuários sem deslogar o Super Admin
+function createEphemeralAuthClient() {
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  return createClient(url, key, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
+
+export const MODULOS_DISPONIVEIS = [
+  { key: 'temperaturas_equipamentos', label: 'Controle de Temperatura de Equipamentos (Quente & Frio)', categoria: 'Sanitário' },
+  { key: 'oleo_fritura', label: 'Controle e Troca de Óleo de Fritura', categoria: 'Sanitário' },
+  { key: 'higienizacao_hortifruti', label: 'Higienização e Cloração de Hortifrúti', categoria: 'Sanitário' },
+  { key: 'documentacao', label: 'Dossiê Sanitário & Alvarás (ANVISA)', categoria: 'Sanitário' },
+  { key: 'estoque_validade_recebimento', label: 'Planilha de Validade & Recebimento', categoria: 'Operação' },
+  { key: 'rendimento_proteinas', label: 'Controle de Rendimento de Carnes/Proteínas', categoria: 'Custos' },
+  { key: 'descartes_perdas', label: 'Gestão de Descartes & Perdas', categoria: 'Custos' },
+  { key: 'cmv_gestao', label: 'Dashboard de CMV & Rentabilidade', categoria: 'Gestão' },
+  { key: 'fichas_tecnicas', label: 'Fichas Técnicas Operacionais Completas', categoria: 'Cardápio' },
+  { key: 'rotulagem_anvisa', label: 'Rotulagem ANVISA RDC 429/543', categoria: 'Regulatório' },
+  { key: 'checklists_avancados', label: 'Checklists Sanitários Customizáveis', categoria: 'Sanitário' },
+  { key: 'manual_boas_praticas_editavel', label: 'Manual de Boas Práticas Editável', categoria: 'Regulatório' },
+];
 
 // ==============================================================================
 // UTILITÁRIOS: VALIDAÇÃO E FORMATAÇÃO DE CNPJ
@@ -152,6 +181,21 @@ export const PLANOS_SISTEMA = [
     ],
     badgeColor: 'border-purple-500/30 text-purple-400 bg-purple-500/10',
   },
+  {
+    id: '10000000-0000-0000-0000-000000000004',
+    nome: 'Plano Personalizado',
+    slug: 'personalizado',
+    preco_mensal: 0.0,
+    preco_loja_adicional: 50.0,
+    minimo_lojas: 1,
+    limite_lojas: 999,
+    limite_operadores: 9999,
+    limite_rts: 9999,
+    limite_storage_mb: 30720,
+    modulos_inclusos: [],
+    modulos_labels: ['Módulos individuais selecionados sob medida para cada cliente ou unidade'],
+    badgeColor: 'border-amber-500/40 text-amber-500 bg-amber-500/10',
+  },
 ];
 
 export function calcularValorPlano(plano, lojasContratadas = 1) {
@@ -224,6 +268,10 @@ export const adminService = {
       status: tenantData.is_piloto_gratuito ? 'ativo' : tenantData.status || 'trial',
       plano_id: planoSelecionado.id,
       lojas_contratadas: lojasContratadas,
+      modulos_customizados:
+        Array.isArray(tenantData.modulos_customizados) && tenantData.modulos_customizados.length > 0
+          ? tenantData.modulos_customizados
+          : null,
       is_piloto_gratuito: Boolean(tenantData.is_piloto_gratuito),
       bloqueado_inadimplencia: false,
       trial_expira_em:
@@ -299,6 +347,75 @@ export const adminService = {
     };
 
     return this.updateTenant(id, updates);
+  },
+
+  async updateTenantPlan(tenantId, planoId, modulosCustomizados = null, lojasContratadas = null) {
+    const updates = {
+      plano_id: planoId,
+      modulos_customizados:
+        Array.isArray(modulosCustomizados) && modulosCustomizados.length > 0
+          ? modulosCustomizados
+          : null,
+    };
+    if (lojasContratadas !== null && lojasContratadas !== undefined) {
+      updates.lojas_contratadas = parseInt(lojasContratadas, 10) || 1;
+    }
+    return this.updateTenant(tenantId, updates);
+  },
+
+  async deleteTenant(tenantId) {
+    await this.logAdminAction('EXCLUIR_TENANT', { tenantId }, null);
+    const { error } = await supabase.from('tenants').delete().eq('id', tenantId);
+    if (error) {
+      throw new Error(
+        error.message.includes('Violação Sanitária') || error.code === '23503'
+          ? 'Este cliente já possui registros sanitários imutáveis (RDC 216/04). Suspenda o acesso em vez de excluir definitivamente.'
+          : `Erro ao excluir cliente: ${error.message}`
+      );
+    }
+    return { success: true };
+  },
+
+  async deleteRestaurante(restauranteId, tenantId = null) {
+    await this.logAdminAction('EXCLUIR_RESTAURANTE', { restauranteId }, tenantId);
+    const { error } = await supabase.from('restaurantes').delete().eq('id', restauranteId);
+    if (error) {
+      throw new Error(
+        error.message.includes('Violação Sanitária') || error.code === '23503'
+          ? 'Esta unidade possui registros sanitários vinculados (RDC 216/04) e não pode ser excluída.'
+          : `Erro ao excluir restaurante: ${error.message}`
+      );
+    }
+    return { success: true };
+  },
+
+  async updatePlan(planId, planUpdates) {
+    const payload = {
+      nome: planUpdates.nome,
+      preco_mensal: Number(planUpdates.preco_mensal),
+      preco_loja_adicional: Number(planUpdates.preco_loja_adicional || 0),
+      minimo_lojas: parseInt(planUpdates.minimo_lojas, 10) || 1,
+      limite_lojas: parseInt(planUpdates.limite_lojas, 10) || 1,
+      limite_operadores: parseInt(planUpdates.limite_operadores, 10) || 10,
+      limite_rts: parseInt(planUpdates.limite_rts, 10) || 1,
+      limite_storage_mb: parseInt(planUpdates.limite_storage_mb, 10) || 3072,
+      modulos_inclusos: Array.isArray(planUpdates.modulos_inclusos) ? planUpdates.modulos_inclusos : [],
+      ativo: planUpdates.ativo !== undefined ? Boolean(planUpdates.ativo) : true,
+    };
+
+    const { data, error } = await supabase
+      .from('planos')
+      .update(payload)
+      .eq('id', planId)
+      .select('*')
+      .single();
+
+    if (error || !data) {
+      throw new Error(error?.message || 'Erro ao atualizar plano.');
+    }
+
+    await this.logAdminAction('ATUALIZAR_PLANO', { planId, nome: payload.nome, preco_mensal: payload.preco_mensal });
+    return data;
   },
 
   async getPlans() {
@@ -425,7 +542,8 @@ export const adminService = {
       resolvedRestaurantId = restList[0].id;
     }
 
-    const { data: authData, error: authErr } = await supabase.auth.signUp({
+    const authClient = createEphemeralAuthClient();
+    const { data: authData, error: authErr } = await authClient.auth.signUp({
       email: cleanEmail,
       password,
       options: {
@@ -442,6 +560,7 @@ export const adminService = {
       nome: name.trim(),
       email: cleanEmail,
       role: role || 'gestor',
+      crn: userData.crn || null,
       restaurante_id: resolvedRestaurantId,
       tenant_id: tenantId,
     });
@@ -454,6 +573,126 @@ export const adminService = {
     return { success: true, user: authData.user };
   },
 
+  async provisionUsersBatch(tenantId, restaurantId, usersList = []) {
+    const results = [];
+    for (const u of usersList) {
+      try {
+        await this.provisionUser(tenantId, { ...u, restaurantId });
+        results.push({ email: u.email, name: u.name, ok: true });
+      } catch (err) {
+        results.push({ email: u.email, name: u.name, ok: false, error: err.message });
+      }
+    }
+    return results;
+  },
+
+  async gerarFaturasMensaisAutomaticas() {
+    const hoje = new Date();
+    const hojeStr = hoje.toISOString().split('T')[0];
+    const mesAno = hojeStr.slice(0, 7); // YYYY-MM
+
+    // 1. Atualiza faturas vencidas (em_aberto -> atrasado)
+    await supabase
+      .from('faturas')
+      .update({ status: 'atrasado' })
+      .eq('status', 'em_aberto')
+      .lt('data_vencimento', hojeStr);
+
+    // 2. Busca tenants ativos (não pilotos) e faturas do mês atual
+    const [{ data: tenants }, { data: faturasMes }] = await Promise.all([
+      supabase.from('tenants').select('*, plano:planos(*)').eq('status', 'ativo').eq('is_piloto_gratuito', false),
+      supabase.from('faturas').select('tenant_id, data_emissao').gte('data_emissao', `${mesAno}-01`),
+    ]);
+
+    const tenantsComFatura = new Set((faturasMes || []).map((f) => f.tenant_id));
+    const criadas = [];
+
+    for (const t of tenants || []) {
+      if (tenantsComFatura.has(t.id)) continue;
+      const valor = calcularValorPlano(t.plano, t.lojas_contratadas || 1);
+      if (valor <= 0) continue;
+
+      const venc = new Date(hoje.getFullYear(), hoje.getMonth(), Math.min(28, hoje.getDate() + 10))
+        .toISOString()
+        .split('T')[0];
+
+      const { data: novaFat } = await supabase
+        .from('faturas')
+        .insert([
+          {
+            tenant_id: t.id,
+            numero_fatura: `FAT-${mesAno.replace('-', '')}-${String(Date.now()).slice(-5)}`,
+            valor_bruto: valor,
+            valor_desconto: 0,
+            valor_liquido: valor,
+            status: 'em_aberto',
+            data_emissao: hojeStr,
+            data_vencimento: venc,
+            metodo_pagamento: 'boleto_pix',
+            observacoes: `Mensalidade automática referente a ${mesAno}`,
+          },
+        ])
+        .select('*')
+        .single();
+
+      if (novaFat) criadas.push(novaFat);
+    }
+
+    if (criadas.length > 0) {
+      await this.logAdminAction('EMISSAO_AUTOMATICA_LOTE', { mesAno, quantidade: criadas.length });
+    }
+    return criadas;
+  },
+
+  async getOverdueInvoices() {
+    const hojeStr = new Date().toISOString().split('T')[0];
+    const { data, error } = await supabase
+      .from('faturas')
+      .select('*, tenant:tenants(id, nome_fantasia, razao_social, contato_nome, contato_email, cnpj)')
+      .or(`status.eq.atrasado,and(status.eq.em_aberto,data_vencimento.lt.${hojeStr})`)
+      .order('data_vencimento', { ascending: true });
+
+    if (error) return [];
+    return data || [];
+  },
+
+  buildOverdueEmailTemplate(fatura) {
+    const empresa = fatura?.tenant?.nome_fantasia || fatura?.tenant?.razao_social || 'Cliente';
+    const contato = fatura?.tenant?.contato_nome || 'Responsável Financeiro';
+    const valor = Number(fatura?.valor_liquido || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+    const vencimento = fatura?.data_vencimento
+      ? new Date(`${fatura.data_vencimento}T12:00:00`).toLocaleDateString('pt-BR')
+      : '-';
+
+    const subject = `[QualityControl Pro] Aviso de Fatura Vencida - ${fatura?.numero_fatura || ''} (${empresa})`;
+    const html = `<!DOCTYPE html>
+<html lang="pt-BR"><body style="margin:0;padding:24px;background:#faf8f5;font-family:'Plus Jakarta Sans',Arial,sans-serif;color:#0f172a;">
+  <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
+    <div style="background:linear-gradient(135deg,#ff9d0a 0%,#b86e00 100%);padding:24px 28px;color:#ffffff;">
+      <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;opacity:0.9;">QualityControl Pro • Gestão Sanitária 360°</div>
+      <h1 style="margin:6px 0 0;font-size:20px;font-weight:800;">Aviso de Pendência Financeira</h1>
+    </div>
+    <div style="padding:28px;">
+      <p style="margin:0 0 14px;font-size:14px;">Olá, <strong>${contato}</strong> (${empresa}),</p>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#334155;">Identificamos que a fatura abaixo encontra-se vencida em nosso sistema de faturamento:</p>
+      <div style="background:#fff7ed;border:1px solid #ffce85;border-radius:12px;padding:16px;margin-bottom:20px;">
+        <div style="font-size:12px;color:#92400e;"><strong>Fatura:</strong> ${fatura?.numero_fatura || '-'}</div>
+        <div style="font-size:12px;color:#92400e;margin-top:4px;"><strong>Vencimento:</strong> ${vencimento}</div>
+        <div style="font-size:16px;color:#b86e00;font-weight:800;margin-top:8px;">Valor: R$ ${valor}</div>
+      </div>
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#475569;">Para evitar a suspensão preventiva de acesso à plataforma e aos registros sanitários (RDC 216/04), regularize o pagamento ou responda este e-mail com o comprovante.</p>
+    </div>
+    <div style="padding:16px 28px;background:#faf8f5;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;">
+      QualityControl Pro • Compliance Sanitário & Gestão Operacional
+    </div>
+  </div>
+</body></html>`;
+
+    const text = `Olá ${contato} (${empresa}),\n\nIdentificamos que a fatura ${fatura?.numero_fatura || ''} no valor de R$ ${valor}, com vencimento em ${vencimento}, encontra-se em aberto.\n\nPor favor, regularize o pagamento ou envie o comprovante para manter seu acesso ativo.\n\nQualityControl Pro`;
+
+    return { subject, html, text };
+  },
+
   /**
    * Telemetria Volumétrica e de Tráfego orientada à Privacidade (LGPD)
    * Consulta exclusivamente public.tenant_usage_metrics e metadados comerciais.
@@ -461,20 +700,20 @@ export const adminService = {
   async getTelemetry(tenantId = null) {
     const { data: tenantsData, error: tenantsErr } = await supabase
       .from('tenants')
-      .select('id, nome_fantasia, cnpj, status, plano_id, lojas_contratadas, bloqueado_inadimplencia, plano:planos(nome, slug, limite_storage_mb)');
+      .select('id, nome_fantasia, cnpj, status, plano_id, lojas_contratadas, bloqueado_inadimplencia, created_at, plano:planos(nome, slug, limite_storage_mb, limite_lojas, limite_operadores)');
 
     if (tenantsErr) {
       throw new Error(`Erro ao carregar tenants para telemetria: ${tenantsErr.message}`);
     }
 
-    let metricsQuery = supabase
-      .from('tenant_usage_metrics')
-      .select('*')
-      .order('periodo', { ascending: true });
+    const [{ data: metricsData, error: metricsErr }, { count: restaurantesCount }, { count: usuariosCount }] = await Promise.all([
+      tenantId
+        ? supabase.from('tenant_usage_metrics').select('*').eq('tenant_id', tenantId).order('periodo', { ascending: true })
+        : supabase.from('tenant_usage_metrics').select('*').order('periodo', { ascending: true }),
+      supabase.from('restaurantes').select('*', { count: 'exact', head: true }),
+      supabase.from('perfis_usuarios').select('*', { count: 'exact', head: true }).neq('role', 'super_admin'),
+    ]);
 
-    if (tenantId) metricsQuery = metricsQuery.eq('tenant_id', tenantId);
-
-    const { data: metricsData, error: metricsErr } = await metricsQuery;
     if (metricsErr) {
       throw new Error(`Erro ao carregar métricas volumétricas: ${metricsErr.message}`);
     }
@@ -483,28 +722,59 @@ export const adminService = {
     const metrics = metricsData || [];
     const targetTenants = tenantId ? tenants.filter((t) => t.id === tenantId) : tenants;
 
-    // Agrupa métricas reais por tenant
+    // Agrupa métricas reais por tenant (incluindo detalhamento operacional)
     const metricasPorTenantMap = {};
     metrics.forEach((m) => {
       if (!metricasPorTenantMap[m.tenant_id]) {
         metricasPorTenantMap[m.tenant_id] = {
           storageBytes: 0,
+          bytesTransferred: 0,
           requests: 0,
           registros: 0,
+          fotosEnviadas: 0,
+          checklistsCriados: 0,
+          cadastrosRealizados: 0,
+          afericoesTemperatura: 0,
+          descartesRegistrados: 0,
+          activeUsers: 0,
+          diasAtivos: 0,
         };
       }
-      metricasPorTenantMap[m.tenant_id].storageBytes = Math.max(
-        metricasPorTenantMap[m.tenant_id].storageBytes,
-        Number(m.storage_used_bytes || 0)
-      );
-      metricasPorTenantMap[m.tenant_id].requests += Number(m.api_requests_count || 0);
-      metricasPorTenantMap[m.tenant_id].registros += Number(m.records_created_count || 0);
+      const acc = metricasPorTenantMap[m.tenant_id];
+      acc.storageBytes = Math.max(acc.storageBytes, Number(m.storage_bytes_used ?? m.storage_used_bytes ?? 0));
+      acc.bytesTransferred += Number(m.bytes_transferred || 0);
+      acc.requests += Number(m.total_requests ?? m.api_requests_count ?? 0);
+      acc.registros += Number(m.records_created_count || 0);
+      acc.fotosEnviadas += Number(m.fotos_enviadas || 0);
+      acc.checklistsCriados += Number(m.checklists_criados || 0);
+      acc.cadastrosRealizados += Number(m.cadastros_realizados || 0);
+      acc.afericoesTemperatura += Number(m.afericoes_temperatura || 0);
+      acc.descartesRegistrados += Number(m.descartes_registrados || 0);
+      acc.activeUsers = Math.max(acc.activeUsers, Number(m.active_users_count || 0));
+      acc.diasAtivos += 1;
     });
 
     const telemetriaPorTenant = targetTenants.map((t) => {
-      const m = metricasPorTenantMap[t.id] || { storageBytes: 0, requests: 0, registros: 0 };
-      const storageUsadoMb = Math.round(m.storageBytes / (1024 * 1024));
+      const m = metricasPorTenantMap[t.id] || {
+        storageBytes: 0,
+        bytesTransferred: 0,
+        requests: 0,
+        registros: 0,
+        fotosEnviadas: 0,
+        checklistsCriados: 0,
+        cadastrosRealizados: 0,
+        afericoesTemperatura: 0,
+        descartesRegistrados: 0,
+        activeUsers: 0,
+        diasAtivos: 0,
+      };
+      const storageUsadoMb = +(m.storageBytes / (1024 * 1024)).toFixed(2);
       const limiteMb = t.plano?.limite_storage_mb || 3072;
+      const diasBase = Math.max(1, m.diasAtivos);
+      const mediaDiariaRegistros = m.registros / diasBase;
+      const previsao30dRegistros = Math.round(mediaDiariaRegistros * 30);
+      const previsao90dRegistros = Math.round(mediaDiariaRegistros * 90);
+
       return {
         tenantId: t.id,
         nome: t.nome_fantasia,
@@ -516,13 +786,27 @@ export const adminService = {
         percentualStorage: Math.min(100, Math.round((storageUsadoMb / limiteMb) * 100)),
         requisicoes: m.requests,
         registros: m.registros,
+        trafegoMb: +(m.bytesTransferred / (1024 * 1024)).toFixed(2),
+        fotosEnviadas: m.fotosEnviadas,
+        checklistsCriados: m.checklistsCriados,
+        cadastrosRealizados: m.cadastrosRealizados,
+        afericoesTemperatura: m.afericoesTemperatura,
+        descartesRegistrados: m.descartesRegistrados,
+        activeUsers: m.activeUsers,
+        previsao30dRegistros,
+        previsao90dRegistros,
       };
     });
 
-    const totalStorageMb = telemetriaPorTenant.reduce((acc, t) => acc + t.storageUsadoMb, 0);
+    const totalStorageMb = +telemetriaPorTenant.reduce((acc, t) => acc + t.storageUsadoMb, 0).toFixed(2);
+    const limiteStorageMbTotal = targetTenants.reduce((acc, t) => acc + (t.plano?.limite_storage_mb || 3072), 0);
     const totalRequests = telemetriaPorTenant.reduce((acc, t) => acc + t.requisicoes, 0);
     const totalRegistros = telemetriaPorTenant.reduce((acc, t) => acc + t.registros, 0);
+    const totalFotos = telemetriaPorTenant.reduce((acc, t) => acc + t.fotosEnviadas, 0);
+    const totalChecklists = telemetriaPorTenant.reduce((acc, t) => acc + t.checklistsCriados, 0);
+    const totalCadastros = telemetriaPorTenant.reduce((acc, t) => acc + t.cadastrosRealizados, 0);
     const totalLojas = targetTenants.reduce((acc, t) => acc + (t.lojas_contratadas || 1), 0);
+    const limiteOperadoresTotal = targetTenants.reduce((acc, t) => acc + (t.plano?.limite_operadores || 10), 0);
 
     // Série temporal agregada real por período
     const porDataMap = {};
@@ -531,9 +815,9 @@ export const adminService = {
       if (!porDataMap[key]) {
         porDataMap[key] = { data: key, requisicoes: 0, registrosCriados: 0, storageMb: 0 };
       }
-      porDataMap[key].requisicoes += Number(m.api_requests_count || 0);
+      porDataMap[key].requisicoes += Number(m.total_requests ?? m.api_requests_count ?? 0);
       porDataMap[key].registrosCriados += Number(m.records_created_count || 0);
-      porDataMap[key].storageMb += Math.round(Number(m.storage_used_bytes || 0) / (1024 * 1024));
+      porDataMap[key].storageMb += Math.round(Number(m.storage_bytes_used ?? m.storage_used_bytes ?? 0) / (1024 * 1024));
     });
 
     return {
@@ -543,15 +827,23 @@ export const adminService = {
         tenantsTrial: tenants.filter((t) => t.status === 'trial').length,
         tenantsSuspensos: tenants.filter((t) => t.status === 'suspenso' || t.bloqueado_inadimplencia).length,
         totalLojas,
+        restaurantesCadastrados: restaurantesCount || 0,
+        usuariosAtivos: usuariosCount || 0,
+        limiteOperadoresTotal,
         totalStorageMb,
         totalStorageGb: (totalStorageMb / 1024).toFixed(2),
+        limiteStorageGbTotal: (limiteStorageMbTotal / 1024).toFixed(0),
         totalRequests,
         totalRegistros,
+        totalFotos,
+        totalChecklists,
+        totalCadastros,
       },
       distribuicaoPlanos: {
         essencial: tenants.filter((t) => t.plano?.slug === 'essencial' || t.plano_id === PLANOS_SISTEMA[0].id).length,
         profissional: tenants.filter((t) => t.plano?.slug === 'profissional' || t.plano_id === PLANOS_SISTEMA[1].id).length,
         premium: tenants.filter((t) => t.plano?.slug === 'premium' || t.plano_id === PLANOS_SISTEMA[2].id).length,
+        personalizado: tenants.filter((t) => t.plano?.slug === 'personalizado' || t.plano_id === PLANOS_SISTEMA[3].id).length,
       },
       serieTemporal: Object.values(porDataMap).slice(-7),
       telemetriaPorTenant,

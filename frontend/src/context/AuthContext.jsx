@@ -194,9 +194,13 @@ export function AuthProvider({ children }) {
           cnpj: restRaw.cnpj || tenant?.cnpj || '',
         };
 
-        const modulosPlano = Array.isArray(tenant?.plano?.modulos_inclusos)
-          ? tenant.plano.modulos_inclusos
-          : [];
+        const modulosPlano = Array.isArray(restRaw.modulos_customizados)
+          ? restRaw.modulos_customizados
+          : Array.isArray(tenant?.modulos_customizados)
+            ? tenant.modulos_customizados
+            : Array.isArray(tenant?.plano?.modulos_inclusos)
+              ? tenant.plano.modulos_inclusos
+              : [];
 
         const usuarioCarregado = {
           id: perfil.id,
