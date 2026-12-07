@@ -20,6 +20,9 @@ import {
   Award,
   Trash2,
   Scale,
+  Truck,
+  Calendar,
+  ClipboardList,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -29,6 +32,7 @@ export default function Sidebar({ isOpen, onClose }) {
   const [dashboardsOpen, setDashboardsOpen] = useState(true);
   const [checklistsOpen, setChecklistsOpen] = useState(true);
   const [gestaoOpen, setGestaoOpen] = useState(true);
+  const [docsOpen, setDocsOpen] = useState(true);
 
   const subNavItemClass = ({ isActive }) =>
     `flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
@@ -240,17 +244,38 @@ export default function Sidebar({ isOpen, onClose }) {
 
             {gestaoOpen && (
               <div className="mt-1 pl-2 space-y-1">
-                {hasModule('estoque_validade_recebimento') && (
-                  <NavLink to="/estoque" className={subNavItemClass} onClick={onClose}>
-                    <Boxes size={16} />
-                    <span>
-                      {isManipulador
-                        ? 'Requisições & Validade'
-                        : isNutri
-                          ? 'Estoque & Validade (FEFO)'
-                          : 'Estoque de Insumos & Custos'}
-                    </span>
-                  </NavLink>
+                {hasModule('estoque_validade_recebimento') && !isManipulador && (
+                  <>
+                    <NavLink to="/estoque/recebimento" className={subNavItemClass} onClick={onClose}>
+                      <Truck size={16} />
+                      <span>Controle de Recebimento</span>
+                    </NavLink>
+                    <NavLink to="/estoque/validade" className={subNavItemClass} onClick={onClose}>
+                      <Calendar size={16} />
+                      <span>Planilha de Validade (PVPS)</span>
+                    </NavLink>
+                    <NavLink to="/estoque/insumos" className={subNavItemClass} onClick={onClose}>
+                      <Boxes size={16} />
+                      <span>Estoque de Insumos</span>
+                    </NavLink>
+                    <NavLink to="/estoque/requisicoes" className={subNavItemClass} onClick={onClose}>
+                      <ClipboardList size={16} />
+                      <span>Requisições da Cozinha</span>
+                    </NavLink>
+                  </>
+                )}
+
+                {hasModule('estoque_validade_recebimento') && isManipulador && (
+                  <>
+                    <NavLink to="/estoque/requisicoes" className={subNavItemClass} onClick={onClose}>
+                      <ClipboardList size={16} />
+                      <span>Minhas Requisições</span>
+                    </NavLink>
+                    <NavLink to="/estoque/validade" className={subNavItemClass} onClick={onClose}>
+                      <Calendar size={16} />
+                      <span>Planilha de Validade (PVPS)</span>
+                    </NavLink>
+                  </>
                 )}
 
                 {hasModule('fichas_tecnicas') && (
@@ -265,16 +290,38 @@ export default function Sidebar({ isOpen, onClose }) {
                     </span>
                   </NavLink>
                 )}
+              </div>
+            )}
+          </div>
 
-                {hasModule('documentacao') && (
+          {/* Seção 4: Documentação (Alvarás, ASOs, MBPF) */}
+          {hasModule('documentacao') && (
+            <div className="pt-2 border-t border-[#ffefd6] space-y-1">
+              <button
+                type="button"
+                onClick={() => setDocsOpen(!docsOpen)}
+                className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-900/60 hover:text-[#b86e00] cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <FolderArchive size={16} className="text-[#ff9d0a]" />
+                  Documentação
+                </span>
+                <ChevronDown
+                  size={14}
+                  className={`transition-transform duration-200 ${docsOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {docsOpen && (
+                <div className="mt-1 pl-2 space-y-1">
                   <NavLink to="/documentos" className={subNavItemClass} onClick={onClose}>
                     <FolderArchive size={16} />
                     <span>{isManipulador ? 'Espelho Sanitário (Auditoria)' : 'Documentos & Alvarás'}</span>
                   </NavLink>
-                )}
-              </div>
-            )}
-          </div>
+                </div>
+              )}
+            </div>
+          )}
         </nav>
 
         {/* Rodapé com Informação Regulatória */}

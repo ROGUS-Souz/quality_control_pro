@@ -208,12 +208,44 @@ export default function App() {
                 }
               />
 
-              {/* 3. Módulos de Operação, Custos e Dossiê */}
+              {/* 3. Módulos de Operação, Custos e Documentação */}
               <Route
                 path="estoque"
                 element={
                   <ProtectedRoute requiredModule="estoque_validade_recebimento">
                     <EstoquePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="estoque/recebimento"
+                element={
+                  <ProtectedRoute allowedRoles={['gestor', 'nutricionista']} requiredModule="estoque_validade_recebimento">
+                    <EstoquePage defaultTab="recebimento" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="estoque/validade"
+                element={
+                  <ProtectedRoute requiredModule="estoque_validade_recebimento">
+                    <EstoquePage defaultTab="validade" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="estoque/insumos"
+                element={
+                  <ProtectedRoute allowedRoles={['gestor', 'nutricionista']} requiredModule="estoque_validade_recebimento">
+                    <EstoquePage defaultTab="estoque" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="estoque/requisicoes"
+                element={
+                  <ProtectedRoute requiredModule="estoque_validade_recebimento">
+                    <EstoquePage defaultTab="requisicoes" />
                   </ProtectedRoute>
                 }
               />

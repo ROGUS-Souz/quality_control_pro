@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../services/supabase';
 
 const AuthContext = createContext(null);
@@ -80,6 +80,7 @@ export function AuthProvider({ children }) {
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [carregandoAuth, setCarregandoAuth] = useState(true);
   const [authError, setAuthError] = useState(null);
+  const inflightProfileRef = useRef(null);
 
   const limparEstadoSessao = useCallback(() => {
     setSession(null);
@@ -104,135 +105,148 @@ export function AuthProvider({ children }) {
         return null;
       }
 
-      try {
-        const { data: perfil, error: perfilErr } = await supabase
-          .from('perfis_usuarios')
-          .select(
-            `
-            *,
-            restaurante:restaurantes(
+      if (inflightProfileRef.current?.userId === authUser.id) {
+        return inflightProfileRef.current.promise;
+      }
+
+      const promise = (async () => {
+        try {
+          const { data: perfil, error: perfilErr } = await supabase
+            .from('perfis_usuarios')
+            .select(
+              `
               *,
-              tenant:tenants(
+              restaurante:restaurantes(
                 *,
-                plano:planos(*)
+                tenant:tenants(
+                  *,
+                  plano:planos(*)
+                )
               )
+            `
             )
-          `
-          )
-          .eq('id', authUser.id)
-          .maybeSingle();
+            .eq('id', authUser.id)
+            .maybeSingle();
 
-        // Fallback seguro APENAS se app_metadata (assinado pelo servidor) indicar super_admin
-        if ((!perfil || perfilErr) && authUser.app_metadata?.role === 'super_admin') {
-          const adminUser = {
-            id: authUser.id,
-            name: authUser.user_metadata?.name || authUser.email?.split('@')[0] || 'Super Admin',
-            email: authUser.email,
-            restaurantId: null,
-            restaurantName: 'Console Master Multi-Tenant',
-            tenantId: null,
-            ...METADADOS_PERFIS.super_admin,
+          // Fallback seguro APENAS se app_metadata (assinado pelo servidor) indicar super_admin
+          if ((!perfil || perfilErr) && authUser.app_metadata?.role === 'super_admin') {
+            const adminUser = {
+              id: authUser.id,
+              name: authUser.user_metadata?.name || authUser.email?.split('@')[0] || 'Super Admin',
+              email: authUser.email,
+              restaurantId: null,
+              restaurantName: 'Console Master Multi-Tenant',
+              tenantId: null,
+              ...METADADOS_PERFIS.super_admin,
+            };
+            setUser(adminUser);
+            setRoleAtiva('super_admin');
+            setActiveRestaurant(null);
+            setModulosInclusos([]);
+            return adminUser;
+          }
+
+          if (perfilErr || !perfil) {
+            setAuthError('Perfil operacional não provisionado para esta conta.');
+            await supabase.auth.signOut().catch(() => {});
+            limparEstadoSessao();
+            return null;
+          }
+
+          const role = METADADOS_PERFIS[perfil.role] ? perfil.role : 'manipulador';
+          const meta = METADADOS_PERFIS[role];
+
+          if (role === 'super_admin') {
+            const adminUser = {
+              id: perfil.id,
+              name: perfil.nome || authUser.email?.split('@')[0] || 'Super Admin',
+              email: perfil.email || authUser.email,
+              restaurantId: null,
+              restaurantName: 'Console Master Multi-Tenant',
+              tenantId: null,
+              ...meta,
+            };
+            setUser(adminUser);
+            setRoleAtiva('super_admin');
+            setActiveRestaurant(null);
+            setModulosInclusos([]);
+            return adminUser;
+          }
+
+          const restRaw = perfil.restaurante;
+          const tenant = restRaw?.tenant || null;
+
+          if (
+            tenant &&
+            (tenant.bloqueado_inadimplencia || tenant.status === 'suspenso' || tenant.status === 'cancelado')
+          ) {
+            setAuthError('Acesso suspenso para esta unidade. Entre em contato com o suporte administrativo.');
+            await supabase.auth.signOut().catch(() => {});
+            limparEstadoSessao();
+            return null;
+          }
+
+          if (!restRaw?.id) {
+            setAuthError('Nenhuma unidade operacional vinculada a este usuário.');
+            await supabase.auth.signOut().catch(() => {});
+            limparEstadoSessao();
+            return null;
+          }
+
+          const restNormalized = {
+            ...restRaw,
+            id: restRaw.id,
+            name: restRaw.name || restRaw.nome || restRaw.nome_fantasia || 'Unidade Operacional',
+            cnpj: restRaw.cnpj || tenant?.cnpj || '',
           };
-          setUser(adminUser);
-          setRoleAtiva('super_admin');
-          setActiveRestaurant(null);
-          setModulosInclusos([]);
-          return adminUser;
-        }
 
-        if (perfilErr || !perfil) {
-          setAuthError('Perfil operacional não provisionado para esta conta.');
-          await supabase.auth.signOut().catch(() => {});
-          limparEstadoSessao();
-          return null;
-        }
+          const modulosPlano = Array.isArray(restRaw.modulos_customizados)
+            ? restRaw.modulos_customizados
+            : Array.isArray(tenant?.modulos_customizados)
+              ? tenant.modulos_customizados
+              : Array.isArray(tenant?.plano?.modulos_inclusos)
+                ? tenant.plano.modulos_inclusos
+                : [];
 
-        const role = METADADOS_PERFIS[perfil.role] ? perfil.role : 'manipulador';
-        const meta = METADADOS_PERFIS[role];
+          const isMatriz = Boolean(
+            restRaw.is_matriz || (restRaw.nome || restRaw.name || '').toLowerCase().includes('matriz')
+          );
 
-        if (role === 'super_admin') {
-          const adminUser = {
+          const usuarioCarregado = {
             id: perfil.id,
-            name: perfil.nome || authUser.email?.split('@')[0] || 'Super Admin',
+            name: perfil.nome || authUser.email?.split('@')[0] || 'Operador',
             email: perfil.email || authUser.email,
-            restaurantId: null,
-            restaurantName: 'Console Master Multi-Tenant',
-            tenantId: null,
+            restaurantId: restNormalized.id,
+            restaurantName: restNormalized.name,
+            isMatriz,
+            mustChangePassword: Boolean(authUser.user_metadata?.must_change_password || perfil.must_change_password),
+            tenantId: perfil.tenant_id || restRaw.tenant_id || null,
+            planoSlug: tenant?.plano?.slug || null,
+            planoNome: tenant?.plano?.nome || null,
             ...meta,
           };
-          setUser(adminUser);
-          setRoleAtiva('super_admin');
-          setActiveRestaurant(null);
-          setModulosInclusos([]);
-          return adminUser;
-        }
 
-        const restRaw = perfil.restaurante;
-        const tenant = restRaw?.tenant || null;
-
-        if (
-          tenant &&
-          (tenant.bloqueado_inadimplencia || tenant.status === 'suspenso' || tenant.status === 'cancelado')
-        ) {
-          setAuthError('Acesso suspenso para esta unidade. Entre em contato com o suporte administrativo.');
+          setUser(usuarioCarregado);
+          setRoleAtiva(role);
+          setActiveRestaurant(restNormalized);
+          setModulosInclusos(modulosPlano);
+          setAuthError(null);
+          return usuarioCarregado;
+        } catch (e) {
+          console.error('Erro ao carregar perfil autenticado:', e.message);
+          setAuthError('Falha ao validar permissões da conta no servidor.');
           await supabase.auth.signOut().catch(() => {});
           limparEstadoSessao();
           return null;
+        } finally {
+          if (inflightProfileRef.current?.userId === authUser.id) {
+            inflightProfileRef.current = null;
+          }
         }
+      })();
 
-        if (!restRaw?.id) {
-          setAuthError('Nenhuma unidade operacional vinculada a este usuário.');
-          await supabase.auth.signOut().catch(() => {});
-          limparEstadoSessao();
-          return null;
-        }
-
-        const restNormalized = {
-          ...restRaw,
-          id: restRaw.id,
-          name: restRaw.name || restRaw.nome || restRaw.nome_fantasia || 'Unidade Operacional',
-          cnpj: restRaw.cnpj || tenant?.cnpj || '',
-        };
-
-        const modulosPlano = Array.isArray(restRaw.modulos_customizados)
-          ? restRaw.modulos_customizados
-          : Array.isArray(tenant?.modulos_customizados)
-            ? tenant.modulos_customizados
-            : Array.isArray(tenant?.plano?.modulos_inclusos)
-              ? tenant.plano.modulos_inclusos
-              : [];
-
-        const isMatriz = Boolean(
-          restRaw.is_matriz || (restRaw.nome || restRaw.name || '').toLowerCase().includes('matriz')
-        );
-
-        const usuarioCarregado = {
-          id: perfil.id,
-          name: perfil.nome || authUser.email?.split('@')[0] || 'Operador',
-          email: perfil.email || authUser.email,
-          restaurantId: restNormalized.id,
-          restaurantName: restNormalized.name,
-          isMatriz,
-          mustChangePassword: Boolean(authUser.user_metadata?.must_change_password || perfil.must_change_password),
-          tenantId: perfil.tenant_id || restRaw.tenant_id || null,
-          planoSlug: tenant?.plano?.slug || null,
-          planoNome: tenant?.plano?.nome || null,
-          ...meta,
-        };
-
-        setUser(usuarioCarregado);
-        setRoleAtiva(role);
-        setActiveRestaurant(restNormalized);
-        setModulosInclusos(modulosPlano);
-        setAuthError(null);
-        return usuarioCarregado;
-      } catch (e) {
-        console.error('Erro ao carregar perfil autenticado:', e.message);
-        setAuthError('Falha ao validar permissões da conta no servidor.');
-        await supabase.auth.signOut().catch(() => {});
-        limparEstadoSessao();
-        return null;
-      }
+      inflightProfileRef.current = { userId: authUser.id, promise };
+      return promise;
     },
     [limparEstadoSessao]
   );

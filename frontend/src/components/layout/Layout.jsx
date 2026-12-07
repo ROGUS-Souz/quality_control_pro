@@ -8,7 +8,7 @@ export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen h-screen bg-[#faf8f5] font-sans text-slate-800 antialiased overflow-hidden">
+    <div className="flex h-[100dvh] max-h-[100dvh] w-full bg-[#faf8f5] font-sans text-slate-800 antialiased overflow-hidden overscroll-none">
       {/* Sidebar deslizante/retrátil */}
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
@@ -16,7 +16,7 @@ export default function Layout() {
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         <Header onToggleSidebar={() => setSidebarOpen((prev) => !prev)} sidebarOpen={sidebarOpen} />
         
-        <main className="flex-1 overflow-y-auto p-3 sm:p-6 lg:p-10 pb-24 sm:pb-12">
+        <main className="flex-1 overflow-y-auto overscroll-contain p-3 sm:p-6 lg:p-10 pb-24 sm:pb-12">
           <Outlet />
         </main>
       </div>

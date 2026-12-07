@@ -12,14 +12,16 @@ import EvidenceUploader from '../components/EvidenceUploader';
 import CalibracaoEquipamentosCard from '../components/CalibracaoEquipamentosCard';
 import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../services/supabase';
-import { sanitizeText } from '../../../utils/security';
+import { isValidUuid, sanitizeText } from '../../../utils/security';
 
 /**
  * EquipamentosChecklistPage - Monitoramento de Temperatura de Frio (RDC 216/04)
  * Refatorado para Mobile-First, Touch Targets >= 44px, Persistência Supabase e Sanitização XSS.
  */
 export default function EquipamentosChecklistPage() {
-  const { user, activeRestaurant } = useAuth();
+  const { user, roleAtiva, activeRestaurant } = useAuth();
+  const canEditConfig = roleAtiva === 'nutricionista' || roleAtiva === 'gestor';
+  const restauranteId = user?.restaurantId || activeRestaurant?.id || null;
 
   const [currentDate] = useState(new Date().toLocaleDateString('pt-BR', {
     weekday: 'long',
@@ -30,6 +32,7 @@ export default function EquipamentosChecklistPage() {
 
   const [quantidade, setQuantidade] = useState(3);
   const [isSaving, setIsSaving] = useState(false);
+  const [salvandoConfig, setSalvandoConfig] = useState(false);
   const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', message: string }
   const feedbackTimerRef = useRef(null);
 
@@ -43,6 +46,7 @@ export default function EquipamentosChecklistPage() {
     { 
       id: 1, 
       nome: 'Câmara Fria de Carnes & Aves', 
+      local: 'Cozinha 1º Andar',
       tipo: 'Refrigerado', 
       temp1: '', 
       hora1: '',
@@ -60,6 +64,7 @@ export default function EquipamentosChecklistPage() {
     { 
       id: 2, 
       nome: 'Geladeira de Laticínios e Sobremesas', 
+      local: 'Cozinha Fria',
       tipo: 'Refrigerado', 
       temp1: '', 
       hora1: '',
@@ -77,6 +82,7 @@ export default function EquipamentosChecklistPage() {
     { 
       id: 3, 
       nome: 'Freezer Vertical de Alimentos Congelados', 
+      local: 'Estoque Congelados',
       tipo: 'Congelado', 
       temp1: '', 
       hora1: '',
@@ -93,6 +99,70 @@ export default function EquipamentosChecklistPage() {
     }
   ]);
 
+  useEffect(() => {
+    let ativo = true;
+    async function carregarEquipamentosUnidade() {
+      if (!isValidUuid(restauranteId)) return;
+      try {
+        const { data, error } = await supabase.rpc('obter_config_equipamentos_unidade', {
+          p_restaurante_id: restauranteId,
+        });
+        if (!ativo || error || !data?.frios || !Array.isArray(data.frios) || data.frios.length === 0) return;
+        const lista = data.frios.map((cfg, idx) => ({
+          id: cfg.id || idx + 1,
+          nome: cfg.nome || '',
+          local: cfg.local || '',
+          tipo: cfg.tipo || 'Refrigerado',
+          temp1: '',
+          hora1: '',
+          responsavel1: '',
+          status1: 'Pendente',
+          medidaCorretiva1: '',
+          foto1: null,
+          temp2: '',
+          hora2: '',
+          responsavel2: '',
+          status2: 'Pendente',
+          medidaCorretiva2: '',
+          foto2: null,
+        }));
+        setEquipamentos(lista);
+        setQuantidade(lista.length);
+      } catch {
+        // mantém padrão caso RPC ainda não exista
+      }
+    }
+    carregarEquipamentosUnidade();
+    return () => { ativo = false; };
+  }, [restauranteId]);
+
+  const handleSalvarConfiguracaoUnidade = async () => {
+    if (!canEditConfig || !isValidUuid(restauranteId)) return;
+    setSalvandoConfig(true);
+    setFeedback(null);
+    try {
+      const friosConfig = equipamentos.map((eq, idx) => ({
+        id: eq.id || idx + 1,
+        nome: sanitizeText(eq.nome || `Equipamento ${idx + 1}`),
+        local: sanitizeText(eq.local || ''),
+        tipo: eq.tipo || 'Refrigerado',
+      }));
+      const { error } = await supabase.rpc('salvar_config_equipamentos_unidade', {
+        p_restaurante_id: restauranteId,
+        p_config: { frios: friosConfig },
+      });
+      if (error) throw error;
+      setFeedback({
+        type: 'success',
+        message: `Lista oficial de ${friosConfig.length} equipamento(s) frios salva para toda a unidade!`,
+      });
+    } catch (err) {
+      setFeedback({ type: 'error', message: `Erro ao salvar configuração: ${err.message}` });
+    } finally {
+      setSalvandoConfig(false);
+    }
+  };
+
   const handleQtdChange = (novaQtd) => {
     const qtd = parseInt(novaQtd, 10);
     setQuantidade(qtd);
@@ -103,6 +173,7 @@ export default function EquipamentosChecklistPage() {
         novos.push({
           id: Date.now() + i,
           nome: '',
+          local: '',
           tipo: 'Refrigerado',
           temp1: '',
           hora1: '',
@@ -282,21 +353,35 @@ export default function EquipamentosChecklistPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 bg-[#faf8f5] border border-slate-200 px-3.5 py-1.5 rounded-xl self-start md:self-auto">
-          <label htmlFor="equipCount" className="text-xs font-bold text-slate-700">
-            Equipamentos hoje:
-          </label>
-          <select 
-            id="equipCount"
-            value={quantidade}
-            onChange={(e) => handleQtdChange(e.target.value)}
-            className="touch-target text-xs font-bold text-[#b86e00] bg-white border border-slate-200 px-3 py-1.5 rounded-xl outline-none cursor-pointer"
-          >
-            {Array.from({ length: 15 }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>{n} equipamentos</option>
-            ))}
-          </select>
-        </div>
+        {canEditConfig ? (
+          <div className="flex flex-wrap items-center gap-2 bg-[#faf8f5] border border-slate-200 px-3.5 py-1.5 rounded-xl self-start md:self-auto">
+            <label htmlFor="equipCount" className="text-xs font-bold text-slate-700">
+              Qtd. da Unidade:
+            </label>
+            <select 
+              id="equipCount"
+              value={quantidade}
+              onChange={(e) => handleQtdChange(e.target.value)}
+              className="touch-target text-xs font-bold text-[#b86e00] bg-white border border-slate-200 px-3 py-1.5 rounded-xl outline-none cursor-pointer"
+            >
+              {Array.from({ length: 15 }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>{n} equipamentos</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={salvandoConfig}
+              onClick={handleSalvarConfiguracaoUnidade}
+              className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+            >
+              {salvandoConfig ? 'Salvando...' : 'Fixar Equipamentos'}
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 bg-slate-100 border border-slate-200 px-3.5 py-2 rounded-xl self-start md:self-auto text-xs font-bold text-slate-700">
+            <span>{equipamentos.length} equipamento(s) fixos (definido por Nutri/Gestor)</span>
+          </div>
+        )}
       </div>
 
       {/* Caixa Regulatória com Limites Críticos RDC 216/04 */}
@@ -336,29 +421,57 @@ export default function EquipamentosChecklistPage() {
             >
               {/* Header do Equipamento */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                <div className="flex items-center gap-2.5 flex-1 max-w-md">
-                  <span className="w-7 h-7 rounded-xl bg-[#b86e00] text-white flex items-center justify-center font-black text-xs shrink-0 shadow-2xs">
-                    {index + 1}
-                  </span>
-                  <input 
-                    type="text" 
-                    required
-                    placeholder="Nome do Equipamento (Ex: Geladeira de Carnes)"
-                    value={item.nome}
-                    onChange={(e) => updateEquipamento(index, 'nome', e.target.value)}
-                    className="touch-target w-full text-sm font-bold text-slate-800 placeholder:font-normal placeholder:text-slate-400 border-0 focus:ring-0 p-0 outline-none"
-                  />
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
+                  <div className="flex items-center gap-2.5 flex-1">
+                    <span className="w-7 h-7 rounded-xl bg-[#b86e00] text-white flex items-center justify-center font-black text-xs shrink-0 shadow-2xs">
+                      {index + 1}
+                    </span>
+                    {canEditConfig ? (
+                      <input 
+                        type="text" 
+                        required
+                        placeholder="Nome do Equipamento (Ex: Câmara Fria de Carnes 01)"
+                        value={item.nome}
+                        onChange={(e) => updateEquipamento(index, 'nome', e.target.value)}
+                        className="touch-target w-full text-sm font-bold text-slate-800 placeholder:font-normal placeholder:text-slate-400 border-b border-slate-200 focus:border-[#ff9d0a] pb-0.5 outline-none"
+                      />
+                    ) : (
+                      <div className="text-sm font-bold text-slate-900">
+                        {item.nome || `Equipamento ${index + 1}`}
+                        {item.local && (
+                          <span className="ml-2 text-xs font-semibold text-slate-500">
+                            • Local: {item.local}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {canEditConfig && (
+                    <input
+                      type="text"
+                      placeholder="Local (Ex: Cozinha 2º andar)"
+                      value={item.local || ''}
+                      onChange={(e) => updateEquipamento(index, 'local', e.target.value)}
+                      className="text-xs font-medium text-slate-600 placeholder:text-slate-400 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-[#ff9d0a]"
+                    />
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <select 
-                    value={item.tipo}
-                    onChange={(e) => updateEquipamento(index, 'tipo', e.target.value)}
-                    className="touch-target text-xs font-bold text-slate-700 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl outline-none cursor-pointer"
-                  >
-                    <option value="Refrigerado">Refrigerado (≤ 4.0°C)</option>
-                    <option value="Congelado">Congelado (≤ -18.0°C)</option>
-                  </select>
+                  {canEditConfig ? (
+                    <select 
+                      value={item.tipo}
+                      onChange={(e) => updateEquipamento(index, 'tipo', e.target.value)}
+                      className="touch-target text-xs font-bold text-slate-700 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl outline-none cursor-pointer"
+                    >
+                      <option value="Refrigerado">Refrigerado (≤ 4.0°C)</option>
+                      <option value="Congelado">Congelado (≤ -18.0°C)</option>
+                    </select>
+                  ) : (
+                    <span className="text-xs font-bold text-slate-700 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
+                      {item.tipo === 'Congelado' ? 'Congelado (≤ -18.0°C)' : 'Refrigerado (≤ 4.0°C)'}
+                    </span>
+                  )}
 
                   <span className={`badge-legal ${
                     alertaGeral 

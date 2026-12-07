@@ -25,15 +25,19 @@ import {
 import EvidenceUploader from '../components/EvidenceUploader';
 import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../services/supabase';
+import { isValidUuid, sanitizeText } from '../../../utils/security';
 
 export default function OleoChecklistPage() {
   const { user, roleAtiva, activeRestaurant } = useAuth();
   const isManipulador = roleAtiva === 'manipulador';
   const isNutri = roleAtiva === 'nutricionista';
   const isGestor = roleAtiva === 'gestor';
+  const canEditFritadeiras = isNutri || isGestor;
   const restauranteId = activeRestaurant?.id || user?.restaurantId || null;
   const [feedback, setFeedback] = useState(null);
   const [salvando, setSalvando] = useState(false);
+  const [salvandoFritadeiras, setSalvandoFritadeiras] = useState(false);
+  const [editandoFritadeiras, setEditandoFritadeiras] = useState(false);
   const [cdfModalMtrId, setCdfModalMtrId] = useState(null);
   const [cdfNumeroInput, setCdfNumeroInput] = useState('');
 
@@ -177,6 +181,7 @@ export default function OleoChecklistPage() {
     {
       id: 1,
       equipamento: 'Fritadeira 01',
+      local: 'Cozinha Quente',
       capacidadeCubaLitros: 18,
       // 1ª Aferição (Almoço / 1º Turno)
       afericao1: {
@@ -205,6 +210,7 @@ export default function OleoChecklistPage() {
     {
       id: 2,
       equipamento: 'Fritadeira 02',
+      local: 'Cozinha Quente',
       capacidadeCubaLitros: 20,
       // 1ª Aferição (Almoço / 1º Turno)
       afericao1: {
@@ -231,6 +237,88 @@ export default function OleoChecklistPage() {
       despejadoNaBombona: false
     }
   ]);
+
+  useEffect(() => {
+    let ativo = true;
+    async function carregarFritadeirasUnidade() {
+      if (!isValidUuid(restauranteId)) return;
+      try {
+        const { data, error } = await supabase.rpc('obter_config_equipamentos_unidade', {
+          p_restaurante_id: restauranteId,
+        });
+        if (!ativo || error || !data?.oleo || !Array.isArray(data.oleo) || data.oleo.length === 0) return;
+        const blocosSalvos = data.oleo.map((cfg, idx) => ({
+          id: cfg.id || idx + 1,
+          equipamento: cfg.nome || `Fritadeira ${String(idx + 1).padStart(2, '0')}`,
+          local: cfg.local || '',
+          capacidadeCubaLitros: Number(cfg.capacidadeCubaLitros) || 18,
+          afericao1: { hora: '', temperatura: '', status: 'Pendente', medidaCorretiva: '', responsavel: '', foto: null },
+          afericao2: { hora: '', temperatura: '', status: 'Pendente', medidaCorretiva: '', responsavel: '', foto: null },
+          acaoDiaria: '',
+          volumeDescarte: '',
+          responsavelAcao: '',
+          despejadoNaBombona: false,
+        }));
+        setBlocos(blocosSalvos);
+      } catch {
+        // fallback padrão
+      }
+    }
+    carregarFritadeirasUnidade();
+    return () => { ativo = false; };
+  }, [restauranteId]);
+
+  const handleAlterarQtdFritadeiras = (novaQtd) => {
+    const qtd = Math.max(1, Math.min(12, parseInt(novaQtd, 10) || 1));
+    if (qtd > blocos.length) {
+      const novos = [...blocos];
+      for (let i = blocos.length; i < qtd; i++) {
+        novos.push({
+          id: Date.now() + i,
+          equipamento: `Fritadeira ${String(i + 1).padStart(2, '0')}`,
+          local: 'Cozinha Quente',
+          capacidadeCubaLitros: 18,
+          afericao1: { hora: '', temperatura: '', status: 'Pendente', medidaCorretiva: '', responsavel: '', foto: null },
+          afericao2: { hora: '', temperatura: '', status: 'Pendente', medidaCorretiva: '', responsavel: '', foto: null },
+          acaoDiaria: '',
+          volumeDescarte: '',
+          responsavelAcao: '',
+          despejadoNaBombona: false,
+        });
+      }
+      setBlocos(novos);
+    } else {
+      setBlocos(blocos.slice(0, qtd));
+    }
+  };
+
+  const handleSalvarConfigFritadeiras = async () => {
+    if (!canEditFritadeiras || !isValidUuid(restauranteId)) return;
+    setSalvandoFritadeiras(true);
+    setFeedback(null);
+    try {
+      const oleoConfig = blocos.map((b, idx) => ({
+        id: b.id || idx + 1,
+        nome: sanitizeText(b.equipamento || `Fritadeira ${idx + 1}`),
+        local: sanitizeText(b.local || ''),
+        capacidadeCubaLitros: Number(b.capacidadeCubaLitros) || 18,
+      }));
+      const { error } = await supabase.rpc('salvar_config_equipamentos_unidade', {
+        p_restaurante_id: restauranteId,
+        p_config: { oleo: oleoConfig },
+      });
+      if (error) throw error;
+      setEditandoFritadeiras(false);
+      setFeedback({
+        type: 'success',
+        text: `Configuração fixa de ${oleoConfig.length} fritadeira(s) salva para a unidade!`,
+      });
+    } catch (err) {
+      setFeedback({ type: 'error', text: `Erro ao salvar fritadeiras: ${err.message}` });
+    } finally {
+      setSalvandoFritadeiras(false);
+    }
+  };
 
   // Atualizar dados de aferição (1 ou 2)
   const updateAfericao = (blocoIndex, afericaoKey, field, value) => {
@@ -657,6 +745,50 @@ export default function OleoChecklistPage() {
           LISTA DE FRITADEIRAS: 2 AFERIÇÕES NO DIA + 1 AÇÃO NO FECHAMENTO
       ========================================================================= */}
       <form onSubmit={handleSalvarTudo} className="space-y-5">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs">
+            <span className="font-black text-slate-900">Pontos de Fritura / Óleo da Unidade: {blocos.length}</span>
+            <p className="text-[11px] text-slate-500">
+              {canEditFritadeiras
+                ? 'Como Nutricionista/Gestor, você define os nomes, locais e quantidade fixa de fritadeiras.'
+                : 'Lista fixa configurada pelo Nutricionista/Gestor da unidade.'}
+            </p>
+          </div>
+          {canEditFritadeiras && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setEditandoFritadeiras((v) => !v)}
+                className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#b86e00] border border-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Settings size={13} />
+                <span>{editandoFritadeiras ? 'Fechar Configuração' : 'Configurar Fritadeiras'}</span>
+              </button>
+              {editandoFritadeiras && (
+                <>
+                  <select
+                    value={blocos.length}
+                    onChange={(e) => handleAlterarQtdFritadeiras(e.target.value)}
+                    className="text-xs font-bold bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 outline-none cursor-pointer"
+                  >
+                    {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>{n} fritadeira(s)</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={salvandoFritadeiras}
+                    onClick={handleSalvarConfigFritadeiras}
+                    className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    {salvandoFritadeiras ? 'Salvando...' : 'Fixar Lista'}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
         {blocos.map((bloco, index) => {
           const temp1Num = parseFloat(bloco.afericao1.temperatura);
           const temp2Num = parseFloat(bloco.afericao2.temperatura);
@@ -670,15 +802,57 @@ export default function OleoChecklistPage() {
               className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4"
             >
               {/* Cabeçalho do Equipamento */}
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-6 h-6 rounded-lg bg-[#b86e00] text-white flex items-center justify-center font-bold text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <div className="flex items-center gap-2.5 flex-1">
+                  <span className="w-6 h-6 rounded-lg bg-[#b86e00] text-white flex items-center justify-center font-bold text-[11px] shrink-0">
                     {index + 1}
                   </span>
-                  <div>
-                    <h3 className="font-bold text-slate-800 text-sm">{bloco.equipamento}</h3>
-                    <span className="text-[10px] text-slate-400">Capacidade da cuba: {bloco.capacidadeCubaLitros} Litros</span>
-                  </div>
+                  {canEditFritadeiras && editandoFritadeiras ? (
+                    <div className="flex flex-wrap items-center gap-2 flex-1">
+                      <input
+                        type="text"
+                        value={bloco.equipamento}
+                        onChange={(e) => {
+                          const updated = [...blocos];
+                          updated[index] = { ...updated[index], equipamento: e.target.value };
+                          setBlocos(updated);
+                        }}
+                        placeholder="Nome da Fritadeira"
+                        className="px-2.5 py-1 text-xs font-bold border border-slate-300 rounded-lg outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={bloco.local || ''}
+                        onChange={(e) => {
+                          const updated = [...blocos];
+                          updated[index] = { ...updated[index], local: e.target.value };
+                          setBlocos(updated);
+                        }}
+                        placeholder="Local (Ex: Cozinha Quente)"
+                        className="px-2.5 py-1 text-xs border border-slate-300 rounded-lg outline-none"
+                      />
+                      <input
+                        type="number"
+                        min="1"
+                        value={bloco.capacidadeCubaLitros}
+                        onChange={(e) => {
+                          const updated = [...blocos];
+                          updated[index] = { ...updated[index], capacidadeCubaLitros: Number(e.target.value) || 18 };
+                          setBlocos(updated);
+                        }}
+                        className="w-20 px-2 py-1 text-xs border border-slate-300 rounded-lg outline-none"
+                        title="Capacidade (L)"
+                      />
+                    </div>
+                  ) : (
+                    <div>
+                      <h3 className="font-bold text-slate-800 text-sm">
+                        {bloco.equipamento}
+                        {bloco.local && <span className="ml-2 text-xs font-medium text-slate-500">• Local: {bloco.local}</span>}
+                      </h3>
+                      <span className="text-[10px] text-slate-400">Capacidade da cuba: {bloco.capacidadeCubaLitros} Litros</span>
+                    </div>
+                  )}
                 </div>
                 <span className="badge-legal bg-amber-50 text-[#b86e00] border border-amber-200/70">
                   2 Aferições Diárias Obrigatórias

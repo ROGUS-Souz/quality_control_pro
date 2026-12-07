@@ -19,8 +19,12 @@ import { useAuth } from '../../context/AuthContext';
 export default function Header({ onToggleSidebar, sidebarOpen }) {
   const { user, roleAtiva, activeRestaurant, logout } = useAuth();
   const [menuPerfilAberto, setMenuPerfilAberto] = useState(false);
+  const [notificacoesAbertas, setNotificacoesAbertas] = useState(false);
   const dropdownRef = useRef(null);
+  const notifRef = useRef(null);
   const navigate = useNavigate();
+
+  const alertasOperacionais = [];
 
   const hoje = new Date().toLocaleDateString('pt-BR', { 
     weekday: 'long', 
@@ -28,11 +32,14 @@ export default function Header({ onToggleSidebar, sidebarOpen }) {
     month: 'long' 
   });
 
-  // Fechar menu ao clicar fora
+  // Fechar menus ao clicar fora
   useEffect(() => {
     function handleClickFora(event) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setMenuPerfilAberto(false);
+      }
+      if (notifRef.current && !notifRef.current.contains(event.target)) {
+        setNotificacoesAbertas(false);
       }
     }
     document.addEventListener('mousedown', handleClickFora);
@@ -99,13 +106,70 @@ export default function Header({ onToggleSidebar, sidebarOpen }) {
         </div>
 
         {/* Notificações / Alertas */}
-        <button 
-          title="Alertas e notificações do sistema"
-          className="relative p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
-        >
-          <Bell size={18} />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-amber-500 rounded-full" />
-        </button>
+        <div className="relative" ref={notifRef}>
+          <button
+            type="button"
+            onClick={() => {
+              setNotificacoesAbertas((prev) => !prev);
+              setMenuPerfilAberto(false);
+            }}
+            title="Alertas e notificações do sistema"
+            className="relative p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+          >
+            <Bell size={18} />
+            {alertasOperacionais.length > 0 && (
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-amber-500 rounded-full" />
+            )}
+          </button>
+
+          {notificacoesAbertas && (
+            <div className="absolute right-0 mt-2 w-72 sm:w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-50 text-xs">
+              <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+                <span className="font-black text-slate-900">Alertas Sanitários</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                  {alertasOperacionais.length} pendente(s)
+                </span>
+              </div>
+
+              {alertasOperacionais.length === 0 ? (
+                <p className="text-slate-500 py-3 text-center">
+                  Nenhuma notificação pendente no momento.
+                </p>
+              ) : (
+                <div className="space-y-2 max-h-60 overflow-y-auto">
+                  {alertasOperacionais.map((alerta) => (
+                    <div key={alerta.id} className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
+                      {alerta.texto}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="pt-2 mt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotificacoesAbertas(false);
+                    navigate('/documentos');
+                  }}
+                  className="flex-1 py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] cursor-pointer"
+                >
+                  Ver Documentos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotificacoesAbertas(false);
+                    navigate('/estoque/validade');
+                  }}
+                  className="flex-1 py-1.5 px-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-[11px] cursor-pointer"
+                >
+                  Validades (PVPS)
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Menu do Usuário Autenticado */}
         <div className="relative" ref={dropdownRef}>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Boxes, 
   Plus, 
@@ -32,12 +32,18 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 
-export default function EstoquePage() {
+export default function EstoquePage({ defaultTab = null }) {
   const { user, roleAtiva } = useAuth();
   const isManipulador = roleAtiva === 'manipulador';
 
   const [feedback, setFeedback] = useState(null);
-  const [abaAtiva, setAbaAtiva] = useState(isManipulador ? 'requisicoes' : 'recebimento'); // 'recebimento' | 'validade' | 'estoque' | 'requisicoes' | 'movimentacoes'
+  const [abaAtiva, setAbaAtiva] = useState(defaultTab || (isManipulador ? 'requisicoes' : 'recebimento')); // 'recebimento' | 'validade' | 'estoque' | 'requisicoes' | 'movimentacoes'
+
+  useEffect(() => {
+    if (defaultTab) {
+      setAbaAtiva(defaultTab);
+    }
+  }, [defaultTab]);
   const [busca, setBusca] = useState('');
   const [filtroCategoria, setFiltroCategoria] = useState('todos');
   const [filtroValidade, setFiltroValidade] = useState('todos'); // 'todos' | 'vencidos' | 'urgentes' | 'noprazo'
@@ -558,7 +564,8 @@ export default function EstoquePage() {
         </div>
       </div>
 
-      {/* Tabs de Navegação da Camada de Estoque */}
+      {/* Tabs de Navegação da Camada de Estoque (ocultas quando em rota dedicada do menu) */}
+      {!defaultTab && (
       <div className="flex gap-2 border-b border-slate-200 pb-2 overflow-x-auto">
         {isManipulador ? (
           <>
@@ -647,6 +654,7 @@ export default function EstoquePage() {
           </>
         )}
       </div>
+      )}
 
       {/* ========================================================================= */}
       {/* ABA 1: CONTROLE DE RECEBIMENTO */}

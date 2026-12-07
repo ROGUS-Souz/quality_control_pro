@@ -26,20 +26,35 @@ export default function EvidenceUploader({
     setUploadError(null);
 
     try {
-      // 1. Validação rigorosa (tamanho, MIME, extensão e magic bytes) ANTES da compressão
-      const validation = await validateImageFile(file);
+      // 1. Validação de formato/magic bytes aceitando fotos originais de celular até 25MB
+      const validation = await validateImageFile(file, 25 * 1024 * 1024);
       if (!validation.valid) {
         setUploadError(validation.error);
         return;
       }
 
-      // 2. Compressão client-side (sem FileReader Base64)
-      const compressed = await compressImage(file, {
-        maxWidth: 1200,
-        maxHeight: 1200,
-        quality: 0.8,
+      // 2. Compressão automática client-side (reduz fotos de 5-20MB para ~200-450KB em WebP)
+      let compressed = await compressImage(file, {
+        maxWidth: 1600,
+        maxHeight: 1600,
+        quality: 0.78,
         createPreview: !isValidUuid(restauranteId),
       });
+
+      if (compressed.file.size > 5 * 1024 * 1024) {
+        if (compressed.previewUrl) revokeUrl(compressed.previewUrl);
+        compressed = await compressImage(file, {
+          maxWidth: 1200,
+          maxHeight: 1200,
+          quality: 0.62,
+          createPreview: !isValidUuid(restauranteId),
+        });
+      }
+
+      if (compressed.file.size > 5 * 1024 * 1024) {
+        setUploadError('Mesmo após otimização, a imagem excedeu 5MB. Tente uma foto com menor resolução.');
+        return;
+      }
 
       // 3. Se restauranteId UUID válido, realiza upload autenticado para Supabase Storage
       if (isValidUuid(restauranteId)) {
@@ -124,7 +139,7 @@ export default function EvidenceUploader({
                   <Camera size={20} />
                 </div>
                 <p className="text-xs font-bold text-slate-800">Tirar foto com a câmera ou anexar</p>
-                <p className="text-[10px] text-slate-500">JPEG, PNG ou WebP até 5MB • Otimização automática</p>
+                <p className="text-[10px] text-slate-500">Fotos de celular otimizadas automaticamente (WebP)</p>
               </>
             )}
           </button>

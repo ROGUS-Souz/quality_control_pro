@@ -35,7 +35,8 @@ const calcularValidadeReposicao = (horaStr, tipoExposicao) => {
 };
 
 export default function EquipamentosQuentesPage() {
-  const { user, activeRestaurant } = useAuth();
+  const { user, roleAtiva, activeRestaurant } = useAuth();
+  const canDeleteBuffetItems = roleAtiva === 'nutricionista' || roleAtiva === 'gestor';
   const restauranteId = activeRestaurant?.id || user?.restaurantId || null;
   const [salvando, setSalvando] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -91,6 +92,13 @@ export default function EquipamentosQuentesPage() {
 
   const handleQtdChange = (novaQtd) => {
     const qtd = parseInt(novaQtd, 10);
+    if (!canDeleteBuffetItems && qtd < equipamentos.length) {
+      setFeedback({
+        type: 'error',
+        text: 'Manipuladores não podem excluir equipamentos após adicionados na exposição. Apenas Nutricionista ou Gestor.',
+      });
+      return;
+    }
     setQtdEquipamentos(qtd);
 
     if (qtd > equipamentos.length) {
@@ -583,14 +591,16 @@ export default function EquipamentosQuentesPage() {
                             </span>
                           )}
 
-                          <button 
-                            type="button"
-                            onClick={() => removerAlimento(equipIdx, alimento.id)}
-                            className="text-slate-300 hover:text-rose-600 p-1 rounded transition-colors cursor-pointer"
-                            title="Remover alimento"
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          {canDeleteBuffetItems && (
+                            <button 
+                              type="button"
+                              onClick={() => removerAlimento(equipIdx, alimento.id)}
+                              className="text-slate-300 hover:text-rose-600 p-1 rounded transition-colors cursor-pointer"
+                              title="Remover alimento"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
                         </div>
                       </div>
 
@@ -630,7 +640,7 @@ export default function EquipamentosQuentesPage() {
                                   <Clock size={13} className="text-[#b86e00]" /> Aferição #{afIdx + 1}
                                 </span>
                                 
-                                {alimento.afericoes.length > 1 && !descartado && (
+                                {canDeleteBuffetItems && alimento.afericoes.length > 1 && !descartado && (
                                   <button
                                     type="button"
                                     onClick={() => removerUltimaAfericao(equipIdx, alimIdx, afIdx)}

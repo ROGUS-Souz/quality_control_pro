@@ -36,6 +36,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
+import { uploadDocumentFile } from '../../../utils/security';
 // Função Universal de Download de Documentos (Gera comprovante HTML imprimível)
 function handleDownloadArquivo(nomeArquivo, titulo = 'Documento Sanitário', conteudoCustom = null) {
   const nomeFinal = (nomeArquivo || 'documento_sanitario.html').replace(/\.pdf$/i, '.html');
@@ -512,6 +513,9 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
   // GESTÃO DE EDIÇÃO, ADIÇÃO, EXCLUSÃO E DOWNLOAD DE DOCUMENTOS SANITÁRIOS
   // =========================================================================
   const [mostrarModalNovoDoc, setMostrarModalNovoDoc] = useState(false);
+  const [stepNovoDoc, setStepNovoDoc] = useState(1);
+  const [enviandoArquivoDoc, setEnviandoArquivoDoc] = useState(false);
+  const [erroUploadDoc, setErroUploadDoc] = useState('');
   const [novoDocumento, setNovoDocumento] = useState({
     titulo: '',
     orgao: '',
@@ -522,8 +526,29 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
     dataValidade: '',
     explicacaoLei: '',
     parametrosInspecao: '',
-    arquivoNome: 'documento_novo.pdf'
+    arquivoNome: '',
+    arquivoUrl: '',
   });
+
+  const handleSelecionarArquivoNovoDoc = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErroUploadDoc('');
+    setEnviandoArquivoDoc(true);
+    try {
+      const restId = activeRestaurant?.id || user?.restaurantId || null;
+      const uploaded = await uploadDocumentFile(file, restId, 'documentos');
+      setNovoDocumento((prev) => ({
+        ...prev,
+        arquivoNome: uploaded.fileName,
+        arquivoUrl: uploaded.signedUrl || '',
+      }));
+    } catch (err) {
+      setErroUploadDoc(err.message || 'Falha ao anexar arquivo.');
+    } finally {
+      setEnviandoArquivoDoc(false);
+    }
+  };
 
   const [mostrarModalEditarDoc, setMostrarModalEditarDoc] = useState(false);
   const [docEditando, setDocEditando] = useState(null);
@@ -645,6 +670,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
       dataValidade: novoDocumento.dataValidade,
       status: 'valido',
       arquivoNome: novoDocumento.arquivoNome || 'documento_sanitario_anexo.pdf',
+      arquivoUrl: novoDocumento.arquivoUrl || '',
       categoria: novoDocumento.categoria,
       explicacaoLei: novoDocumento.explicacaoLei || 'Documento comprobatório de conformidade sanitária arquivado na unidade.',
       parametrosInspecao: novoDocumento.parametrosInspecao || 'Apresentação mandatória em vistorias da Vigilância Sanitária.',
@@ -654,6 +680,8 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
 
     setDocumentos([docCriado, ...documentos]);
     setMostrarModalNovoDoc(false);
+    setStepNovoDoc(1);
+    setErroUploadDoc('');
     setNovoDocumento({
       titulo: '',
       orgao: '',
@@ -664,7 +692,8 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
       dataValidade: '',
       explicacaoLei: '',
       parametrosInspecao: '',
-      arquivoNome: 'documento_novo.pdf'
+      arquivoNome: '',
+      arquivoUrl: '',
     });
   };
 
@@ -2100,149 +2129,229 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
               </button>
             </div>
 
+            {/* Indicador de Etapas */}
+            <div className="grid grid-cols-3 gap-2 text-[11px] shrink-0">
+              {[
+                { n: 1, label: '1. Identificação' },
+                { n: 2, label: '2. Vigência & Anexo' },
+                { n: 3, label: '3. Exigências & Revisão' },
+              ].map((s) => (
+                <div
+                  key={s.n}
+                  className={`p-2 rounded-xl text-center font-bold border ${
+                    stepNovoDoc === s.n
+                      ? 'brand-gradient text-white border-transparent'
+                      : stepNovoDoc > s.n
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-slate-50 text-slate-400 border-slate-200'
+                  }`}
+                >
+                  {s.label}
+                </div>
+              ))}
+            </div>
+
             <form onSubmit={handleSalvarNovoDocumento} className="flex-1 overflow-y-auto space-y-3.5 pr-1">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Título do Documento *</label>
-                <input 
-                  type="text" 
-                  required
-                  placeholder="Ex: Laudo Microbiológico de Superfícies e Manipuladores"
-                  value={novoDocumento.titulo}
-                  onChange={(e) => setNovoDocumento({...novoDocumento, titulo: e.target.value})}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none font-bold text-slate-800"
-                />
-              </div>
+              {stepNovoDoc === 1 && (
+                <div className="space-y-3.5">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Título do Documento *</label>
+                    <input 
+                      type="text" 
+                      required
+                      placeholder="Ex: Alvará Sanitário, MBPF, Laudo Microbiológico..."
+                      value={novoDocumento.titulo}
+                      onChange={(e) => setNovoDocumento({...novoDocumento, titulo: e.target.value})}
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none font-bold text-slate-800"
+                    />
+                  </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Órgão Emissor / Laboratório Credenciado *</label>
-                  <input 
-                    type="text" 
-                    required
-                    placeholder="Ex: Laboratório de Análises Biológicas Ltda"
-                    value={novoDocumento.orgao}
-                    onChange={(e) => setNovoDocumento({...novoDocumento, orgao: e.target.value})}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
-                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Órgão Emissor / Laboratório *</label>
+                      <input 
+                        type="text" 
+                        required
+                        placeholder="Ex: IVISA-RIO / Laboratório Credenciado"
+                        value={novoDocumento.orgao}
+                        onChange={(e) => setNovoDocumento({...novoDocumento, orgao: e.target.value})}
+                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Categoria Regulamentar *</label>
+                      <select 
+                        value={novoDocumento.categoria}
+                        onChange={(e) => setNovoDocumento({...novoDocumento, categoria: e.target.value})}
+                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none bg-white font-medium"
+                      >
+                        <option value="legal">Alvarás, Bombeiros e MBPF (Legal)</option>
+                        <option value="laudo">Laudos Microbiológicos e Potabilidade</option>
+                        <option value="manutencao">Manutenção (Pragas, Caixa d&apos;Água, Coifa)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Periodicidade Legal *</label>
+                      <select 
+                        value={novoDocumento.periodicidade}
+                        onChange={(e) => setNovoDocumento({...novoDocumento, periodicidade: e.target.value})}
+                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none bg-white font-medium"
+                      >
+                        <option value="Anual">Anual (Retém até 3 anos)</option>
+                        <option value="Semestral">Semestral (Retém até 6 ciclos / 3 anos)</option>
+                        <option value="Trimestral">Trimestral (Retém até 12 ciclos / 3 anos)</option>
+                        <option value="Mensal">Mensal (Retém até 24 ciclos / 2 anos)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Base Legal / Portaria Normativa</label>
+                      <input 
+                        type="text" 
+                        placeholder="Ex: Portaria S/IVISA-RIO 002/2020 e RDC 216/04"
+                        value={novoDocumento.baseLegal}
+                        onChange={(e) => setNovoDocumento({...novoDocumento, baseLegal: e.target.value})}
+                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none"
+                      />
+                    </div>
+                  </div>
                 </div>
+              )}
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Categoria Regulamentar *</label>
-                  <select 
-                    value={novoDocumento.categoria}
-                    onChange={(e) => setNovoDocumento({...novoDocumento, categoria: e.target.value})}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none bg-white font-medium"
-                  >
-                    <option value="legal">Alvarás, Bombeiros e MBPF (Legal)</option>
-                    <option value="laudo">Laudos Microbiológicos e Potabilidade</option>
-                    <option value="manutencao">Manutenção (Pragas, Caixa d'Água, Coifa)</option>
-                  </select>
+              {stepNovoDoc === 2 && (
+                <div className="space-y-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Data de Emissão *</label>
+                      <input 
+                        type="date" 
+                        required
+                        value={novoDocumento.dataEmissao}
+                        onChange={(e) => setNovoDocumento({...novoDocumento, dataEmissao: e.target.value})}
+                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Data de Validade (Vigência) *</label>
+                      <input 
+                        type="date" 
+                        required
+                        value={novoDocumento.dataValidade}
+                        onChange={(e) => setNovoDocumento({...novoDocumento, dataValidade: e.target.value})}
+                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none font-bold text-slate-900"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-300 space-y-2.5">
+                    <label className="block text-xs font-bold text-slate-800">
+                      Anexar Arquivo (PDF, DOC/DOCX, Planilha XLS/XLSX/CSV ou Imagem até 20MB)
+                    </label>
+                    <input
+                      type="file"
+                      accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,image/jpeg,image/png,image/webp"
+                      onChange={handleSelecionarArquivoNovoDoc}
+                      disabled={enviandoArquivoDoc}
+                      className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-100 file:text-[#b86e00] hover:file:bg-amber-200 cursor-pointer"
+                    />
+                    {enviandoArquivoDoc && (
+                      <p className="text-[11px] font-bold text-[#b86e00]">Enviando documento para armazenamento seguro...</p>
+                    )}
+                    {erroUploadDoc && (
+                      <p className="text-[11px] font-bold text-rose-600">{erroUploadDoc}</p>
+                    )}
+                    {novoDocumento.arquivoNome && !enviandoArquivoDoc && (
+                      <div className="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-emerald-200 text-xs">
+                        <span className="font-mono font-bold text-emerald-800 truncate">{novoDocumento.arquivoNome}</span>
+                        <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Anexado</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Periodicidade Legal *</label>
-                  <select 
-                    value={novoDocumento.periodicidade}
-                    onChange={(e) => setNovoDocumento({...novoDocumento, periodicidade: e.target.value})}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none bg-white font-medium"
-                  >
-                    <option value="Anual">Anual (Retém até 3 anos)</option>
-                    <option value="Semestral">Semestral (Retém até 6 ciclos / 3 anos)</option>
-                    <option value="Trimestral">Trimestral (Retém até 12 ciclos / 3 anos)</option>
-                    <option value="Mensal">Mensal (Retém até 24 ciclos / 2 anos)</option>
-                  </select>
+              {stepNovoDoc === 3 && (
+                <div className="space-y-3.5">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">O que a Legislação Exige:</label>
+                    <textarea 
+                      rows={2}
+                      placeholder="Descreva o requisito sanitário ou norma técnica..."
+                      value={novoDocumento.explicacaoLei}
+                      onChange={(e) => setNovoDocumento({...novoDocumento, explicacaoLei: e.target.value})}
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Parâmetros Cobrados na Inspeção:</label>
+                    <textarea 
+                      rows={2}
+                      placeholder="Descreva os limites e critérios de conformidade cobrados pelo fiscal..."
+                      value={novoDocumento.parametrosInspecao}
+                      onChange={(e) => setNovoDocumento({...novoDocumento, parametrosInspecao: e.target.value})}
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none"
+                    />
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs space-y-1">
+                    <div><strong>Título:</strong> {novoDocumento.titulo || '-'}</div>
+                    <div><strong>Órgão:</strong> {novoDocumento.orgao || '-'} • <strong>Periodicidade:</strong> {novoDocumento.periodicidade}</div>
+                    <div><strong>Validade:</strong> {novoDocumento.dataValidade || '-'} • <strong>Arquivo:</strong> {novoDocumento.arquivoNome || 'Sem anexo'}</div>
+                  </div>
                 </div>
+              )}
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Base Legal / Portaria Normativa</label>
-                  <input 
-                    type="text" 
-                    placeholder="Ex: Portaria S/IVISA-RIO 002/2020 e RDC 216/04"
-                    value={novoDocumento.baseLegal}
-                    onChange={(e) => setNovoDocumento({...novoDocumento, baseLegal: e.target.value})}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Data de Emissão *</label>
-                  <input 
-                    type="date" 
-                    required
-                    value={novoDocumento.dataEmissao}
-                    onChange={(e) => setNovoDocumento({...novoDocumento, dataEmissao: e.target.value})}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Data de Validade (Vigência) *</label>
-                  <input 
-                    type="date" 
-                    required
-                    value={novoDocumento.dataValidade}
-                    onChange={(e) => setNovoDocumento({...novoDocumento, dataValidade: e.target.value})}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none font-bold text-slate-900"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Arquivo Digital Anexo (.PDF)</label>
-                <div className="flex items-center gap-2">
-                  <input 
-                    type="text" 
-                    value={novoDocumento.arquivoNome}
-                    onChange={(e) => setNovoDocumento({...novoDocumento, arquivoNome: e.target.value})}
-                    placeholder="Ex: laudo_superficies_2026.pdf"
-                    className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none font-mono"
-                  />
-                  <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-1 rounded border border-slate-200">
-                    PDF Válido
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">O que a Legislação Exige:</label>
-                <textarea 
-                  rows={2}
-                  placeholder="Descreva o requisito sanitário ou norma técnica..."
-                  value={novoDocumento.explicacaoLei}
-                  onChange={(e) => setNovoDocumento({...novoDocumento, explicacaoLei: e.target.value})}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Parâmetros Cobrados na Inspeção:</label>
-                <textarea 
-                  rows={2}
-                  placeholder="Descreva os limites e critérios de conformidade cobrados pelo fiscal..."
-                  value={novoDocumento.parametrosInspecao}
-                  onChange={(e) => setNovoDocumento({...novoDocumento, parametrosInspecao: e.target.value})}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
-                />
-              </div>
-
-              <div className="pt-3 border-t border-slate-100 flex justify-end gap-2 shrink-0">
+              <div className="pt-3 border-t border-slate-100 flex justify-between gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setMostrarModalNovoDoc(false)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-semibold cursor-pointer"
+                  onClick={() => {
+                    if (stepNovoDoc > 1) {
+                      setStepNovoDoc((s) => s - 1);
+                    } else {
+                      setMostrarModalNovoDoc(false);
+                      setStepNovoDoc(1);
+                    }
+                  }}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer"
                 >
-                  Cancelar
+                  {stepNovoDoc > 1 ? 'Voltar' : 'Cancelar'}
                 </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 brand-gradient hover:opacity-95 text-white font-bold rounded-xl text-xs shadow-2xs cursor-pointer"
-                >
-                  Salvar Documento
-                </button>
+
+                {stepNovoDoc < 3 ? (
+                  <button
+                    type="button"
+                    disabled={enviandoArquivoDoc}
+                    onClick={() => {
+                      if (stepNovoDoc === 1 && (!novoDocumento.titulo.trim() || !novoDocumento.orgao.trim())) {
+                        setErroUploadDoc('Preencha Título e Órgão Emissor.');
+                        return;
+                      }
+                      if (stepNovoDoc === 2 && !novoDocumento.dataValidade) {
+                        setErroUploadDoc('Informe a Data de Validade.');
+                        return;
+                      }
+                      setErroUploadDoc('');
+                      setStepNovoDoc((s) => s + 1);
+                    }}
+                    className="px-5 py-2 brand-gradient hover:opacity-95 text-white font-bold rounded-xl text-xs shadow-2xs cursor-pointer disabled:opacity-60"
+                  >
+                    Próximo
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={enviandoArquivoDoc}
+                    className="px-5 py-2 brand-gradient hover:opacity-95 text-white font-bold rounded-xl text-xs shadow-2xs cursor-pointer disabled:opacity-60"
+                  >
+                    Salvar Documento
+                  </button>
+                )}
               </div>
             </form>
           </div>

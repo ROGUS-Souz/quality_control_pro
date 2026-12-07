@@ -77,7 +77,7 @@ async function hasValidImageMagicBytes(file) {
 /**
  * Validação rigorosa de arquivos antes da compressão e do envio (AppSec & Storage Security).
  */
-export async function validateImageFile(file, maxBytes = 5 * 1024 * 1024) {
+export async function validateImageFile(file, maxBytes = 25 * 1024 * 1024) {
   if (!file || typeof file.name !== 'string') {
     return { valid: false, error: 'Nenhum arquivo válido selecionado.' };
   }
@@ -173,5 +173,72 @@ export async function uploadSanitaryEvidence(file, restauranteId, categoria = 'g
   return {
     path: data.path,
     publicUrl: signedData.signedUrl,
+  };
+}
+
+const ALLOWED_DOCUMENT_MIMES = new Set([
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/csv',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+
+/**
+ * Upload seguro de documentos sanitários (PDF, DOC/DOCX, XLS/XLSX, CSV, Imagens) até 20MB.
+ */
+export async function uploadDocumentFile(file, restauranteId, categoria = 'documentos') {
+  if (!file || typeof file.name !== 'string') {
+    throw new Error('Nenhum arquivo selecionado.');
+  }
+  const maxBytes = 20 * 1024 * 1024;
+  if (file.size <= 0 || file.size > maxBytes) {
+    throw new Error('O documento deve ter até 20MB.');
+  }
+  const extOk = /\.(pdf|docx?|xlsx?|csv|jpe?g|png|webp)$/i.test(file.name);
+  if (!extOk && (!file.type || !ALLOWED_DOCUMENT_MIMES.has(file.type.toLowerCase()))) {
+    throw new Error('Formato não suportado. Envie PDF, DOC/DOCX, XLS/XLSX, CSV ou imagem.');
+  }
+
+  if (!isValidUuid(restauranteId)) {
+    const localUrl = URL.createObjectURL(file);
+    return {
+      path: file.name,
+      signedUrl: localUrl,
+      fileName: file.name,
+    };
+  }
+
+  const cleanExt = (file.name.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const uniqueId =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  const safeCat = ALLOWED_CATEGORIES.has(categoria) ? categoria : 'documentos';
+  const filePath = `${restauranteId.trim()}/${safeCat}/${uniqueId}.${cleanExt}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from('documentos-sanitarios')
+    .upload(filePath, file, {
+      contentType: file.type || 'application/octet-stream',
+      upsert: false,
+    });
+
+  if (uploadError) {
+    throw new Error(`Falha ao enviar documento: ${uploadError.message}`);
+  }
+
+  const { data: signedData } = await supabase.storage
+    .from('documentos-sanitarios')
+    .createSignedUrl(filePath, 60 * 60 * 24 * 7);
+
+  return {
+    path: filePath,
+    signedUrl: signedData?.signedUrl || null,
+    fileName: file.name,
   };
 }
