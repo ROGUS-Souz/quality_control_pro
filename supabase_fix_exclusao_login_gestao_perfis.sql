@@ -245,6 +245,7 @@ begin
       'crn', p.crn,
       'restaurante_id', p.restaurante_id,
       'restaurante_nome', r.nome,
+      'must_change_password', coalesce(p.must_change_password, false),
       'created_at', p.created_at
     ) order by p.created_at desc
   ), '[]'::jsonb)
@@ -368,3 +369,92 @@ grant execute on function public.gestor_atualizar_perfil(uuid, text, text, text,
 
 revoke all on function public.gestor_excluir_perfil(uuid) from public;
 grant execute on function public.gestor_excluir_perfil(uuid) to authenticated;
+
+-- 6. Reset de Senha Temporária com Troca Obrigatória no Próximo Login
+alter table public.perfis_usuarios
+  add column if not exists must_change_password boolean not null default false;
+
+create or replace function public.admin_definir_senha_temporaria(
+  p_user_id uuid,
+  p_senha_temporaria text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, auth, extensions
+as $$
+declare
+  v_caller_role text;
+  v_ctx record;
+  v_target_tenant uuid;
+  v_target_role text;
+begin
+  if length(trim(coalesce(p_senha_temporaria, ''))) < 8 then
+    raise exception 'A senha temporária deve ter no mínimo 8 caracteres.';
+  end if;
+
+  select role into v_caller_role
+  from public.perfis_usuarios
+  where id = auth.uid();
+
+  select coalesce(p.tenant_id, r.tenant_id), p.role
+    into v_target_tenant, v_target_role
+  from public.perfis_usuarios p
+  left join public.restaurantes r on r.id = p.restaurante_id
+  where p.id = p_user_id;
+
+  if v_target_role = 'super_admin' then
+    raise exception 'Não é permitido resetar senha de Super Admin por este fluxo.';
+  end if;
+
+  if v_caller_role is distinct from 'super_admin' then
+    select * into v_ctx from public._validar_gestor_matriz();
+    if v_target_tenant is distinct from v_ctx.tenant_id then
+      raise exception 'Perfil não pertence ao seu contrato.';
+    end if;
+  end if;
+
+  update auth.users
+  set encrypted_password = extensions.crypt(p_senha_temporaria, extensions.gen_salt('bf')),
+      email_confirmed_at = coalesce(email_confirmed_at, now()),
+      raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) || '{"must_change_password": true}'::jsonb,
+      updated_at = now()
+  where id = p_user_id;
+
+  if not found then
+    raise exception 'Usuário não encontrado no Auth.';
+  end if;
+
+  update public.perfis_usuarios
+  set must_change_password = true
+  where id = p_user_id;
+end;
+$$;
+
+create or replace function public.concluir_troca_senha_obrigatoria()
+returns void
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Usuário não autenticado.';
+  end if;
+
+  update auth.users
+  set raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) || '{"must_change_password": false}'::jsonb,
+      updated_at = now()
+  where id = auth.uid();
+
+  update public.perfis_usuarios
+  set must_change_password = false
+  where id = auth.uid();
+end;
+$$;
+
+revoke all on function public.admin_definir_senha_temporaria(uuid, text) from public;
+grant execute on function public.admin_definir_senha_temporaria(uuid, text) to authenticated;
+
+revoke all on function public.concluir_troca_senha_obrigatoria() from public;
+grant execute on function public.concluir_troca_senha_obrigatoria() to authenticated;

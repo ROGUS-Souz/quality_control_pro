@@ -213,6 +213,7 @@ export function AuthProvider({ children }) {
           restaurantId: restNormalized.id,
           restaurantName: restNormalized.name,
           isMatriz,
+          mustChangePassword: Boolean(authUser.user_metadata?.must_change_password || perfil.must_change_password),
           tenantId: perfil.tenant_id || restRaw.tenant_id || null,
           planoSlug: tenant?.plano?.slug || null,
           planoNome: tenant?.plano?.nome || null,
@@ -373,6 +374,29 @@ export function AuthProvider({ children }) {
     [modulosInclusos, roleAtiva]
   );
 
+  const completeForcedPasswordChange = async (newPassword) => {
+    if (!newPassword || newPassword.length < 8) {
+      throw new Error('A nova senha deve ter no mínimo 8 caracteres.');
+    }
+
+    const { error: authErr } = await supabase.auth.updateUser({
+      password: newPassword,
+      data: { must_change_password: false },
+    });
+
+    if (authErr) {
+      throw new Error(authErr.message || 'Não foi possível atualizar a senha.');
+    }
+
+    const { error: rpcErr } = await supabase.rpc('concluir_troca_senha_obrigatoria');
+    if (rpcErr) {
+      console.warn('Aviso ao concluir troca de senha no perfil:', rpcErr.message);
+    }
+
+    setUser((prev) => (prev ? { ...prev, mustChangePassword: false } : prev));
+    return { success: true };
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -386,6 +410,7 @@ export function AuthProvider({ children }) {
         carregandoAuth,
         login,
         logout,
+        completeForcedPasswordChange,
         isAuthenticating,
         authError,
       }}

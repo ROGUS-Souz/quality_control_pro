@@ -10,6 +10,9 @@ import {
   Search,
   ShieldCheck,
   AlertTriangle,
+  KeyRound,
+  Mail,
+  Copy,
 } from 'lucide-react';
 import { adminService } from '../services/adminService';
 
@@ -46,8 +49,11 @@ export default function EquipeManagementModal({
   const [editForm, setEditForm] = useState({ nome: '', role: 'nutricionista', crn: '', restaurante_id: '' });
   const [salvandoEdit, setSalvandoEdit] = useState(false);
 
-  // Confirmação exclusão
+  // Confirmação exclusão e reset de senha
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [confirmResetId, setConfirmResetId] = useState(null);
+  const [resetandoId, setResetandoId] = useState(null);
+  const [resetResult, setResetResult] = useState(null);
 
   // Novo colaborador inline
   const [mostrarNovo, setMostrarNovo] = useState(false);
@@ -98,6 +104,8 @@ export default function EquipeManagementModal({
     if (isOpen) {
       setEditId(null);
       setConfirmDeleteId(null);
+      setConfirmResetId(null);
+      setResetResult(null);
       setMostrarNovo(false);
       setFiltroLoja('todas');
       setBusca('');
@@ -157,6 +165,31 @@ export default function EquipeManagementModal({
     } catch (err) {
       setConfirmDeleteId(null);
       setFeedback({ type: 'error', text: err.message });
+    }
+  };
+
+  const resetarSenhaPerfil = async (perfil) => {
+    setResetandoId(perfil.id);
+    setFeedback(null);
+    try {
+      const res = await adminService.resetUserTempPassword(
+        perfil.id,
+        perfil.email,
+        perfil.nome,
+        resolvedTenantId
+      );
+      setConfirmResetId(null);
+      setResetResult(res);
+      setFeedback({
+        type: 'success',
+        text: `Senha temporária gerada para ${perfil.email}. Envie por e-mail abaixo; no próximo login será exigida a troca.`,
+      });
+      await carregarEquipe();
+    } catch (err) {
+      setConfirmResetId(null);
+      setFeedback({ type: 'error', text: err.message });
+    } finally {
+      setResetandoId(null);
     }
   };
 
@@ -259,6 +292,65 @@ export default function EquipeManagementModal({
           >
             {feedback.type === 'error' ? <AlertTriangle size={14} /> : <Check size={14} />}
             <span>{feedback.text}</span>
+          </div>
+        )}
+
+        {/* Resultado do Reset de Senha Temporária + Envio por E-mail */}
+        {resetResult && (
+          <div className="p-4 rounded-2xl bg-sky-50 border border-sky-200 space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-black text-sky-900 flex items-center gap-1.5">
+                <KeyRound size={14} className="text-sky-700" />
+                <span>Senha Temporária Gerada — {resetResult.nome || resetResult.email}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResetResult(null)}
+                className="text-sky-700 hover:text-sky-900 font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 bg-white border border-sky-200 rounded-xl px-3 py-2">
+              <span className="text-slate-600 font-semibold">Senha temporária:</span>
+              <code className="font-mono font-black text-sm text-sky-900 select-all">
+                {resetResult.tempPassword}
+              </code>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                Troca obrigatória no 1º acesso
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={resetResult.mailtoUrl}
+                className="px-3 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold flex items-center gap-1.5"
+              >
+                <Mail size={13} />
+                <span>Enviar por E-mail ({resetResult.email})</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(resetResult.tempPassword);
+                  setFeedback({ type: 'success', text: 'Senha temporária copiada!' });
+                }}
+                className="px-3 py-1.5 rounded-xl bg-white hover:bg-sky-100 text-sky-900 border border-sky-300 font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Copy size={13} />
+                <span>Copiar Senha</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(resetResult.body);
+                  setFeedback({ type: 'success', text: 'Texto completo do e-mail copiado!' });
+                }}
+                className="px-3 py-1.5 rounded-xl bg-white hover:bg-sky-100 text-sky-900 border border-sky-300 font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Copy size={13} />
+                <span>Copiar Mensagem</span>
+              </button>
+            </div>
           </div>
         )}
 
@@ -488,6 +580,11 @@ export default function EquipeManagementModal({
                             {p.role}
                           </span>
                           {p.crn && <span className="text-[10px] font-mono text-slate-500">CRN: {p.crn}</span>}
+                          {p.must_change_password && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                              Troca de senha pendente
+                            </span>
+                          )}
                           {isSelf && (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
                               Você
@@ -505,6 +602,41 @@ export default function EquipeManagementModal({
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
+                        {!isSelf &&
+                          (confirmResetId === p.id ? (
+                            <div className="flex items-center gap-1 bg-sky-50 border border-sky-200 px-2 py-1 rounded-xl text-[11px]">
+                              <span className="font-bold text-sky-800">Resetar senha?</span>
+                              <button
+                                type="button"
+                                disabled={resetandoId === p.id}
+                                onClick={() => resetarSenhaPerfil(p)}
+                                className="px-2 py-0.5 rounded bg-sky-700 text-white font-bold cursor-pointer disabled:opacity-60"
+                              >
+                                {resetandoId === p.id ? '...' : 'Sim'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmResetId(null)}
+                                className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-bold cursor-pointer"
+                              >
+                                Não
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmResetId(p.id);
+                                setConfirmDeleteId(null);
+                              }}
+                              className="px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                              title="Gerar senha temporária e enviar por e-mail"
+                            >
+                              <KeyRound size={12} />
+                              <span>Resetar Senha</span>
+                            </button>
+                          ))}
+
                         <button
                           type="button"
                           onClick={() => iniciarEdicao(p)}

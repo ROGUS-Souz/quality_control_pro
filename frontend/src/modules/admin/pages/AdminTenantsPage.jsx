@@ -429,7 +429,7 @@ export default function AdminTenantsPage() {
                   <button
                     type="button"
                     onClick={() => setTenantGerenciarEquipe(t)}
-                    className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                   >
                     <Users size={13} />
                     <span>Gerenciar Perfis</span>

@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Layout from './components/layout/Layout';
+import ForcePasswordChangeModal from './components/ForcePasswordChangeModal';
 
 // Páginas com carregamento sob demanda (Code Splitting)
 const LoginPage = lazy(() => import('./pages/LoginPage'));
@@ -252,6 +253,7 @@ export default function App() {
             </Route>
           </Routes>
         </Suspense>
+        <ForcePasswordChangeModal />
       </BrowserRouter>
     </AuthProvider>
   );

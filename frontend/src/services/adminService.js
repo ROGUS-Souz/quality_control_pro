@@ -741,7 +741,7 @@ export const adminService = {
   async getTenantProfiles(tenantId) {
     const { data, error } = await supabase
       .from('perfis_usuarios')
-      .select('id, nome, email, role, crn, restaurante_id, tenant_id, created_at, restaurante:restaurantes(id, nome)')
+      .select('id, nome, email, role, crn, restaurante_id, tenant_id, must_change_password, created_at, restaurante:restaurantes(id, nome)')
       .eq('tenant_id', tenantId)
       .neq('role', 'super_admin')
       .order('created_at', { ascending: false });
@@ -817,6 +817,55 @@ export const adminService = {
       throw new Error(error.message || 'Erro ao excluir colaborador.');
     }
     return { success: true };
+  },
+
+  gerarSenhaTemporaria() {
+    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const lower = 'abcdefghijkmnopqrstuvwxyz';
+    const digits = '23456789';
+    const pick = (str) => str[Math.floor(Math.random() * str.length)];
+    return `Qc@${pick(upper)}${pick(digits)}${pick(lower)}${pick(upper)}${pick(digits)}${pick(lower)}${pick(digits)}`;
+  },
+
+  async resetUserTempPassword(perfilId, email, nome = '', tenantId = null) {
+    const tempPassword = this.gerarSenhaTemporaria();
+    const { error } = await supabase.rpc('admin_definir_senha_temporaria', {
+      p_user_id: perfilId,
+      p_senha_temporaria: tempPassword,
+    });
+    if (error) {
+      throw new Error(error.message || 'Erro ao definir senha temporária.');
+    }
+
+    await this.logAdminAction('RESET_SENHA_TEMPORARIA', { perfilId, email }, tenantId).catch(() => {});
+
+    const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : '';
+    const subject = 'QualityControl Pro — Sua senha temporária de acesso';
+    const body = [
+      `Olá${nome ? `, ${nome}` : ''}!`,
+      '',
+      'Sua senha de acesso ao QualityControl Pro foi redefinida.',
+      '',
+      `E-mail de acesso: ${email}`,
+      `Senha temporária: ${tempPassword}`,
+      loginUrl ? `Link de acesso: ${loginUrl}` : '',
+      '',
+      'IMPORTANTE: Ao entrar com esta senha temporária, o sistema solicitará automaticamente a criação de uma nova senha pessoal.',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const mailtoUrl = `mailto:${encodeURIComponent(email || '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+    return {
+      success: true,
+      nome,
+      email,
+      tempPassword,
+      subject,
+      body,
+      mailtoUrl,
+    };
   },
 
   async provisionUsersBatch(tenantId, restaurantId, usersList = []) {
