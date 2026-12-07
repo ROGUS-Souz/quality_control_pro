@@ -704,6 +704,31 @@ export const adminService = {
       },
     });
 
+    const usuarioJaExistenteNoAuth =
+      authErr?.message?.toLowerCase().includes('already') ||
+      (authData?.user && Array.isArray(authData.user.identities) && authData.user.identities.length === 0);
+
+    if (usuarioJaExistenteNoAuth) {
+      const { data: linkedId, error: linkErr } = await supabase.rpc('admin_vincular_usuario_existente', {
+        p_email: cleanEmail,
+        p_password: password,
+        p_nome: name.trim(),
+        p_role: role || 'gestor',
+        p_crn: userData.crn || '',
+        p_restaurante_id: resolvedRestaurantId,
+        p_tenant_id: tenantId,
+      });
+      if (linkErr) {
+        throw new Error(linkErr.message || 'Este e-mail já existe no Auth e não pôde ser vinculado.');
+      }
+      await this.logAdminAction('PROVISIONAR_USUARIO', { email: cleanEmail, role, tenantId, revinculado: true }, tenantId).catch(() => {});
+      return {
+        success: true,
+        user: { id: linkedId, email: cleanEmail },
+        emailAutoConfirmed: true,
+      };
+    }
+
     if (authErr || !authData?.user) {
       throw new Error(authErr?.message || 'Falha ao criar conta no Supabase Auth.');
     }
@@ -719,6 +744,25 @@ export const adminService = {
     });
 
     if (perfilErr) {
+      if (perfilErr.code === '23503' || perfilErr.message?.includes('perfis_usuarios_id_fkey')) {
+        const { data: linkedId, error: linkErr } = await supabase.rpc('admin_vincular_usuario_existente', {
+          p_email: cleanEmail,
+          p_password: password,
+          p_nome: name.trim(),
+          p_role: role || 'gestor',
+          p_crn: userData.crn || '',
+          p_restaurante_id: resolvedRestaurantId,
+          p_tenant_id: tenantId,
+        });
+        if (!linkErr) {
+          await this.logAdminAction('PROVISIONAR_USUARIO', { email: cleanEmail, role, tenantId, revinculado: true }, tenantId).catch(() => {});
+          return {
+            success: true,
+            user: { id: linkedId, email: cleanEmail },
+            emailAutoConfirmed: true,
+          };
+        }
+      }
       throw new Error(`Conta criada no Auth, mas falhou ao gravar perfil operacional: ${perfilErr.message}`);
     }
 
