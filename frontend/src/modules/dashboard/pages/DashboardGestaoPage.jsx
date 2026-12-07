@@ -20,10 +20,12 @@ import {
   HelpCircle,
   Award,
   X,
-  Edit3
+  Edit3,
+  Users
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
+import EquipeManagementModal from '../../../components/EquipeManagementModal';
 
 export default function DashboardGestaoPage() {
   const { activeRestaurant, user } = useAuth();
@@ -40,6 +42,7 @@ export default function DashboardGestaoPage() {
   const [giroEstoqueDias, setGiroEstoqueDias] = useState(0);
 
   const [mostrarModalFaturamento, setMostrarModalFaturamento] = useState(false);
+  const [mostrarModalEquipe, setMostrarModalEquipe] = useState(false);
   const [formFaturamento, setFormFaturamento] = useState({
     faturamentoMensal: '0',
     faturamentoMeta: '300000',
@@ -165,6 +168,22 @@ export default function DashboardGestaoPage() {
               <DollarSign size={14} />
               Lançar / Atualizar Faturamento
             </button>
+
+            {user?.role === 'gestor' && user?.isMatriz && (
+              <button
+                type="button"
+                onClick={() => setMostrarModalEquipe(true)}
+                className="bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-black px-3.5 py-1.5 rounded-2xl flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+              >
+                <Users size={14} />
+                Gerenciar Equipe
+              </button>
+            )}
+            {user?.role === 'gestor' && !user?.isMatriz && (
+              <span className="text-[11px] font-semibold text-slate-300 bg-white/5 border border-white/10 px-3 py-1.5 rounded-2xl">
+                Gestão de equipe exclusiva da Matriz
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -607,6 +626,13 @@ export default function DashboardGestaoPage() {
           </div>
         </div>
       )}
+
+      <EquipeManagementModal
+        isOpen={mostrarModalEquipe}
+        onClose={() => setMostrarModalEquipe(false)}
+        mode="gestor_matriz"
+        currentUser={user}
+      />
     </div>
   );
 }

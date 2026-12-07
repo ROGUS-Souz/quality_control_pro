@@ -722,8 +722,101 @@ export const adminService = {
       throw new Error(`Conta criada no Auth, mas falhou ao gravar perfil operacional: ${perfilErr.message}`);
     }
 
-    await this.logAdminAction('PROVISIONAR_USUARIO', { email: cleanEmail, role, tenantId }, tenantId);
-    return { success: true, user: authData.user };
+    // Confirma o e-mail automaticamente via RPC para permitir login imediato sem bloqueio de confirmação
+    const { error: confirmErr } = await supabase.rpc('admin_confirmar_usuario_email', {
+      p_user_id: authData.user.id,
+    });
+    if (confirmErr) {
+      console.warn('Aviso ao confirmar e-mail automaticamente:', confirmErr.message);
+    }
+
+    await this.logAdminAction('PROVISIONAR_USUARIO', { email: cleanEmail, role, tenantId }, tenantId).catch(() => {});
+    return {
+      success: true,
+      user: authData.user,
+      emailAutoConfirmed: !confirmErr,
+    };
+  },
+
+  async getTenantProfiles(tenantId) {
+    const { data, error } = await supabase
+      .from('perfis_usuarios')
+      .select('id, nome, email, role, crn, restaurante_id, tenant_id, created_at, restaurante:restaurantes(id, nome)')
+      .eq('tenant_id', tenantId)
+      .neq('role', 'super_admin')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`Erro ao carregar perfis do cliente: ${error.message}`);
+    }
+    return data || [];
+  },
+
+  async updateTenantProfile(perfilId, { nome, role, crn, restaurante_id }) {
+    const { data, error } = await supabase
+      .from('perfis_usuarios')
+      .update({
+        nome: (nome || '').trim(),
+        role,
+        crn: (crn || '').trim() || null,
+        restaurante_id,
+      })
+      .eq('id', perfilId)
+      .neq('role', 'super_admin')
+      .select('id, nome, email, role, crn, restaurante_id, tenant_id, restaurante:restaurantes(id, nome)')
+      .single();
+
+    if (error || !data) {
+      throw new Error(error?.message || 'Erro ao atualizar perfil.');
+    }
+    await this.logAdminAction('ATUALIZAR_PERFIL', { perfilId, role, restaurante_id }, data.tenant_id).catch(() => {});
+    return data;
+  },
+
+  async deleteTenantProfile(perfilId, tenantId = null) {
+    const { error } = await supabase
+      .from('perfis_usuarios')
+      .delete()
+      .eq('id', perfilId)
+      .neq('role', 'super_admin');
+
+    if (error) {
+      throw new Error(`Erro ao excluir perfil: ${error.message}`);
+    }
+    await this.logAdminAction('EXCLUIR_PERFIL', { perfilId }, tenantId).catch(() => {});
+    return { success: true };
+  },
+
+  async getGestorTeam() {
+    const { data, error } = await supabase.rpc('gestor_listar_equipe_tenant');
+    if (error) {
+      throw new Error(error.message || 'Erro ao carregar equipe da matriz.');
+    }
+    return data || { restaurantes: [], perfis: [] };
+  },
+
+  async updateGestorTeamProfile(perfilId, { nome, role, crn, restaurante_id }) {
+    const { error } = await supabase.rpc('gestor_atualizar_perfil', {
+      p_perfil_id: perfilId,
+      p_nome: (nome || '').trim(),
+      p_role: role,
+      p_crn: (crn || '').trim(),
+      p_restaurante_id: restaurante_id,
+    });
+    if (error) {
+      throw new Error(error.message || 'Erro ao atualizar colaborador.');
+    }
+    return { success: true };
+  },
+
+  async deleteGestorTeamProfile(perfilId) {
+    const { error } = await supabase.rpc('gestor_excluir_perfil', {
+      p_perfil_id: perfilId,
+    });
+    if (error) {
+      throw new Error(error.message || 'Erro ao excluir colaborador.');
+    }
+    return { success: true };
   },
 
   async provisionUsersBatch(tenantId, restaurantId, usersList = []) {

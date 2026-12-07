@@ -202,12 +202,17 @@ export function AuthProvider({ children }) {
               ? tenant.plano.modulos_inclusos
               : [];
 
+        const isMatriz = Boolean(
+          restRaw.is_matriz || (restRaw.nome || restRaw.name || '').toLowerCase().includes('matriz')
+        );
+
         const usuarioCarregado = {
           id: perfil.id,
           name: perfil.nome || authUser.email?.split('@')[0] || 'Operador',
           email: perfil.email || authUser.email,
           restaurantId: restNormalized.id,
           restaurantName: restNormalized.name,
+          isMatriz,
           tenantId: perfil.tenant_id || restRaw.tenant_id || null,
           planoSlug: tenant?.plano?.slug || null,
           planoNome: tenant?.plano?.nome || null,

@@ -27,6 +27,7 @@ import {
   MODULOS_DISPONIVEIS,
   calcularValorPlano,
 } from '../../../services/adminService';
+import EquipeManagementModal from '../../../components/EquipeManagementModal';
 
 const EMPTY_USER_ROW = () => ({
   id: Date.now() + Math.random(),
@@ -86,6 +87,9 @@ export default function AdminTenantsPage() {
   // Confirmação Inline de Exclusão
   const [confirmDeleteTenantId, setConfirmDeleteTenantId] = useState(null);
   const [confirmDeleteRestId, setConfirmDeleteRestId] = useState(null);
+
+  // Modal Gerenciar Perfis / Equipe do Cliente
+  const [tenantGerenciarEquipe, setTenantGerenciarEquipe] = useState(null);
 
   async function carregarDados() {
     setCarregando(true);
@@ -420,6 +424,15 @@ export default function AdminTenantsPage() {
                   >
                     <UserPlus size={13} />
                     <span>Provisionar Equipe</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setTenantGerenciarEquipe(t)}
+                    className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Users size={13} />
+                    <span>Gerenciar Perfis</span>
                   </button>
 
                   <button
@@ -1090,6 +1103,14 @@ export default function AdminTenantsPage() {
           </div>
         </div>
       )}
+
+      <EquipeManagementModal
+        isOpen={Boolean(tenantGerenciarEquipe)}
+        onClose={() => setTenantGerenciarEquipe(null)}
+        mode="super_admin"
+        tenant={tenantGerenciarEquipe}
+        onChanged={carregarDados}
+      />
     </div>
   );
 }
