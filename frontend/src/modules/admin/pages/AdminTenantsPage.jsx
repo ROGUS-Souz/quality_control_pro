@@ -22,6 +22,7 @@ import {
   adminService,
   formatarCNPJ,
   validarCNPJ,
+  gerarCNPJTesteValido,
   PLANOS_SISTEMA,
   MODULOS_DISPONIVEIS,
   calcularValorPlano,
@@ -139,8 +140,13 @@ export default function AdminTenantsPage() {
         setErroCNPJ('Informe Razão Social e Nome Fantasia.');
         return;
       }
-      if (!validarCNPJ(novoTenant.cnpj)) {
-        setErroCNPJ('CNPJ inválido. Verifique os 14 dígitos.');
+      const cnpjDigitos = (novoTenant.cnpj || '').replace(/\D/g, '');
+      if (cnpjDigitos.length !== 14) {
+        setErroCNPJ('CNPJ deve ter exatamente 14 dígitos (use "Gerar CNPJ Válido" se estiver testando).');
+        return;
+      }
+      if (!novoTenant.is_piloto_gratuito && !validarCNPJ(novoTenant.cnpj)) {
+        setErroCNPJ('CNPJ inválido pela Receita Federal. Use um CNPJ oficial, clique em "Gerar CNPJ Válido" ou ative o modo "Piloto / Teste".');
         return;
       }
     }
@@ -157,11 +163,11 @@ export default function AdminTenantsPage() {
     setStepNovo((s) => Math.min(4, s + 1));
   };
 
-  const handleCriarTenant = async () => {
+  const handleCriarTenant = async (abrirProvisionamento = false) => {
     setSalvandoNovo(true);
     setErroCNPJ('');
     try {
-      await adminService.createTenant(novoTenant);
+      const criado = await adminService.createTenant(novoTenant);
       setModalNovoAberto(false);
       setStepNovo(1);
       setNovoTenant({
@@ -180,8 +186,13 @@ export default function AdminTenantsPage() {
         status: 'ativo',
         is_piloto_gratuito: false,
       });
-      setFeedback({ type: 'success', text: 'Cliente e unidade matriz cadastrados com sucesso!' });
       await carregarDados();
+      if (abrirProvisionamento && criado) {
+        setFeedback({ type: 'success', text: 'Cliente criado! Agora cadastre o 1º perfil da equipe abaixo.' });
+        abrirModalProvisionar(criado);
+      } else {
+        setFeedback({ type: 'success', text: 'Cliente e unidade matriz cadastrados com sucesso!' });
+      }
     } catch (err) {
       setErroCNPJ(err.message);
     } finally {
@@ -561,8 +572,20 @@ export default function AdminTenantsPage() {
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-[#ff9d0a]"
                   />
                 </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">CNPJ *</label>
+                <div className="sm:col-span-2">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-bold text-slate-700">CNPJ *</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNovoTenant({ ...novoTenant, cnpj: gerarCNPJTesteValido() });
+                        setErroCNPJ('');
+                      }}
+                      className="text-[11px] font-bold text-[#b86e00] hover:underline cursor-pointer"
+                    >
+                      Gerar CNPJ Válido (Teste)
+                    </button>
+                  </div>
                   <input
                     type="text"
                     value={novoTenant.cnpj}
@@ -570,6 +593,30 @@ export default function AdminTenantsPage() {
                     placeholder="00.000.000/0001-00"
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono outline-none focus:border-[#ff9d0a]"
                   />
+                  {(() => {
+                    const digitos = (novoTenant.cnpj || '').replace(/\D/g, '');
+                    if (!digitos) return null;
+                    if (digitos.length === 14 && validarCNPJ(novoTenant.cnpj)) {
+                      return <div className="mt-1 text-[10px] font-bold text-emerald-700">✓ CNPJ válido (dígitos verificadores Receita Federal ok)</div>;
+                    }
+                    if (digitos.length === 14 && novoTenant.is_piloto_gratuito) {
+                      return <div className="mt-1 text-[10px] font-bold text-amber-700">✓ Modo Piloto/Teste: 14 dígitos aceito sem validação na Receita</div>;
+                    }
+                    return <div className="mt-1 text-[10px] font-bold text-rose-600">Informe 14 dígitos válidos ou clique em &quot;Gerar CNPJ Válido (Teste)&quot;</div>;
+                  })()}
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={novoTenant.is_piloto_gratuito}
+                      onChange={(e) => setNovoTenant({ ...novoTenant, is_piloto_gratuito: e.target.checked })}
+                      className="accent-emerald-600"
+                    />
+                    <span className="font-bold text-emerald-800 text-[11px]">
+                      Cliente Piloto / Teste (isento de cobrança e aceita qualquer CNPJ de 14 dígitos)
+                    </span>
+                  </label>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Cidade</label>
@@ -736,15 +783,26 @@ export default function AdminTenantsPage() {
                   <ArrowRight size={14} />
                 </button>
               ) : (
-                <button
-                  type="button"
-                  disabled={salvandoNovo}
-                  onClick={handleCriarTenant}
-                  className="px-5 py-2 rounded-xl brand-gradient text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                >
-                  <Check size={14} />
-                  <span>{salvandoNovo ? 'Cadastrando...' : 'Confirmar e Criar Cliente'}</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={salvandoNovo}
+                    onClick={() => handleCriarTenant(false)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  >
+                    <Check size={14} />
+                    <span>{salvandoNovo ? 'Cadastrando...' : 'Apenas Criar Cliente'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={salvandoNovo}
+                    onClick={() => handleCriarTenant(true)}
+                    className="px-5 py-2 rounded-xl brand-gradient text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  >
+                    <UserPlus size={14} />
+                    <span>{salvandoNovo ? 'Cadastrando...' : 'Criar e Provisionar 1º Perfil'}</span>
+                  </button>
+                </div>
               )}
             </div>
           </div>

@@ -82,6 +82,19 @@ export function validarCNPJ(cnpj) {
   return resultado === parseInt(digitos.charAt(1), 10);
 }
 
+export function gerarCNPJTesteValido() {
+  const n = Array.from({ length: 8 }, () => Math.floor(Math.random() * 10));
+  const base = [...n, 0, 0, 0, 1];
+  const calcDigito = (arr, pesos) => {
+    const soma = arr.reduce((acc, val, idx) => acc + val * pesos[idx], 0);
+    const resto = soma % 11;
+    return resto < 2 ? 0 : 11 - resto;
+  };
+  const d1 = calcDigito(base, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  const d2 = calcDigito([...base, d1], [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  return formatarCNPJ([...base, d1, d2].join(''));
+}
+
 // ==============================================================================
 // DEFINIÇÃO ESTRUTURAL DE PLANOS SAAS (METADADOS DE UI / SCHEMA)
 // ==============================================================================
@@ -235,8 +248,14 @@ export const adminService = {
   },
 
   async createTenant(tenantData) {
-    if (!validarCNPJ(tenantData.cnpj)) {
-      throw new Error('CNPJ inválido. Digite um CNPJ oficial com dígitos verificadores corretos.');
+    const cnpjLimpo = (tenantData.cnpj || '').replace(/\D/g, '');
+    if (cnpjLimpo.length !== 14) {
+      throw new Error('O CNPJ deve conter exatamente 14 dígitos.');
+    }
+    if (!tenantData.is_piloto_gratuito && !validarCNPJ(tenantData.cnpj)) {
+      throw new Error(
+        'CNPJ inválido pela Receita Federal. Use um CNPJ oficial, clique em "Gerar CNPJ Válido" ou marque "Cliente Piloto / Teste".'
+      );
     }
 
     const planos = await this.getPlans();
@@ -280,24 +299,38 @@ export const adminService = {
           : null,
     };
 
-    const { data, error } = await supabase.from('tenants').insert([payload]).select('*, plano:planos(*)').single();
+    const { data, error } = await supabase
+      .from('tenants')
+      .insert([payload])
+      .select('*, plano:planos(*)')
+      .single();
+
     if (error || !data) {
+      if (error?.code === '23505' || error?.message?.includes('duplicate key')) {
+        throw new Error(`Já existe uma empresa cadastrada com o CNPJ ${payload.cnpj}.`);
+      }
       throw new Error(error?.message || 'Não foi possível cadastrar a empresa no banco de dados.');
     }
 
     // Cria a unidade matriz inicial vinculada ao tenant
-    const { error: restErr } = await supabase.from('restaurantes').insert([
-      {
-        tenant_id: data.id,
-        nome: `${payload.nome_fantasia} - Matriz`,
-        cnpj: payload.cnpj,
-        cidade: `${payload.cidade} - ${payload.estado}`,
-      },
-    ]);
+    const { data: restCriado, error: restErr } = await supabase
+      .from('restaurantes')
+      .insert([
+        {
+          tenant_id: data.id,
+          nome: `${payload.nome_fantasia} - Matriz`,
+          cnpj: payload.cnpj,
+          cidade: `${payload.cidade} - ${payload.estado}`,
+        },
+      ])
+      .select('id, nome, cnpj, cidade')
+      .single();
 
     if (restErr) {
       console.error('Aviso ao criar unidade matriz:', restErr.message);
     }
+
+    data.restaurantes = restCriado ? [restCriado] : [];
 
     // Se piloto gratuito MVP, registra fatura inicial isenta
     if (payload.is_piloto_gratuito) {
@@ -363,30 +396,150 @@ export const adminService = {
     return this.updateTenant(tenantId, updates);
   },
 
+  async _limparDependenciasRestaurantes(restauranteIds = []) {
+    if (!Array.isArray(restauranteIds) || restauranteIds.length === 0) return;
+
+    // 1. Desvincula perfis super_admin e remove perfis operacionais das unidades
+    const { error: errSuper } = await supabase
+      .from('perfis_usuarios')
+      .update({ restaurante_id: null })
+      .in('restaurante_id', restauranteIds)
+      .eq('role', 'super_admin');
+    if (errSuper) throw errSuper;
+
+    const { error: errPerfis } = await supabase
+      .from('perfis_usuarios')
+      .delete()
+      .in('restaurante_id', restauranteIds)
+      .neq('role', 'super_admin');
+    if (errPerfis) throw errPerfis;
+
+    // 2. Limpa tabelas filhas com FK NO ACTION para restaurantes
+    const tabelasFilhas = [
+      'afericoes_buffet',
+      'afericoes_equipamentos',
+      'audit_logs',
+      'auditorias_sanitarias',
+      'descartes_perdas',
+      'insumos_estoque',
+      'lotes_validade',
+      'mtr_coletas',
+      'oleo_fritura',
+      'parceiros_coleta_oleo',
+      'requisicoes_cozinha',
+      'termos_aceite_lgpd',
+    ];
+
+    for (const tabela of tabelasFilhas) {
+      const { error: errTab } = await supabase
+        .from(tabela)
+        .delete()
+        .in('restaurante_id', restauranteIds);
+      if (errTab && errTab.code !== '42P01') {
+        throw errTab;
+      }
+    }
+  },
+
   async deleteTenant(tenantId) {
     await this.logAdminAction('EXCLUIR_TENANT', { tenantId }, null);
-    const { error } = await supabase.from('tenants').delete().eq('id', tenantId);
-    if (error) {
-      throw new Error(
-        error.message.includes('Violação Sanitária') || error.code === '23503'
-          ? 'Este cliente já possui registros sanitários imutáveis (RDC 216/04). Suspenda o acesso em vez de excluir definitivamente.'
-          : `Erro ao excluir cliente: ${error.message}`
-      );
+    const { error } = await supabase.rpc('admin_excluir_tenant', { p_tenant_id: tenantId });
+    if (!error) return { success: true };
+
+    const rpcAusente =
+      error.code === 'PGRST202' ||
+      error.code === '42883' ||
+      error.message?.includes('Could not find the function') ||
+      error.message?.includes('does not exist');
+
+    if (rpcAusente) {
+      try {
+        const { data: rests, error: errRests } = await supabase
+          .from('restaurantes')
+          .select('id')
+          .eq('tenant_id', tenantId);
+        if (errRests) throw errRests;
+
+        const restIds = (rests || []).map((r) => r.id);
+        await this._limparDependenciasRestaurantes(restIds);
+
+        await supabase
+          .from('perfis_usuarios')
+          .update({ tenant_id: null, restaurante_id: null })
+          .eq('tenant_id', tenantId)
+          .eq('role', 'super_admin');
+
+        await supabase
+          .from('perfis_usuarios')
+          .delete()
+          .eq('tenant_id', tenantId)
+          .neq('role', 'super_admin');
+
+        if (restIds.length > 0) {
+          const { error: errDelRest } = await supabase
+            .from('restaurantes')
+            .delete()
+            .in('id', restIds);
+          if (errDelRest) throw errDelRest;
+        }
+
+        const { error: errDelTenant } = await supabase
+          .from('tenants')
+          .delete()
+          .eq('id', tenantId);
+        if (errDelTenant) throw errDelTenant;
+
+        return { success: true };
+      } catch (fallbackErr) {
+        throw new Error(
+          fallbackErr.message?.includes('Violação Sanitária') || fallbackErr.code === '23503'
+            ? 'Este cliente já possui registros sanitários imutáveis (RDC 216/04). Suspenda o acesso em vez de excluir definitivamente.'
+            : `Erro ao excluir cliente: ${fallbackErr.message}`
+        );
+      }
     }
-    return { success: true };
+
+    throw new Error(
+      error.message.includes('Violação Sanitária') || error.code === '23503'
+        ? 'Este cliente já possui registros sanitários imutáveis (RDC 216/04). Suspenda o acesso em vez de excluir definitivamente.'
+        : `Erro ao excluir cliente: ${error.message}`
+    );
   },
 
   async deleteRestaurante(restauranteId, tenantId = null) {
     await this.logAdminAction('EXCLUIR_RESTAURANTE', { restauranteId }, tenantId);
-    const { error } = await supabase.from('restaurantes').delete().eq('id', restauranteId);
-    if (error) {
-      throw new Error(
-        error.message.includes('Violação Sanitária') || error.code === '23503'
-          ? 'Esta unidade possui registros sanitários vinculados (RDC 216/04) e não pode ser excluída.'
-          : `Erro ao excluir restaurante: ${error.message}`
-      );
+    const { error } = await supabase.rpc('admin_excluir_restaurante', { p_restaurante_id: restauranteId });
+    if (!error) return { success: true };
+
+    const rpcAusente =
+      error.code === 'PGRST202' ||
+      error.code === '42883' ||
+      error.message?.includes('Could not find the function') ||
+      error.message?.includes('does not exist');
+
+    if (rpcAusente) {
+      try {
+        await this._limparDependenciasRestaurantes([restauranteId]);
+        const { error: errDelRest } = await supabase
+          .from('restaurantes')
+          .delete()
+          .eq('id', restauranteId);
+        if (errDelRest) throw errDelRest;
+        return { success: true };
+      } catch (fallbackErr) {
+        throw new Error(
+          fallbackErr.message?.includes('Violação Sanitária') || fallbackErr.code === '23503'
+            ? 'Esta unidade possui registros sanitários vinculados (RDC 216/04) e não pode ser excluída.'
+            : `Erro ao excluir restaurante: ${fallbackErr.message}`
+        );
+      }
     }
-    return { success: true };
+
+    throw new Error(
+      error.message.includes('Violação Sanitária') || error.code === '23503'
+        ? 'Esta unidade possui registros sanitários vinculados (RDC 216/04) e não pode ser excluída.'
+        : `Erro ao excluir restaurante: ${error.message}`
+    );
   },
 
   async updatePlan(planId, planUpdates) {
