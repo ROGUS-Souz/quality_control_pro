@@ -37,13 +37,35 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { uploadDocumentFile } from '../../../utils/security';
-// Função Universal de Download de Documentos (Gera comprovante HTML imprimível)
-function handleDownloadArquivo(nomeArquivo, titulo = 'Documento Sanitário', conteudoCustom = null) {
+// Função Universal de Download de Documentos (baixa o arquivo real se anexado ou gera comprovante)
+async function handleDownloadArquivo(nomeArquivo, titulo = 'Documento Sanitário', arquivoUrl = null) {
+  if (arquivoUrl) {
+    try {
+      const resp = await fetch(arquivoUrl);
+      if (resp.ok) {
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = nomeArquivo || 'documento';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        return;
+      }
+    } catch {
+      window.open(arquivoUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    window.open(arquivoUrl, '_blank', 'noopener,noreferrer');
+    return;
+  }
+
   const nomeFinal = (nomeArquivo || 'documento_sanitario.html').replace(/\.pdf$/i, '.html');
   const dataAtual = new Date().toLocaleDateString('pt-BR') + ' ' + new Date().toLocaleTimeString('pt-BR');
-  const conteudo = conteudoCustom || `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${titulo}</title><style>body{font-family:system-ui,sans-serif;padding:32px;color:#0f172a}h1{font-size:18px}p{font-size:12px;color:#475569}.card{border:1px solid #cbd5e1;border-radius:8px;padding:16px;margin-top:16px}</style></head><body><h1>${titulo}</h1><p>Arquivo: ${nomeFinal} • Emitido em: ${dataAtual}</p><div class="card"><p>Base Legal: Portaria S/IVISA-RIO 002/2020 e RDC ANVISA 216/2004</p><p>Documento gerado pelo sistema Quality Control Pro.</p></div></body></html>`;
-  const tipoMime = nomeFinal.endsWith('.txt') ? 'text/plain;charset=utf-8' : 'text/html;charset=utf-8';
-  const blob = new Blob([conteudo], { type: tipoMime });
+  const conteudo = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${titulo}</title><style>body{font-family:system-ui,sans-serif;padding:32px;color:#0f172a}h1{font-size:18px}p{font-size:12px;color:#475569}.card{border:1px solid #cbd5e1;border-radius:8px;padding:16px;margin-top:16px}</style></head><body><h1>${titulo}</h1><p>Arquivo: ${nomeFinal} • Emitido em: ${dataAtual}</p><div class="card"><p>Documento sem arquivo original anexado. Anexe o PDF/DOCX/Imagem em Editar para baixar o arquivo original.</p></div></body></html>`;
+  const blob = new Blob([conteudo], { type: 'text/html;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -94,8 +116,11 @@ export default function DocumentosPage() {
     codigo: '',
     tipo: 'Pó Químico Seco (PQS 4kg)',
     local: '',
+    dataEmissao: '',
     cargaValidade: '',
-    hidrostaticoValidade: ''
+    hidrostaticoValidade: '',
+    arquivoNome: '',
+    arquivoUrl: ''
   });
   const [mostrarModalExtintor, setMostrarModalExtintor] = useState(false);
 
@@ -123,7 +148,8 @@ export default function DocumentosPage() {
     clinica: '',
     exames: 'EPF (Negativo), Coprocultura (Negativo)',
     status: 'Apto',
-    arquivoNome: 'aso_anexo.pdf'
+    arquivoNome: '',
+    arquivoUrl: ''
   });
 
   // =========================================================================
@@ -435,6 +461,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
       clinica: novoASO.clinica,
       exames: novoASO.exames,
       arquivoNome: novoASO.arquivoNome || 'aso_assinado.pdf',
+      arquivoUrl: novoASO.arquivoUrl || '',
       vigente: true
     };
 
@@ -459,7 +486,8 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
       clinica: '',
       exames: 'EPF (Negativo), Coprocultura (Negativo)',
       status: 'Apto',
-      arquivoNome: 'aso_anexo.pdf'
+      arquivoNome: '',
+      arquivoUrl: ''
     });
     setFeedback({ type: 'info', text: 'ASO registrado com sucesso! O histórico do colaborador agora mantém até 3 ASOs regulatórios.' });
   };
@@ -497,15 +525,28 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
     e.preventDefault();
     const ext = {
       id: Date.now(),
-      codigo: novoExtintor.codigo,
+      codigo: novoExtintor.codigo || `EXT-${extintores.length + 1}`,
       tipo: novoExtintor.tipo,
-      local: novoExtintor.local,
+      local: novoExtintor.local || 'Unidade',
+      dataEmissao: novoExtintor.dataEmissao || '',
       cargaValidade: novoExtintor.cargaValidade,
-      hidrostaticoValidade: novoExtintor.hidrostaticoValidade,
+      hidrostaticoValidade: novoExtintor.hidrostaticoValidade || novoExtintor.cargaValidade,
+      arquivoNome: novoExtintor.arquivoNome || '',
+      arquivoUrl: novoExtintor.arquivoUrl || '',
       status: 'valido'
     };
     setExtintores([...extintores, ext]);
     setMostrarModalExtintor(false);
+    setNovoExtintor({
+      codigo: '',
+      tipo: 'Pó Químico Seco (PQS 4kg)',
+      local: '',
+      dataEmissao: '',
+      cargaValidade: '',
+      hidrostaticoValidade: '',
+      arquivoNome: '',
+      arquivoUrl: ''
+    });
     setFeedback({ type: 'info', text: 'Extintor cadastrado com sucesso!' });
   };
 
@@ -1154,7 +1195,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                                   </span>
                                   <button
                                     type="button"
-                                    onClick={() => handleDownloadArquivo(rec.arquivoNome, `${doc.titulo} - ${rec.ciclo || rec.ano}`)}
+                                    onClick={() => handleDownloadArquivo(rec.arquivoNome, `${doc.titulo} - ${rec.ciclo || rec.ano}`, rec.arquivoUrl)}
                                     className="p-1 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded border border-blue-200 cursor-pointer"
                                     title={`Baixar cópia deste registro histórico: ${rec.arquivoNome}`}
                                   >
@@ -1188,7 +1229,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
                   <button
                     type="button"
-                    onClick={() => handleDownloadArquivo(doc.arquivoNome, doc.titulo)}
+                    onClick={() => handleDownloadArquivo(doc.arquivoNome, doc.titulo, doc.arquivoUrl)}
                     className="flex-1 py-2 px-3 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 border border-blue-200 transition-colors cursor-pointer shadow-2xs"
                     title={`Baixar arquivo digital: ${doc.arquivoNome}`}
                   >
@@ -1199,9 +1240,9 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                     type="button"
                     onClick={() => handleAbrirEdicaoDoc(doc)}
                     className="py-2 px-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs flex items-center gap-1.5 border border-slate-200 transition-colors cursor-pointer"
-                    title="Editar informações, adicionar/remover histórico ou excluir documento"
+                    title="Substituir vigente, ver histórico anterior ou excluir"
                   >
-                    <Edit3 size={13} /> Editar
+                    <Edit3 size={13} /> Trocar Vigente / Histórico
                   </button>
                 </div>
               </div>
@@ -1609,34 +1650,6 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
             <form onSubmit={handleSalvarNovoASO} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Tipo de ASO *</label>
-                  <select 
-                    value={novoASO.tipo}
-                    onChange={(e) => setNovoASO({...novoASO, tipo: e.target.value})}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none bg-white font-medium"
-                  >
-                    <option value="Periódico Anual">Periódico Anual</option>
-                    <option value="Admissional">Admissional</option>
-                    <option value="Retorno ao Trabalho">Retorno ao Trabalho</option>
-                    <option value="Mudança de Função">Mudança de Função</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Conclusão Médica *</label>
-                  <select 
-                    value={novoASO.status}
-                    onChange={(e) => setNovoASO({...novoASO, status: e.target.value})}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none bg-white font-bold text-emerald-800"
-                  >
-                    <option value="Apto">Apto para Manipulação de Alimentos</option>
-                    <option value="Inapto Temporário">Inapto Temporário (Afastamento)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Data de Emissão *</label>
                   <input 
                     type="date" 
@@ -1659,7 +1672,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Data de Validade (Anual) *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Data de Validade *</label>
                   <input 
                     type="date" 
                     required
@@ -1670,42 +1683,25 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Médico Examinador / CRM *</label>
-                  <input 
-                    type="text" 
-                    required
-                    placeholder="Ex: Dr. Roberto Lemos (CRM 52.8841-1)"
-                    value={novoASO.medico}
-                    onChange={(e) => setNovoASO({...novoASO, medico: e.target.value})}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Clínica / Prestador PCMSO *</label>
-                  <input 
-                    type="text" 
-                    required
-                    placeholder="Ex: MedWork Ocupacional"
-                    value={novoASO.clinica}
-                    onChange={(e) => setNovoASO({...novoASO, clinica: e.target.value})}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Exames Coprológicos Obrigatórios *</label>
-                <input 
-                  type="text" 
-                  required
-                  placeholder="Ex: Parasitológico de Fezes (EPF) e Coprocultura"
-                  value={novoASO.exames}
-                  onChange={(e) => setNovoASO({...novoASO, exames: e.target.value})}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
+              <div className="p-3 rounded-xl bg-slate-50 border border-dashed border-slate-300 space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700">Anexar ASO (PDF, DOCX ou Foto)</label>
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx,image/jpeg,image/png,image/webp"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const restId = activeRestaurant?.id || user?.restaurantId || null;
+                    const up = await uploadDocumentFile(file, restId, 'documentos').catch(() => null);
+                    if (up) {
+                      setNovoASO((prev) => ({ ...prev, arquivoNome: up.fileName, arquivoUrl: up.signedUrl || '' }));
+                    }
+                  }}
+                  className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-100 file:text-emerald-800 cursor-pointer"
                 />
+                {novoASO.arquivoNome && (
+                  <p className="text-[11px] font-bold text-emerald-700">✓ Anexado: {novoASO.arquivoNome}</p>
+                )}
               </div>
 
               <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
@@ -2022,66 +2018,60 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
             </div>
 
             <form onSubmit={handleSalvarExtintor} className="space-y-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Identificação / Código *</label>
-                <input 
-                  type="text" 
-                  required
-                  placeholder="Ex: EXT-05"
-                  value={novoExtintor.codigo}
-                  onChange={(e) => setNovoExtintor({...novoExtintor, codigo: e.target.value})}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Tipo de Extintor *</label>
-                <select 
-                  value={novoExtintor.tipo}
-                  onChange={(e) => setNovoExtintor({...novoExtintor, tipo: e.target.value})}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none bg-white font-medium"
-                >
-                  <option value="Água Pressurizada (AP 10L)">Água Pressurizada (AP 10L)</option>
-                  <option value="Pó Químico Seco (PQS 4kg)">Pó Químico Seco (PQS 4kg)</option>
-                  <option value="Gás Carbônico (CO2 6kg)">Gás Carbônico (CO2 6kg)</option>
-                  <option value="Pó Especial Classe K (Gorduras/Óleos)">Pó Especial Classe K (Gorduras/Óleos)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Localização *</label>
-                <input 
-                  type="text" 
-                  required
-                  placeholder="Ex: Próximo à câmara fria / corredor"
-                  value={novoExtintor.local}
-                  onChange={(e) => setNovoExtintor({...novoExtintor, local: e.target.value})}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
-                />
-              </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Validade Recarga *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Data de Emissão / Recarga *</label>
+                  <input 
+                    type="date" 
+                    required
+                    value={novoExtintor.dataEmissao}
+                    onChange={(e) => setNovoExtintor({...novoExtintor, dataEmissao: e.target.value})}
+                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Data de Validade *</label>
                   <input 
                     type="date" 
                     required
                     value={novoExtintor.cargaValidade}
                     onChange={(e) => setNovoExtintor({...novoExtintor, cargaValidade: e.target.value})}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
+                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none font-bold"
                   />
                 </div>
+              </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Teste Hidrostático *</label>
-                  <input 
-                    type="date" 
-                    required
-                    value={novoExtintor.hidrostaticoValidade}
-                    onChange={(e) => setNovoExtintor({...novoExtintor, hidrostaticoValidade: e.target.value})}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Identificação / Local (Opcional)</label>
+                <input 
+                  type="text" 
+                  placeholder="Ex: EXT-05 • Corredor Cozinha"
+                  value={novoExtintor.codigo}
+                  onChange={(e) => setNovoExtintor({...novoExtintor, codigo: e.target.value, local: e.target.value})}
+                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
+                />
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 border border-dashed border-slate-300 space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700">Anexar Certificado / Nota do Extintor (PDF ou Foto)</label>
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx,image/jpeg,image/png,image/webp"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const restId = activeRestaurant?.id || user?.restaurantId || null;
+                    const up = await uploadDocumentFile(file, restId, 'documentos').catch(() => null);
+                    if (up) {
+                      setNovoExtintor((prev) => ({ ...prev, arquivoNome: up.fileName, arquivoUrl: up.signedUrl || '' }));
+                    }
+                  }}
+                  className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-rose-100 file:text-rose-800 cursor-pointer"
+                />
+                {novoExtintor.arquivoNome && (
+                  <p className="text-[11px] font-bold text-emerald-700">✓ Anexado: {novoExtintor.arquivoNome}</p>
+                )}
               </div>
 
               <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
@@ -2195,7 +2185,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Periodicidade Legal *</label>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Periodicidade *</label>
                       <select 
                         value={novoDocumento.periodicidade}
                         onChange={(e) => setNovoDocumento({...novoDocumento, periodicidade: e.target.value})}
@@ -2206,17 +2196,6 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                         <option value="Trimestral">Trimestral (Retém até 12 ciclos / 3 anos)</option>
                         <option value="Mensal">Mensal (Retém até 24 ciclos / 2 anos)</option>
                       </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Base Legal / Portaria Normativa</label>
-                      <input 
-                        type="text" 
-                        placeholder="Ex: Portaria S/IVISA-RIO 002/2020 e RDC 216/04"
-                        value={novoDocumento.baseLegal}
-                        onChange={(e) => setNovoDocumento({...novoDocumento, baseLegal: e.target.value})}
-                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none"
-                      />
                     </div>
                   </div>
                 </div>
@@ -2507,23 +2486,57 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                 />
               </div>
 
-              {/* Arquivo Digital Vigente */}
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                <label className="block text-xs font-bold text-slate-700">Arquivo Digital Vigente Anexado</label>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <input 
-                    type="text"
-                    value={docEditando.arquivoNome}
-                    onChange={(e) => setDocEditando({...docEditando, arquivoNome: e.target.value})}
-                    className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none font-mono"
-                  />
+              {/* Arquivo Digital Vigente + Substituição (Arquiva o atual no Histórico) */}
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-bold text-slate-700">Arquivo Digital Vigente</label>
                   <button
                     type="button"
-                    onClick={() => handleDownloadArquivo(docEditando.arquivoNome, docEditando.titulo)}
-                    className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold text-xs rounded-lg border border-blue-200 flex items-center gap-1 cursor-pointer"
+                    onClick={() => handleDownloadArquivo(docEditando.arquivoNome, docEditando.titulo, docEditando.arquivoUrl)}
+                    className="px-3 py-1 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold text-xs rounded-lg border border-blue-200 flex items-center gap-1 cursor-pointer"
                   >
-                    <Download size={12} /> Baixar Vigente
+                    <Download size={12} /> Baixar Vigente ({docEditando.arquivoNome || 'Arquivo'})
                   </button>
+                </div>
+
+                <div className="p-2.5 rounded-lg bg-amber-50/70 border border-dashed border-amber-300 space-y-1.5">
+                  <label className="block text-[11px] font-bold text-[#b86e00]">
+                    Substituir Documento Vigente (move o atual automaticamente para Anteriores)
+                  </label>
+                  <input
+                    type="file"
+                    accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,image/jpeg,image/png,image/webp"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const restId = activeRestaurant?.id || user?.restaurantId || null;
+                      const up = await uploadDocumentFile(file, restId, 'documentos').catch(() => null);
+                      if (up) {
+                        setDocEditando((prev) => {
+                          const anterior = prev.arquivoNome
+                            ? [{
+                                id: Date.now(),
+                                ciclo: `Vigente anterior (${prev.dataEmissao || 'Sem data'})`,
+                                dataEmissao: prev.dataEmissao || '-',
+                                dataValidade: prev.dataValidade || '-',
+                                arquivoNome: prev.arquivoNome,
+                                arquivoUrl: prev.arquivoUrl || '',
+                              }]
+                            : [];
+                          return {
+                            ...prev,
+                            arquivoNome: up.fileName,
+                            arquivoUrl: up.signedUrl || '',
+                            registrosPassados: [...anterior, ...(prev.registrosPassados || [])].slice(
+                              0,
+                              prev.limiteHistorico || 10
+                            ),
+                          };
+                        });
+                      }
+                    }}
+                    className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-100 file:text-[#b86e00] cursor-pointer"
+                  />
                 </div>
               </div>
 
@@ -2553,7 +2566,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => handleDownloadArquivo(rec.arquivoNome, `${docEditando.titulo} - ${rec.ciclo || rec.ano}`)}
+                            onClick={() => handleDownloadArquivo(rec.arquivoNome, `${docEditando.titulo} - ${rec.ciclo || rec.ano}`, rec.arquivoUrl)}
                             className="p-1 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded border border-blue-200 cursor-pointer"
                             title="Baixar este registro histórico"
                           >

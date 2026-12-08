@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Apple, 
   Save, 
@@ -12,8 +12,11 @@ import {
 import EvidenceUploader from '../components/EvidenceUploader';
 import { useAuth } from '../../../context/AuthContext';
 
+const getHoraAtualHHMM = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
 export default function HigienizacaoHortifrutiPage() {
-  const { user, activeRestaurant } = useAuth();
+  const { user, roleAtiva, activeRestaurant } = useAuth();
+  const isManipulador = roleAtiva === 'manipulador';
   const restauranteId = activeRestaurant?.id || user?.restaurantId || null;
   const [feedback, setFeedback] = useState(null);
   const [currentDate] = useState(new Date().toLocaleDateString('pt-BR', {
@@ -29,6 +32,19 @@ export default function HigienizacaoHortifrutiPage() {
   const [tempoMinutos, setTempoMinutos] = useState(15); // Minutos preconizados pelo produto químico
   const [diluicao, setDiluicao] = useState('2.5 g/L (100 a 250 ppm)');
   const [qtdHortifruti, setQtdHortifruti] = useState(3);
+
+  useEffect(() => {
+    const horaAgora = getHoraAtualHHMM();
+    const respPadrao = user?.name || '';
+    setAlimentos((prev) =>
+      prev.map((al) => ({
+        ...al,
+        horaInicio: al.horaInicio || horaAgora,
+        horaFim: al.horaFim || somarMinutos(al.horaInicio || horaAgora, tempoMinutos),
+        responsavel: al.responsavel || respPadrao,
+      }))
+    );
+  }, [user?.name, tempoMinutos]);
 
   // Helper para somar minutos a um horário no formato "HH:MM"
   const somarMinutos = (horaStr, minutosParaSomar) => {
@@ -340,10 +356,11 @@ export default function HigienizacaoHortifrutiPage() {
                   <input 
                     type="text" 
                     required
+                    readOnly={isManipulador}
                     placeholder="Nome de quem realizou a higienização"
-                    value={alimento.responsavel || ''}
+                    value={alimento.responsavel || user?.name || ''}
                     onChange={(e) => updateAlimento(index, 'responsavel', e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white font-medium text-slate-700 outline-none"
+                    className={`w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg font-medium text-slate-700 outline-none ${isManipulador ? 'bg-slate-100 cursor-not-allowed' : 'bg-white'}`}
                   />
                 </div>
 

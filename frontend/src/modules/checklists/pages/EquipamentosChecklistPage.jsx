@@ -12,7 +12,10 @@ import EvidenceUploader from '../components/EvidenceUploader';
 import CalibracaoEquipamentosCard from '../components/CalibracaoEquipamentosCard';
 import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../services/supabase';
+import { Link } from 'react-router-dom';
 import { isValidUuid, sanitizeText } from '../../../utils/security';
+
+const getHoraAtualHHMM = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 /**
  * EquipamentosChecklistPage - Monitoramento de Temperatura de Frio (RDC 216/04)
@@ -20,6 +23,7 @@ import { isValidUuid, sanitizeText } from '../../../utils/security';
  */
 export default function EquipamentosChecklistPage() {
   const { user, roleAtiva, activeRestaurant } = useAuth();
+  const isManipulador = roleAtiva === 'manipulador';
   const canEditConfig = roleAtiva === 'nutricionista' || roleAtiva === 'gestor';
   const restauranteId = user?.restaurantId || activeRestaurant?.id || null;
 
@@ -108,20 +112,22 @@ export default function EquipamentosChecklistPage() {
           p_restaurante_id: restauranteId,
         });
         if (!ativo || error || !data?.frios || !Array.isArray(data.frios) || data.frios.length === 0) return;
+        const horaAgora = getHoraAtualHHMM();
+        const respPadrao = user?.name || '';
         const lista = data.frios.map((cfg, idx) => ({
           id: cfg.id || idx + 1,
           nome: cfg.nome || '',
           local: cfg.local || '',
           tipo: cfg.tipo || 'Refrigerado',
           temp1: '',
-          hora1: '',
-          responsavel1: '',
+          hora1: horaAgora,
+          responsavel1: respPadrao,
           status1: 'Pendente',
           medidaCorretiva1: '',
           foto1: null,
           temp2: '',
-          hora2: '',
-          responsavel2: '',
+          hora2: horaAgora,
+          responsavel2: respPadrao,
           status2: 'Pendente',
           medidaCorretiva2: '',
           foto2: null,
@@ -162,6 +168,20 @@ export default function EquipamentosChecklistPage() {
       setSalvandoConfig(false);
     }
   };
+
+  useEffect(() => {
+    const horaAgora = getHoraAtualHHMM();
+    const respPadrao = user?.name || '';
+    setEquipamentos((prev) =>
+      prev.map((eq) => ({
+        ...eq,
+        hora1: eq.hora1 || horaAgora,
+        hora2: eq.hora2 || horaAgora,
+        responsavel1: eq.responsavel1 || respPadrao,
+        responsavel2: eq.responsavel2 || respPadrao,
+      }))
+    );
+  }, [user?.name]);
 
   const handleQtdChange = (novaQtd) => {
     const qtd = parseInt(novaQtd, 10);
@@ -353,35 +373,17 @@ export default function EquipamentosChecklistPage() {
           </p>
         </div>
 
-        {canEditConfig ? (
-          <div className="flex flex-wrap items-center gap-2 bg-[#faf8f5] border border-slate-200 px-3.5 py-1.5 rounded-xl self-start md:self-auto">
-            <label htmlFor="equipCount" className="text-xs font-bold text-slate-700">
-              Qtd. da Unidade:
-            </label>
-            <select 
-              id="equipCount"
-              value={quantidade}
-              onChange={(e) => handleQtdChange(e.target.value)}
-              className="touch-target text-xs font-bold text-[#b86e00] bg-white border border-slate-200 px-3 py-1.5 rounded-xl outline-none cursor-pointer"
+        <div className="flex flex-wrap items-center gap-2 bg-slate-100 border border-slate-200 px-3.5 py-2 rounded-xl self-start md:self-auto text-xs font-bold text-slate-700">
+          <span>{equipamentos.length} equipamento(s) fixos</span>
+          {canEditConfig && (
+            <Link
+              to="/equipamentos-unidade"
+              className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-[#b86e00] font-bold"
             >
-              {Array.from({ length: 15 }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>{n} equipamentos</option>
-              ))}
-            </select>
-            <button
-              type="button"
-              disabled={salvandoConfig}
-              onClick={handleSalvarConfiguracaoUnidade}
-              className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
-            >
-              {salvandoConfig ? 'Salvando...' : 'Fixar Equipamentos'}
-            </button>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2 bg-slate-100 border border-slate-200 px-3.5 py-2 rounded-xl self-start md:self-auto text-xs font-bold text-slate-700">
-            <span>{equipamentos.length} equipamento(s) fixos (definido por Nutri/Gestor)</span>
-          </div>
-        )}
+              Alterar em Painéis &gt; Equipamentos
+            </Link>
+          )}
+        </div>
       </div>
 
       {/* Caixa Regulatória com Limites Críticos RDC 216/04 */}
@@ -529,10 +531,11 @@ export default function EquipamentosChecklistPage() {
                       <input 
                         type="text" 
                         required={Boolean(item.temp1)}
+                        readOnly={isManipulador}
                         placeholder="Nome do operador"
                         value={item.responsavel1}
                         onChange={(e) => updateEquipamento(index, 'responsavel1', e.target.value)}
-                        className="touch-target w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white font-medium"
+                        className={`touch-target w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-medium ${isManipulador ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : 'bg-white'}`}
                       />
                     </div>
                   </div>
@@ -604,10 +607,11 @@ export default function EquipamentosChecklistPage() {
                       <input 
                         type="text" 
                         required={Boolean(item.temp2)}
+                        readOnly={isManipulador}
                         placeholder="Nome do operador"
                         value={item.responsavel2}
                         onChange={(e) => updateEquipamento(index, 'responsavel2', e.target.value)}
-                        className="touch-target w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white font-medium"
+                        className={`touch-target w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-medium ${isManipulador ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : 'bg-white'}`}
                       />
                     </div>
                   </div>

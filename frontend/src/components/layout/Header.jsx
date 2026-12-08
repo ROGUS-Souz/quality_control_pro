@@ -123,7 +123,7 @@ export default function Header({ onToggleSidebar, sidebarOpen }) {
           </button>
 
           {notificacoesAbertas && (
-            <div className="absolute right-0 mt-2 w-72 sm:w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-50 text-xs">
+            <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-50 text-xs max-w-[calc(100vw-1.5rem)]">
               <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
                 <span className="font-black text-slate-900">Alertas Sanitários</span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">

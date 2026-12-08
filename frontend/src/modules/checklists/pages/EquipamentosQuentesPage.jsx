@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Flame, 
   Snowflake,
@@ -34,8 +34,11 @@ const calcularValidadeReposicao = (horaStr, tipoExposicao) => {
   return `${String(novaHora).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 };
 
+const getHoraAtualHHMM = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
 export default function EquipamentosQuentesPage() {
   const { user, roleAtiva, activeRestaurant } = useAuth();
+  const isManipulador = roleAtiva === 'manipulador';
   const canDeleteBuffetItems = roleAtiva === 'nutricionista' || roleAtiva === 'gestor';
   const restauranteId = activeRestaurant?.id || user?.restaurantId || null;
   const [salvando, setSalvando] = useState(false);
@@ -48,6 +51,25 @@ export default function EquipamentosQuentesPage() {
   }));
 
   const [qtdEquipamentos, setQtdEquipamentos] = useState(2);
+
+  useEffect(() => {
+    const horaAgora = getHoraAtualHHMM();
+    const respPadrao = user?.name || '';
+    setEquipamentos((prev) =>
+      prev.map((eq) => ({
+        ...eq,
+        alimentos: eq.alimentos.map((al) => ({
+          ...al,
+          horaInicio: al.horaInicio || horaAgora,
+          afericoes: al.afericoes.map((af) => ({
+            ...af,
+            hora: af.hora || horaAgora,
+            responsavel: af.responsavel || respPadrao,
+          })),
+        })),
+      }))
+    );
+  }, [user?.name]);
 
   // Cada equipamento possui tipo (Quente ou Frio), nome, temperatura do equipamento e seus alimentos com aferições dinâmicas
   const [equipamentos, setEquipamentos] = useState([
@@ -793,10 +815,11 @@ export default function EquipamentosQuentesPage() {
                                 <input 
                                   type="text"
                                   required
+                                  readOnly={isManipulador}
                                   placeholder="Nome do operador"
-                                  value={af.responsavel}
+                                  value={af.responsavel || user?.name || ''}
                                   onChange={(e) => updateAfericao(equipIdx, alimIdx, afIdx, 'responsavel', e.target.value)}
-                                  className="w-full text-xs text-slate-800 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 outline-none font-medium placeholder:text-slate-400 focus:border-[#b86e00]"
+                                  className={`w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 outline-none font-medium placeholder:text-slate-400 focus:border-[#b86e00] ${isManipulador ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : 'bg-white text-slate-800'}`}
                                 />
                               </div>
 

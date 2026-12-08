@@ -23,6 +23,7 @@ import {
   Truck,
   Calendar,
   ClipboardList,
+  Sliders,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -148,6 +149,13 @@ export default function Sidebar({ isOpen, onClose }) {
                     <NavLink to="/simulador-fiscalizacao" className={subNavItemClass} onClick={onClose}>
                       <ShieldAlert size={16} className="text-amber-500" />
                       <span>Simulador de Fiscalização</span>
+                    </NavLink>
+                  )}
+
+                  {(isNutri || isGestor) && (
+                    <NavLink to="/equipamentos-unidade" className={subNavItemClass} onClick={onClose}>
+                      <Sliders size={16} className="text-sky-600" />
+                      <span>Equipamentos</span>
                     </NavLink>
                   )}
                 </div>

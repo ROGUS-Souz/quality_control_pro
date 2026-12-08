@@ -22,10 +22,13 @@ import {
   FileText,
   UserCheck
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import EvidenceUploader from '../components/EvidenceUploader';
 import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../services/supabase';
-import { isValidUuid, sanitizeText } from '../../../utils/security';
+import { isValidUuid, sanitizeText, uploadDocumentFile } from '../../../utils/security';
+
+const getHoraAtualHHMM = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 export default function OleoChecklistPage() {
   const { user, roleAtiva, activeRestaurant } = useAuth();
@@ -36,8 +39,8 @@ export default function OleoChecklistPage() {
   const restauranteId = activeRestaurant?.id || user?.restaurantId || null;
   const [feedback, setFeedback] = useState(null);
   const [salvando, setSalvando] = useState(false);
-  const [salvandoFritadeiras, setSalvandoFritadeiras] = useState(false);
-  const [editandoFritadeiras, setEditandoFritadeiras] = useState(false);
+  const [mtrModalFeedback, setMtrModalFeedback] = useState(null);
+  const [enviandoMtrPdf, setEnviandoMtrPdf] = useState(false);
   const [cdfModalMtrId, setCdfModalMtrId] = useState(null);
   const [cdfNumeroInput, setCdfNumeroInput] = useState('');
 
@@ -91,7 +94,8 @@ export default function OleoChecklistPage() {
     licencaDestinatario: '',
     volumeColetado: 0.0,
     responsavelAcompanhamento: user?.name || 'Manipulador Operacional',
-    arquivoMTR: null
+    arquivoMTR: null,
+    arquivoMTRUrl: '',
   });
 
   // =========================================================================
@@ -364,12 +368,53 @@ export default function OleoChecklistPage() {
 
   const volumeBombonaAtual = volumeBombonaBase + volumeDescartesHoje;
 
+  useEffect(() => {
+    const horaAgora = getHoraAtualHHMM();
+    const respPadrao = user?.name || '';
+    setBlocos((prev) =>
+      prev.map((b) => ({
+        ...b,
+        afericao1: {
+          ...b.afericao1,
+          hora: b.afericao1.hora || horaAgora,
+          responsavel: b.afericao1.responsavel || respPadrao,
+        },
+        afericao2: {
+          ...b.afericao2,
+          hora: b.afericao2.hora || horaAgora,
+          responsavel: b.afericao2.responsavel || respPadrao,
+        },
+        responsavelAcao: b.responsavelAcao || respPadrao,
+      }))
+    );
+  }, [user?.name]);
+
+  const handleUploadMtrOriginal = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setMtrModalFeedback(null);
+    setEnviandoMtrPdf(true);
+    try {
+      const uploaded = await uploadDocumentFile(file, restauranteId, 'documentos');
+      setDadosColeta((prev) => ({
+        ...prev,
+        arquivoMTR: uploaded.fileName,
+        arquivoMTRUrl: uploaded.signedUrl || '',
+      }));
+    } catch (err) {
+      setMtrModalFeedback({ type: 'error', text: err.message || 'Falha ao enviar o PDF do MTR.' });
+    } finally {
+      setEnviandoMtrPdf(false);
+    }
+  };
+
   // Salvar registro de coleta externa com MTR
   const handleConfirmarColetaMTR = async (e) => {
     e.preventDefault();
     setFeedback(null);
-    if (!dadosColeta.numeroMTR) {
-      setFeedback({ type: 'error', text: 'Informe o número do MTR gerado no sistema do INEA.' });
+    setMtrModalFeedback(null);
+    if (!dadosColeta.numeroMTR?.trim()) {
+      setMtrModalFeedback({ type: 'error', text: 'Informe o número do MTR gerado no sistema do INEA.' });
       return;
     }
 
@@ -380,36 +425,38 @@ export default function OleoChecklistPage() {
 
     try {
       let dbId = null;
-      if (restauranteId) {
+      if (isValidUuid(restauranteId)) {
         const { data, error } = await supabase.from('mtr_coletas').insert({
           restaurante_id: restauranteId,
-          numero_mtr: dadosColeta.numeroMTR,
+          numero_mtr: dadosColeta.numeroMTR.trim(),
           data_coleta: dadosColeta.dataColeta,
           volume_litros: volColetado,
-          transportador: dadosColeta.transportador,
-          cnpj_transportador: dadosColeta.cnpjTransportador,
-          licenca_inea: dadosColeta.licencaInea,
-          veiculo_transporte: dadosColeta.veiculoTransporte,
-          placa: dadosColeta.placa,
-          motorista: dadosColeta.motorista,
-          destinatario_final: `${dadosColeta.destinatarioFinal} (${dadosColeta.licencaDestinatario || '-'})`,
-          responsavel: dadosColeta.responsavelAcompanhamento || user?.name || 'Manipulador Operacional'
+          transportador: dadosColeta.transportador || 'Coletor Homologado',
+          cnpj_transportador: dadosColeta.cnpjTransportador || '',
+          licenca_inea: dadosColeta.licencaInea || '',
+          veiculo_transporte: dadosColeta.veiculoTransporte || '',
+          placa: dadosColeta.placa || '',
+          motorista: dadosColeta.motorista || '',
+          destinatario_final: `${dadosColeta.destinatarioFinal || 'Destinador Final'} (${dadosColeta.licencaDestinatario || '-'})`,
+          responsavel: dadosColeta.responsavelAcompanhamento || user?.name || 'Manipulador Operacional',
+          comprovante_url: dadosColeta.arquivoMTRUrl || dadosColeta.arquivoMTR || null,
         }).select('id').single();
         if (error) throw error;
         dbId = data?.id || null;
       }
 
       const novoRegistro = {
-        id: dadosColeta.numeroMTR,
+        id: dadosColeta.numeroMTR.trim(),
         dbId,
         dataColeta: dadosColeta.dataColeta,
         volumeLitros: volColetado,
-        transportador: dadosColeta.transportador,
-        licencaInea: dadosColeta.licencaInea,
+        transportador: dadosColeta.transportador || 'Coletor Homologado',
+        licencaInea: dadosColeta.licencaInea || '',
         veiculo: `${dadosColeta.veiculoTransporte || 'Veículo Homologado'} (Placa ${dadosColeta.placa || '-'} • Motorista: ${dadosColeta.motorista || '-'})`,
-        destinatarioFinal: `${dadosColeta.destinatarioFinal} (${dadosColeta.licencaDestinatario || '-'})`,
+        destinatarioFinal: `${dadosColeta.destinatarioFinal || 'Destinador Final'} (${dadosColeta.licencaDestinatario || '-'})`,
         responsavelAcompanhamento: dadosColeta.responsavelAcompanhamento || user?.name || 'Manipulador Operacional',
-        arquivoMTR: dadosColeta.arquivoMTR ? 'mtr_upload.pdf' : 'mtr_declarado.pdf',
+        arquivoMTR: dadosColeta.arquivoMTR || 'mtr_registrado.pdf',
+        arquivoMTRUrl: dadosColeta.arquivoMTRUrl || '',
         statusCDF: 'pendente',
         numeroCDF: '',
         dataCDF: '',
@@ -422,8 +469,9 @@ export default function OleoChecklistPage() {
       setVolumeBombonaBase(0);
       setBlocos(prev => prev.map(b => b.acaoDiaria === 'Descarte' ? { ...b, volumeDescarte: '' } : b));
       setModalColetaAberto(false);
-      setFeedback({ type: 'success', text: `Coleta de ${volColetado} L registrada (MTR ${dadosColeta.numeroMTR}).` });
+      setFeedback({ type: 'success', text: `Coleta registrada com sucesso! MTR ${novoRegistro.id} (${volColetado} L) adicionado à lista.` });
     } catch (err) {
+      setMtrModalFeedback({ type: 'error', text: `Erro ao registrar coleta MTR: ${err.message}` });
       setFeedback({ type: 'error', text: `Erro ao registrar coleta MTR: ${err.message}` });
     }
   };
@@ -755,37 +803,13 @@ export default function OleoChecklistPage() {
             </p>
           </div>
           {canEditFritadeiras && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setEditandoFritadeiras((v) => !v)}
-                className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#b86e00] border border-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-              >
-                <Settings size={13} />
-                <span>{editandoFritadeiras ? 'Fechar Configuração' : 'Configurar Fritadeiras'}</span>
-              </button>
-              {editandoFritadeiras && (
-                <>
-                  <select
-                    value={blocos.length}
-                    onChange={(e) => handleAlterarQtdFritadeiras(e.target.value)}
-                    className="text-xs font-bold bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 outline-none cursor-pointer"
-                  >
-                    {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
-                      <option key={n} value={n}>{n} fritadeira(s)</option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    disabled={salvandoFritadeiras}
-                    onClick={handleSalvarConfigFritadeiras}
-                    className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
-                  >
-                    {salvandoFritadeiras ? 'Salvando...' : 'Fixar Lista'}
-                  </button>
-                </>
-              )}
-            </div>
+            <Link
+              to="/equipamentos-unidade"
+              className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#b86e00] border border-amber-200 text-xs font-bold flex items-center gap-1.5"
+            >
+              <Settings size={13} />
+              <span>Alterar em Painéis &gt; Equipamentos</span>
+            </Link>
           )}
         </div>
 
@@ -807,52 +831,13 @@ export default function OleoChecklistPage() {
                   <span className="w-6 h-6 rounded-lg bg-[#b86e00] text-white flex items-center justify-center font-bold text-[11px] shrink-0">
                     {index + 1}
                   </span>
-                  {canEditFritadeiras && editandoFritadeiras ? (
-                    <div className="flex flex-wrap items-center gap-2 flex-1">
-                      <input
-                        type="text"
-                        value={bloco.equipamento}
-                        onChange={(e) => {
-                          const updated = [...blocos];
-                          updated[index] = { ...updated[index], equipamento: e.target.value };
-                          setBlocos(updated);
-                        }}
-                        placeholder="Nome da Fritadeira"
-                        className="px-2.5 py-1 text-xs font-bold border border-slate-300 rounded-lg outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={bloco.local || ''}
-                        onChange={(e) => {
-                          const updated = [...blocos];
-                          updated[index] = { ...updated[index], local: e.target.value };
-                          setBlocos(updated);
-                        }}
-                        placeholder="Local (Ex: Cozinha Quente)"
-                        className="px-2.5 py-1 text-xs border border-slate-300 rounded-lg outline-none"
-                      />
-                      <input
-                        type="number"
-                        min="1"
-                        value={bloco.capacidadeCubaLitros}
-                        onChange={(e) => {
-                          const updated = [...blocos];
-                          updated[index] = { ...updated[index], capacidadeCubaLitros: Number(e.target.value) || 18 };
-                          setBlocos(updated);
-                        }}
-                        className="w-20 px-2 py-1 text-xs border border-slate-300 rounded-lg outline-none"
-                        title="Capacidade (L)"
-                      />
-                    </div>
-                  ) : (
-                    <div>
-                      <h3 className="font-bold text-slate-800 text-sm">
-                        {bloco.equipamento}
-                        {bloco.local && <span className="ml-2 text-xs font-medium text-slate-500">• Local: {bloco.local}</span>}
-                      </h3>
-                      <span className="text-[10px] text-slate-400">Capacidade da cuba: {bloco.capacidadeCubaLitros} Litros</span>
-                    </div>
-                  )}
+                  <div>
+                    <h3 className="font-bold text-slate-800 text-sm">
+                      {bloco.equipamento}
+                      {bloco.local && <span className="ml-2 text-xs font-medium text-slate-500">• Local: {bloco.local}</span>}
+                    </h3>
+                    <span className="text-[10px] text-slate-400">Capacidade da cuba: {bloco.capacidadeCubaLitros} Litros</span>
+                  </div>
                 </div>
                 <span className="badge-legal bg-amber-50 text-[#b86e00] border border-amber-200/70">
                   2 Aferições Diárias Obrigatórias
@@ -933,10 +918,11 @@ export default function OleoChecklistPage() {
                     <input 
                       type="text" 
                       required
+                      readOnly={isManipulador}
                       placeholder="Nome do operador"
                       value={bloco.afericao1.responsavel}
                       onChange={(e) => updateAfericao(index, 'afericao1', 'responsavel', e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                      className={`w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg ${isManipulador ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : 'bg-white'}`}
                     />
                   </div>
 
@@ -1424,12 +1410,37 @@ export default function OleoChecklistPage() {
                 <input 
                   type="text" 
                   required
+                  readOnly={isManipulador}
                   placeholder="Ex: Carlos Souza (Manipulador) ou Juliana RT"
                   value={dadosColeta.responsavelAcompanhamento}
                   onChange={(e) => setDadosColeta({ ...dadosColeta, responsavelAcompanhamento: e.target.value })}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none text-slate-800"
+                  className={`w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none text-slate-800 ${isManipulador ? 'bg-slate-100 cursor-not-allowed' : ''}`}
                 />
               </div>
+
+              {/* 6. UPLOAD DO PDF ORIGINAL DO MTR EMITIDO */}
+              <div className="p-3 rounded-xl bg-slate-50 border border-dashed border-slate-300 space-y-2">
+                <label className="block text-xs font-bold text-slate-800">
+                  Anexar MTR Emitido Original (PDF ou Foto)
+                </label>
+                <input
+                  type="file"
+                  accept=".pdf,image/jpeg,image/png,image/webp"
+                  onChange={handleUploadMtrOriginal}
+                  disabled={enviandoMtrPdf}
+                  className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-100 file:text-[#b86e00] cursor-pointer"
+                />
+                {enviandoMtrPdf && <p className="text-[11px] font-bold text-[#b86e00]">Enviando MTR...</p>}
+                {dadosColeta.arquivoMTR && !enviandoMtrPdf && (
+                  <p className="text-[11px] font-bold text-emerald-700">✓ Anexo pronto: {dadosColeta.arquivoMTR}</p>
+                )}
+              </div>
+
+              {mtrModalFeedback && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                  {mtrModalFeedback.text}
+                </div>
+              )}
 
               <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-[11px] text-amber-900">
                 <strong>Prazo Legal do CDF:</strong> A partir desta data, o destinador final homologado tem até <strong>45 dias</strong> para emitir o Certificado de Destinação Final (CDF). O sistema esvaziará a bombona e iniciará o acompanhamento.

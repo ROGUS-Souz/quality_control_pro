@@ -10,6 +10,7 @@ const LoginPage = lazy(() => import('./pages/LoginPage'));
 // Dashboards Especializados
 const DashboardGestaoPage = lazy(() => import('./modules/dashboard/pages/DashboardGestaoPage'));
 const DashboardQualidadePage = lazy(() => import('./modules/dashboard/pages/DashboardQualidadePage'));
+const ConfigurarEquipamentosPage = lazy(() => import('./modules/dashboard/pages/ConfigurarEquipamentosPage'));
 
 // Módulos Oficiais de Rotinas Sanitárias
 const EquipamentosChecklistPage = lazy(() => import('./modules/checklists/pages/EquipamentosChecklistPage'));
@@ -140,6 +141,14 @@ export default function App() {
                 element={
                   <ProtectedRoute allowedRoles={['gestor', 'nutricionista']}>
                     <DashboardQualidadePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="equipamentos-unidade"
+                element={
+                  <ProtectedRoute allowedRoles={['gestor', 'nutricionista']}>
+                    <ConfigurarEquipamentosPage />
                   </ProtectedRoute>
                 }
               />
