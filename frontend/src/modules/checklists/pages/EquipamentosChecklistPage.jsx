@@ -13,7 +13,7 @@ import CalibracaoEquipamentosCard from '../components/CalibracaoEquipamentosCard
 import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../services/supabase';
 import { Link } from 'react-router-dom';
-import { isValidUuid, sanitizeText } from '../../../utils/security';
+import { getDataLocalYYYYMMDD, isValidUuid, sanitizeText } from '../../../utils/security';
 
 const getHoraAtualHHMM = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -277,7 +277,7 @@ export default function EquipamentosChecklistPage() {
         const notaHora1 = eq.hora1 ? `[${eq.hora1}] ` : '';
         registrosParaInserir.push({
           restaurante_id: restauranteId,
-          data: new Date().toISOString().split('T')[0],
+          data: getDataLocalYYYYMMDD(),
           turno: 'manha',
           tipo_equipamento: 'frio',
           nome_equipamento: sanitizeText(eq.nome),
@@ -294,7 +294,7 @@ export default function EquipamentosChecklistPage() {
         const notaHora2 = eq.hora2 ? `[${eq.hora2}] ` : '';
         registrosParaInserir.push({
           restaurante_id: restauranteId,
-          data: new Date().toISOString().split('T')[0],
+          data: getDataLocalYYYYMMDD(),
           turno: 'tarde',
           tipo_equipamento: 'frio',
           nome_equipamento: sanitizeText(eq.nome),
@@ -508,19 +508,39 @@ export default function EquipamentosChecklistPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">Temperatura (°C)</label>
-                      <div className="relative">
-                        <input 
-                          type="number" 
-                          step="0.1" 
-                          inputMode="decimal"
-                          placeholder="Ex: 3.5"
-                          value={item.temp1}
-                          onChange={(e) => updateEquipamento(index, 'temp1', e.target.value)}
-                          className={`touch-target w-full px-3 py-2 text-sm font-black border rounded-xl outline-none bg-white ${
-                            alerta1 ? 'border-rose-400 text-rose-800' : 'border-slate-300'
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const atual = String(item.temp1 || '');
+                            const invertida = atual.startsWith('-') ? atual.slice(1) : atual ? `-${atual}` : '-';
+                            updateEquipamento(index, 'temp1', invertida);
+                          }}
+                          className={`px-2.5 py-2 rounded-xl border text-xs font-black cursor-pointer shrink-0 ${
+                            String(item.temp1 || '').startsWith('-')
+                              ? 'bg-blue-600 text-white border-blue-700'
+                              : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
                           }`}
-                        />
-                        <span className="absolute right-3 top-2.5 text-xs text-slate-400 font-bold">°C</span>
+                          title="Alternar negativo / positivo (+/-)"
+                        >
+                          +/-
+                        </button>
+                        <div className="relative flex-1">
+                          <input 
+                            type="text"
+                            inputMode="decimal"
+                            placeholder={item.tipo === 'Congelado' ? 'Ex: -18.5' : 'Ex: 3.5'}
+                            value={item.temp1}
+                            onChange={(e) => {
+                              const limpo = e.target.value.replace(',', '.').replace(/[^0-9.-]/g, '');
+                              updateEquipamento(index, 'temp1', limpo);
+                            }}
+                            className={`touch-target w-full pl-3 pr-8 py-2 text-sm font-black border rounded-xl outline-none bg-white ${
+                              alerta1 ? 'border-rose-400 text-rose-800' : 'border-slate-300'
+                            }`}
+                          />
+                          <span className="absolute right-2.5 top-2.5 text-xs text-slate-400 font-bold">°C</span>
+                        </div>
                       </div>
                     </div>
 
@@ -584,19 +604,39 @@ export default function EquipamentosChecklistPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">Temperatura (°C)</label>
-                      <div className="relative">
-                        <input 
-                          type="number" 
-                          step="0.1" 
-                          inputMode="decimal"
-                          placeholder="Ex: 3.8"
-                          value={item.temp2}
-                          onChange={(e) => updateEquipamento(index, 'temp2', e.target.value)}
-                          className={`touch-target w-full px-3 py-2 text-sm font-black border rounded-xl outline-none bg-white ${
-                            alerta2 ? 'border-rose-400 text-rose-800' : 'border-slate-300'
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const atual = String(item.temp2 || '');
+                            const invertida = atual.startsWith('-') ? atual.slice(1) : atual ? `-${atual}` : '-';
+                            updateEquipamento(index, 'temp2', invertida);
+                          }}
+                          className={`px-2.5 py-2 rounded-xl border text-xs font-black cursor-pointer shrink-0 ${
+                            String(item.temp2 || '').startsWith('-')
+                              ? 'bg-blue-600 text-white border-blue-700'
+                              : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
                           }`}
-                        />
-                        <span className="absolute right-3 top-2.5 text-xs text-slate-400 font-bold">°C</span>
+                          title="Alternar negativo / positivo (+/-)"
+                        >
+                          +/-
+                        </button>
+                        <div className="relative flex-1">
+                          <input 
+                            type="text"
+                            inputMode="decimal"
+                            placeholder={item.tipo === 'Congelado' ? 'Ex: -18.5' : 'Ex: 3.8'}
+                            value={item.temp2}
+                            onChange={(e) => {
+                              const limpo = e.target.value.replace(',', '.').replace(/[^0-9.-]/g, '');
+                              updateEquipamento(index, 'temp2', limpo);
+                            }}
+                            className={`touch-target w-full pl-3 pr-8 py-2 text-sm font-black border rounded-xl outline-none bg-white ${
+                              alerta2 ? 'border-rose-400 text-rose-800' : 'border-slate-300'
+                            }`}
+                          />
+                          <span className="absolute right-2.5 top-2.5 text-xs text-slate-400 font-bold">°C</span>
+                        </div>
                       </div>
                     </div>
 

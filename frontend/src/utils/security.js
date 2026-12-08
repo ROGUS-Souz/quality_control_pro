@@ -37,6 +37,16 @@ export function isValidUuid(value) {
 }
 
 /**
+ * Retorna YYYY-MM-DD no fuso horário local (evita virada antecipada em UTC após 21h BRT).
+ */
+export function getDataLocalYYYYMMDD(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
  * Verifica magic bytes reais de JPEG, PNG e WebP no cabeçalho binário do arquivo.
  */
 async function hasValidImageMagicBytes(file) {

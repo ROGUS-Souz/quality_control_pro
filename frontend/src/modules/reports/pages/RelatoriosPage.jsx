@@ -12,12 +12,12 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../services/supabase';
-import { isValidUuid } from '../../../utils/security';
+import { getDataLocalYYYYMMDD, isValidUuid } from '../../../utils/security';
 
 export default function RelatoriosPage() {
   const { user, activeRestaurant } = useAuth();
   const restauranteId = activeRestaurant?.id || user?.restaurantId || null;
-  const hoje = new Date().toISOString().split('T')[0];
+  const hoje = getDataLocalYYYYMMDD();
 
   const [dataInicio, setDataInicio] = useState(hoje);
   const [dataFim, setDataFim] = useState(hoje);
@@ -44,34 +44,37 @@ export default function RelatoriosPage() {
     if (!isValidUuid(restauranteId)) return;
     setCarregando(true);
     try {
+      const inicioLocalISO = new Date(`${dataInicio}T00:00:00`).toISOString();
+      const fimLocalISO = new Date(`${dataFim}T23:59:59.999`).toISOString();
+
       const [eqRes, bufRes, oleoRes, descRes] = await Promise.all([
         supabase
           .from('afericoes_equipamentos')
           .select('*')
           .eq('restaurante_id', restauranteId)
-          .gte('data', dataInicio)
-          .lte('data', dataFim)
+          .gte('created_at', inicioLocalISO)
+          .lte('created_at', fimLocalISO)
           .order('created_at', { ascending: false }),
         supabase
           .from('afericoes_buffet')
           .select('*')
           .eq('restaurante_id', restauranteId)
-          .gte('data', dataInicio)
-          .lte('data', dataFim)
+          .gte('created_at', inicioLocalISO)
+          .lte('created_at', fimLocalISO)
           .order('created_at', { ascending: false }),
         supabase
           .from('oleo_fritura')
           .select('*')
           .eq('restaurante_id', restauranteId)
-          .gte('data', dataInicio)
-          .lte('data', dataFim)
+          .gte('created_at', inicioLocalISO)
+          .lte('created_at', fimLocalISO)
           .order('created_at', { ascending: false }),
         supabase
           .from('descartes_perdas')
           .select('*')
           .eq('restaurante_id', restauranteId)
-          .gte('data', dataInicio)
-          .lte('data', dataFim)
+          .gte('created_at', inicioLocalISO)
+          .lte('created_at', fimLocalISO)
           .order('created_at', { ascending: false }),
       ]);
 
@@ -100,7 +103,7 @@ export default function RelatoriosPage() {
     const linhasEq = equipamentos
       .map(
         (r) =>
-          `<tr><td>${r.data}</td><td>${r.turno || '-'}</td><td>${r.nome_equipamento}</td><td>${r.tipo_equipamento || '-'}</td><td>${r.temperatura}°C</td><td>${r.conforme ? 'Conforme' : 'Desvio'}</td><td>${r.medida_corretiva || '-'}</td><td>${r.responsavel || '-'}</td></tr>`
+          `<tr><td>${new Date(r.created_at).toLocaleString('pt-BR')}</td><td>${r.turno || '-'}</td><td>${r.nome_equipamento}</td><td>${r.tipo_equipamento || '-'}</td><td>${r.temperatura}°C</td><td>${r.conforme ? 'Conforme' : 'Desvio'}</td><td>${r.medida_corretiva || '-'}</td><td>${r.foto_url ? `<a href="${r.foto_url}" target="_blank"><img src="${r.foto_url}" style="max-width:72px;max-height:54px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;" /></a>` : '-'}</td><td>${r.responsavel || '-'}</td></tr>`
       )
       .join('');
 
@@ -127,7 +130,7 @@ export default function RelatoriosPage() {
 
     const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${rel.titulo}</title><style>body{font-family:system-ui,sans-serif;padding:28px;color:#0f172a}h1{font-size:18px;margin-bottom:4px}h2{font-size:13px;margin:20px 0 6px;color:#b86e00}p{font-size:12px;color:#475569}table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:12px}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left}th{background:#faf8f5}</style></head><body><h1>${rel.titulo}</h1><p>Unidade: ${unidade} • CNPJ: ${cnpj} • Período: ${rel.periodo}</p><p>Base Legal: ${rel.baseLegal} • Emitido em ${new Date().toLocaleString('pt-BR')}</p>${
       tipoRelatorio === 'livro_completo' || tipoRelatorio === 'equipamentos'
-        ? `<h2>Equipamentos Frios (${equipamentos.length})</h2><table><tr><th>Data</th><th>Turno</th><th>Equipamento</th><th>Tipo</th><th>Temp.</th><th>Status</th><th>Medida Corretiva</th><th>Responsável</th></tr>${linhasEq || '<tr><td colspan="8">Sem registros no período.</td></tr>'}</table>`
+        ? `<h2>Equipamentos Frios (${equipamentos.length})</h2><table><tr><th>Data/Hora</th><th>Turno</th><th>Equipamento</th><th>Tipo</th><th>Temp.</th><th>Status</th><th>Medida Corretiva</th><th>Foto</th><th>Responsável</th></tr>${linhasEq || '<tr><td colspan="9">Sem registros no período.</td></tr>'}</table>`
         : ''
     }${
       tipoRelatorio === 'livro_completo' || tipoRelatorio === 'buffet'
@@ -308,12 +311,27 @@ export default function RelatoriosPage() {
                 <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
                   {dadosLivro.equipamentos.map((r) => (
                     <div key={r.id} className="p-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
-                      <div>
-                        <strong>{r.nome_equipamento}</strong> ({r.turno || 'Turno'}) —{' '}
-                        <span className="font-mono font-bold text-sky-800">{r.temperatura}°C</span>
+                      <div className="flex items-center gap-2.5">
+                        {r.foto_url && (
+                          <a href={r.foto_url} target="_blank" rel="noopener noreferrer" title="Abrir foto ampliada">
+                            <img
+                              src={r.foto_url}
+                              alt={r.nome_equipamento}
+                              className="w-12 h-10 object-cover rounded-lg border border-slate-300 shrink-0"
+                            />
+                          </a>
+                        )}
+                        <div>
+                          <strong>{r.nome_equipamento}</strong> ({r.turno || 'Turno'}) —{' '}
+                          <span className="font-mono font-bold text-sky-800">{r.temperatura}°C</span>
+                          {r.medida_corretiva && (
+                            <span className="block text-[10px] text-slate-500">{r.medida_corretiva}</span>
+                          )}
+                        </div>
                       </div>
                       <div className="text-[11px] text-slate-500">
-                        {r.conforme ? 'Conforme' : 'Desvio'} • {r.responsavel || '-'} • {r.data}
+                        {r.conforme ? 'Conforme' : 'Desvio'} • {r.responsavel || '-'} •{' '}
+                        {new Date(r.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
                       </div>
                     </div>
                   ))}
