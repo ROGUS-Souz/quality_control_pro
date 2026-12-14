@@ -144,7 +144,6 @@ export const PLANOS_SISTEMA = [
       'documentacao',
       'estoque_validade_recebimento',
       'rendimento_proteinas',
-      'descartes_perdas',
       'cmv_gestao',
     ],
     modulos_labels: [
@@ -152,7 +151,6 @@ export const PLANOS_SISTEMA = [
       'Documentação e Alvarás Sanitários',
       'Validade e Recebimento de Mercadorias',
       'Controle de Rendimento de Proteínas/Carnes',
-      'Gestão de Descarte e Perdas',
       'CMV e Rentabilidade de Gestão',
     ],
     badgeColor: 'border-amber-500/30 text-amber-400 bg-amber-500/10',

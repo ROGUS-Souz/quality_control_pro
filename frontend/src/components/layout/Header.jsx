@@ -15,9 +15,11 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 
 export default function Header({ onToggleSidebar, sidebarOpen }) {
   const { user, roleAtiva, activeRestaurant, logout } = useAuth();
+  const { toast } = useToast();
   const [menuPerfilAberto, setMenuPerfilAberto] = useState(false);
   const [notificacoesAbertas, setNotificacoesAbertas] = useState(false);
   const dropdownRef = useRef(null);
@@ -49,6 +51,7 @@ export default function Header({ onToggleSidebar, sidebarOpen }) {
   const handleLogout = async () => {
     setMenuPerfilAberto(false);
     await logout();
+    toast.info('Sessão encerrada com segurança.');
     navigate('/login');
   };
 

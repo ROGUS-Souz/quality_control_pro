@@ -11,11 +11,23 @@ import {
 import EvidenceUploader from '../components/EvidenceUploader';
 import CalibracaoEquipamentosCard from '../components/CalibracaoEquipamentosCard';
 import { useAuth } from '../../../context/AuthContext';
+import { useToast } from '../../../context/ToastContext';
 import { supabase } from '../../../services/supabase';
 import { Link } from 'react-router-dom';
 import { getDataLocalYYYYMMDD, isValidUuid, sanitizeText } from '../../../utils/security';
 
 const getHoraAtualHHMM = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+const sanitizarTempInput = (raw) => {
+  let v = String(raw ?? '').replace(',', '.').replace(/[^0-9.-]/g, '');
+  const isNeg = v.startsWith('-');
+  v = v.replace(/-/g, '');
+  const dotIdx = v.indexOf('.');
+  if (dotIdx !== -1) {
+    v = v.slice(0, dotIdx + 1) + v.slice(dotIdx + 1).replace(/\./g, '');
+  }
+  return isNeg ? `-${v}` : v;
+};
 
 /**
  * EquipamentosChecklistPage - Monitoramento de Temperatura de Frio (RDC 216/04)
@@ -23,6 +35,7 @@ const getHoraAtualHHMM = () => new Date().toLocaleTimeString('pt-BR', { hour: '2
  */
 export default function EquipamentosChecklistPage() {
   const { user, roleAtiva, activeRestaurant } = useAuth();
+  const { toast } = useToast();
   const isManipulador = roleAtiva === 'manipulador';
   const canEditConfig = roleAtiva === 'nutricionista' || roleAtiva === 'gestor';
   const restauranteId = user?.restaurantId || activeRestaurant?.id || null;
@@ -158,12 +171,13 @@ export default function EquipamentosChecklistPage() {
         p_config: { frios: friosConfig },
       });
       if (error) throw error;
-      setFeedback({
-        type: 'success',
-        message: `Lista oficial de ${friosConfig.length} equipamento(s) frios salva para toda a unidade!`,
-      });
+      const msg = `Lista oficial de ${friosConfig.length} equipamento(s) frios salva para toda a unidade!`;
+      setFeedback({ type: 'success', message: msg });
+      toast.success(msg);
     } catch (err) {
-      setFeedback({ type: 'error', message: `Erro ao salvar configuração: ${err.message}` });
+      const msg = `Erro ao salvar configuração: ${err.message}`;
+      setFeedback({ type: 'error', message: msg });
+      toast.error(msg);
     } finally {
       setSalvandoConfig(false);
     }
@@ -220,7 +234,7 @@ export default function EquipamentosChecklistPage() {
     const item = { ...updated[index], [field]: value };
 
     const validarTemp = (temp, tipo) => {
-      if (temp === '' || temp === null || temp === undefined) return 'Pendente';
+      if (temp === '' || temp === '-' || temp === null || temp === undefined) return 'Pendente';
       const val = parseFloat(temp);
       if (isNaN(val)) return 'Pendente';
       if (tipo === 'Congelado') {
@@ -273,7 +287,7 @@ export default function EquipamentosChecklistPage() {
     const registrosParaInserir = [];
 
     equipamentos.forEach((eq) => {
-      if (eq.nome && eq.temp1 !== '') {
+      if (eq.nome && eq.temp1 !== '' && !isNaN(parseFloat(eq.temp1))) {
         const notaHora1 = eq.hora1 ? `[${eq.hora1}] ` : '';
         registrosParaInserir.push({
           restaurante_id: restauranteId,
@@ -290,7 +304,7 @@ export default function EquipamentosChecklistPage() {
         });
       }
 
-      if (eq.nome && eq.temp2 !== '') {
+      if (eq.nome && eq.temp2 !== '' && !isNaN(parseFloat(eq.temp2))) {
         const notaHora2 = eq.hora2 ? `[${eq.hora2}] ` : '';
         registrosParaInserir.push({
           restaurante_id: restauranteId,
@@ -320,19 +334,17 @@ export default function EquipamentosChecklistPage() {
       }
 
       setIsSaving(false);
-      setFeedback({
-        type: 'success',
-        message: `${registrosParaInserir.length} aferição(ões) sanitária(s) gravada(s) com sucesso com carimbo de tempo oficial.`,
-      });
+      const okMsg = `${registrosParaInserir.length} aferição(ões) sanitária(s) gravada(s) com sucesso com carimbo de tempo oficial.`;
+      setFeedback({ type: 'success', message: okMsg });
+      toast.success(okMsg);
 
       if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
       feedbackTimerRef.current = setTimeout(() => setFeedback(null), 4000);
     } catch (err) {
       setIsSaving(false);
-      setFeedback({
-        type: 'error',
-        message: err.message || 'Erro ao salvar registros. Verifique a conexão com a internet.',
-      });
+      const errMsg = err.message || 'Erro ao salvar registros. Verifique a conexão com a internet.';
+      setFeedback({ type: 'error', message: errMsg });
+      toast.error(errMsg);
     }
   };
 
@@ -532,8 +544,7 @@ export default function EquipamentosChecklistPage() {
                             placeholder={item.tipo === 'Congelado' ? 'Ex: -18.5' : 'Ex: 3.5'}
                             value={item.temp1}
                             onChange={(e) => {
-                              const limpo = e.target.value.replace(',', '.').replace(/[^0-9.-]/g, '');
-                              updateEquipamento(index, 'temp1', limpo);
+                              updateEquipamento(index, 'temp1', sanitizarTempInput(e.target.value));
                             }}
                             className={`touch-target w-full pl-3 pr-8 py-2 text-sm font-black border rounded-xl outline-none bg-white ${
                               alerta1 ? 'border-rose-400 text-rose-800' : 'border-slate-300'
@@ -628,8 +639,7 @@ export default function EquipamentosChecklistPage() {
                             placeholder={item.tipo === 'Congelado' ? 'Ex: -18.5' : 'Ex: 3.8'}
                             value={item.temp2}
                             onChange={(e) => {
-                              const limpo = e.target.value.replace(',', '.').replace(/[^0-9.-]/g, '');
-                              updateEquipamento(index, 'temp2', limpo);
+                              updateEquipamento(index, 'temp2', sanitizarTempInput(e.target.value));
                             }}
                             className={`touch-target w-full pl-3 pr-8 py-2 text-sm font-black border rounded-xl outline-none bg-white ${
                               alerta2 ? 'border-rose-400 text-rose-800' : 'border-slate-300'

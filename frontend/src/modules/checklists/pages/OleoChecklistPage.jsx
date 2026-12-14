@@ -25,13 +25,15 @@ import {
 import { Link } from 'react-router-dom';
 import EvidenceUploader from '../components/EvidenceUploader';
 import { useAuth } from '../../../context/AuthContext';
+import { useToast } from '../../../context/ToastContext';
 import { supabase } from '../../../services/supabase';
-import { isValidUuid, sanitizeText, uploadDocumentFile } from '../../../utils/security';
+import { getDataLocalYYYYMMDD, isValidUuid, sanitizeText, uploadDocumentFile } from '../../../utils/security';
 
 const getHoraAtualHHMM = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 export default function OleoChecklistPage() {
   const { user, roleAtiva, activeRestaurant } = useAuth();
+  const { toast } = useToast();
   const isManipulador = roleAtiva === 'manipulador';
   const isNutri = roleAtiva === 'nutricionista';
   const isGestor = roleAtiva === 'gestor';
@@ -251,16 +253,18 @@ export default function OleoChecklistPage() {
           p_restaurante_id: restauranteId,
         });
         if (!ativo || error || !data?.oleo || !Array.isArray(data.oleo) || data.oleo.length === 0) return;
+        const horaAgora = getHoraAtualHHMM();
+        const respPadrao = user?.name || '';
         const blocosSalvos = data.oleo.map((cfg, idx) => ({
           id: cfg.id || idx + 1,
           equipamento: cfg.nome || `Fritadeira ${String(idx + 1).padStart(2, '0')}`,
           local: cfg.local || '',
           capacidadeCubaLitros: Number(cfg.capacidadeCubaLitros) || 18,
-          afericao1: { hora: '', temperatura: '', status: 'Pendente', medidaCorretiva: '', responsavel: '', foto: null },
-          afericao2: { hora: '', temperatura: '', status: 'Pendente', medidaCorretiva: '', responsavel: '', foto: null },
+          afericao1: { hora: horaAgora, temperatura: '', status: 'Pendente', medidaCorretiva: '', responsavel: respPadrao, foto: null },
+          afericao2: { hora: horaAgora, temperatura: '', status: 'Pendente', medidaCorretiva: '', responsavel: respPadrao, foto: null },
           acaoDiaria: '',
           volumeDescarte: '',
-          responsavelAcao: '',
+          responsavelAcao: respPadrao,
           despejadoNaBombona: false,
         }));
         setBlocos(blocosSalvos);
@@ -276,17 +280,19 @@ export default function OleoChecklistPage() {
     const qtd = Math.max(1, Math.min(12, parseInt(novaQtd, 10) || 1));
     if (qtd > blocos.length) {
       const novos = [...blocos];
+      const horaAgora = getHoraAtualHHMM();
+      const respPadrao = user?.name || '';
       for (let i = blocos.length; i < qtd; i++) {
         novos.push({
           id: Date.now() + i,
           equipamento: `Fritadeira ${String(i + 1).padStart(2, '0')}`,
           local: 'Cozinha Quente',
           capacidadeCubaLitros: 18,
-          afericao1: { hora: '', temperatura: '', status: 'Pendente', medidaCorretiva: '', responsavel: '', foto: null },
-          afericao2: { hora: '', temperatura: '', status: 'Pendente', medidaCorretiva: '', responsavel: '', foto: null },
+          afericao1: { hora: horaAgora, temperatura: '', status: 'Pendente', medidaCorretiva: '', responsavel: respPadrao, foto: null },
+          afericao2: { hora: horaAgora, temperatura: '', status: 'Pendente', medidaCorretiva: '', responsavel: respPadrao, foto: null },
           acaoDiaria: '',
           volumeDescarte: '',
-          responsavelAcao: '',
+          responsavelAcao: respPadrao,
           despejadoNaBombona: false,
         });
       }
@@ -313,12 +319,13 @@ export default function OleoChecklistPage() {
       });
       if (error) throw error;
       setEditandoFritadeiras(false);
-      setFeedback({
-        type: 'success',
-        text: `Configuração fixa de ${oleoConfig.length} fritadeira(s) salva para a unidade!`,
-      });
+      const okMsg = `Configuração fixa de ${oleoConfig.length} fritadeira(s) salva para a unidade!`;
+      setFeedback({ type: 'success', text: okMsg });
+      toast.success(okMsg);
     } catch (err) {
-      setFeedback({ type: 'error', text: `Erro ao salvar fritadeiras: ${err.message}` });
+      const errMsg = `Erro ao salvar fritadeiras: ${err.message}`;
+      setFeedback({ type: 'error', text: errMsg });
+      toast.error(errMsg);
     } finally {
       setSalvandoFritadeiras(false);
     }
@@ -401,8 +408,11 @@ export default function OleoChecklistPage() {
         arquivoMTR: uploaded.fileName,
         arquivoMTRUrl: uploaded.signedUrl || '',
       }));
+      toast.success('MTR original enviado com sucesso!');
     } catch (err) {
-      setMtrModalFeedback({ type: 'error', text: err.message || 'Falha ao enviar o PDF do MTR.' });
+      const errMsg = err.message || 'Falha ao enviar o PDF do MTR.';
+      setMtrModalFeedback({ type: 'error', text: errMsg });
+      toast.error(errMsg);
     } finally {
       setEnviandoMtrPdf(false);
     }
@@ -505,9 +515,13 @@ export default function OleoChecklistPage() {
       ));
       setCdfModalMtrId(null);
       setCdfNumeroInput('');
-      setFeedback({ type: 'success', text: `CDF ${numero} vinculado ao MTR com sucesso.` });
+      const cdfMsg = `CDF ${numero} vinculado ao MTR com sucesso.`;
+      setFeedback({ type: 'success', text: cdfMsg });
+      toast.success(cdfMsg);
     } catch (err) {
-      setFeedback({ type: 'error', text: `Erro ao vincular CDF: ${err.message}` });
+      const errMsg = `Erro ao vincular CDF: ${err.message}`;
+      setFeedback({ type: 'error', text: errMsg });
+      toast.error(errMsg);
     }
   };
 
@@ -516,10 +530,10 @@ export default function OleoChecklistPage() {
     setFeedback(null);
     setSalvando(true);
     try {
-      const hoje = new Date().toISOString().split('T')[0];
+      const hoje = getDataLocalYYYYMMDD();
       const rows = [];
       blocos.forEach((b) => {
-        if (b.afericao1.temperatura !== '') {
+        if (b.afericao1.temperatura !== '' && !isNaN(parseFloat(b.afericao1.temperatura))) {
           rows.push({
             restaurante_id: restauranteId,
             data: hoje,
@@ -528,10 +542,11 @@ export default function OleoChecklistPage() {
             temperatura: parseFloat(b.afericao1.temperatura),
             acao_tomada: b.acaoDiaria || null,
             litros_descartados: b.acaoDiaria === 'Descarte' ? (parseFloat(b.volumeDescarte) || 0) : 0,
+            foto_url: b.afericao1.foto || null,
             responsavel: b.afericao1.responsavel || user?.name || 'Operador'
           });
         }
-        if (b.afericao2.temperatura !== '') {
+        if (b.afericao2.temperatura !== '' && !isNaN(parseFloat(b.afericao2.temperatura))) {
           rows.push({
             restaurante_id: restauranteId,
             data: hoje,
@@ -540,18 +555,31 @@ export default function OleoChecklistPage() {
             temperatura: parseFloat(b.afericao2.temperatura),
             acao_tomada: b.acaoDiaria || null,
             litros_descartados: 0,
+            foto_url: b.afericao2.foto || null,
             responsavel: b.afericao2.responsavel || user?.name || 'Operador'
           });
         }
       });
 
-      if (restauranteId && rows.length > 0) {
+      if (rows.length === 0) {
+        const emptyMsg = 'Preencha a temperatura de ao menos uma fritadeira antes de salvar.';
+        setFeedback({ type: 'error', text: emptyMsg });
+        toast.error(emptyMsg);
+        setSalvando(false);
+        return;
+      }
+
+      if (restauranteId) {
         const { error } = await supabase.from('oleo_fritura').insert(rows);
         if (error) throw error;
       }
-      setFeedback({ type: 'success', text: 'Monitoramento diário de temperatura do óleo e ações de encerramento salvos com sucesso.' });
+      const okMsg = 'Monitoramento diário de temperatura do óleo e ações de encerramento salvos com sucesso.';
+      setFeedback({ type: 'success', text: okMsg });
+      toast.success(okMsg);
     } catch (err) {
-      setFeedback({ type: 'error', text: `Falha ao salvar monitoramento do óleo: ${err.message}` });
+      const errMsg = `Falha ao salvar monitoramento do óleo: ${err.message}`;
+      setFeedback({ type: 'error', text: errMsg });
+      toast.error(errMsg);
     } finally {
       setSalvando(false);
     }

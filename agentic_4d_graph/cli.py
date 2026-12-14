@@ -67,11 +67,41 @@ def cmd_route(sg: SkillGraph4D, prompt: str, console: Console, as_json: bool = F
     metrics = evaluator.evaluate_route(plan)
 
     if as_json:
+        import numpy as np
+        task_vec = np.array(plan.task_vector)
+        nearest_nodes = optimizer.find_nearest_nodes(task_vec, top_k=12)
+        recommended_skills = [
+            {
+                "id": n.id,
+                "name": n.name,
+                "type": n.node_type.value,
+                "category": n.category,
+                "description": n.description,
+                "distance": round(float(dist), 4),
+                "path": n.metadata.get("path", "")
+            }
+            for dist, n in nearest_nodes
+            if n.node_type.value in ("workspace_skill", "ecc_skill", "subagent")
+        ][:5]
+
+        slash_cmds = []
+        if plan.task_vector[0] >= 0.70:
+            slash_cmds.append("/plan")
+        if plan.task_vector[2] >= 0.75:
+            slash_cmds.append("/goal")
+            slash_cmds.append("/teamwork")
+        if plan.task_vector[0] >= 0.65 and plan.task_vector[3] >= 0.60:
+            slash_cmds.append("/boost")
+        if not slash_cmds:
+            slash_cmds.append("/plan" if plan.task_vector[0] >= 0.55 else "/grill-me")
+
         result = {
             "plan": plan.to_dict(),
-            "metrics": metrics.to_dict()
+            "metrics": metrics.to_dict(),
+            "recommended_skills": recommended_skills,
+            "recommended_slash_commands": slash_cmds
         }
-        print(json.dumps(result, indent=2))
+        print(json.dumps(result, indent=2, ensure_ascii=False))
         return
 
     console.print(Panel(f"[bold green]Task Prompt:[/bold green] {prompt}\n"

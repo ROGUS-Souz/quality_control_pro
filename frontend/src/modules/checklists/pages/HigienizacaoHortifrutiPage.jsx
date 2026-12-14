@@ -11,14 +11,19 @@ import {
 } from 'lucide-react';
 import EvidenceUploader from '../components/EvidenceUploader';
 import { useAuth } from '../../../context/AuthContext';
+import { useToast } from '../../../context/ToastContext';
+import { supabase } from '../../../services/supabase';
+import { getDataLocalYYYYMMDD, isValidUuid, sanitizeText } from '../../../utils/security';
 
 const getHoraAtualHHMM = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 export default function HigienizacaoHortifrutiPage() {
   const { user, roleAtiva, activeRestaurant } = useAuth();
+  const { toast } = useToast();
   const isManipulador = roleAtiva === 'manipulador';
   const restauranteId = activeRestaurant?.id || user?.restaurantId || null;
   const [feedback, setFeedback] = useState(null);
+  const [salvando, setSalvando] = useState(false);
   const [currentDate] = useState(new Date().toLocaleDateString('pt-BR', {
     weekday: 'long',
     year: 'numeric',
@@ -140,12 +145,53 @@ export default function HigienizacaoHortifrutiPage() {
     setAlimentos(updated);
   };
 
-  const handleSalvar = (e) => {
+  const handleSalvar = async (e) => {
     e.preventDefault();
-    setFeedback({
-      type: 'success',
-      text: `Registro de sanitização de hortifrúti salvo (${alimentos.length} item(ns) com ${principioAtivo}).`
-    });
+    setFeedback(null);
+    setSalvando(true);
+    try {
+      const hoje = getDataLocalYYYYMMDD();
+      const rows = alimentos
+        .filter((al) => al.nome && al.nome.trim() !== '')
+        .map((al) => ({
+          restaurante_id: restauranteId,
+          data: hoje,
+          principio_ativo: sanitizeText(principioAtivo),
+          produto_comercial: sanitizeText(produtoComercial),
+          tempo_contato_min: parseInt(tempoMinutos, 10) || 15,
+          concentracao_ppm: sanitizeText(diluicao),
+          responsavel_solucao: sanitizeText(al.responsavel || user?.name || 'Operador'),
+          nome_alimento: sanitizeText(al.nome),
+          hora_inicio: al.horaInicio || null,
+          hora_termino: al.horaFim || null,
+          status_medida: al.statusMedida || 'Conforme',
+          medida_corretiva: sanitizeText(al.medidaCorretiva || ''),
+          foto_url: al.fotoRegistro || null,
+        }));
+
+      if (rows.length === 0) {
+        const errMsg = 'Informe o nome de ao menos um alimento antes de salvar.';
+        setFeedback({ type: 'error', text: errMsg });
+        toast.error(errMsg);
+        setSalvando(false);
+        return;
+      }
+
+      if (isValidUuid(restauranteId)) {
+        const { error } = await supabase.from('higienizacao_hortifruti').insert(rows);
+        if (error) throw error;
+      }
+
+      const okMsg = `Registro de sanitização de hortifrúti salvo (${rows.length} item(ns) com ${principioAtivo}).`;
+      setFeedback({ type: 'success', text: okMsg });
+      toast.success(okMsg);
+    } catch (err) {
+      const errMsg = `Erro ao salvar sanitização: ${err.message}`;
+      setFeedback({ type: 'error', text: errMsg });
+      toast.error(errMsg);
+    } finally {
+      setSalvando(false);
+    }
   };
 
   return (

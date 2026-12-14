@@ -11,6 +11,7 @@ const ALLOWED_CATEGORIES = new Set([
   'frio-manha',
   'frio-tarde',
   'quente',
+  'buffet',
   'oleo',
   'hortifruti',
   'calibracao',

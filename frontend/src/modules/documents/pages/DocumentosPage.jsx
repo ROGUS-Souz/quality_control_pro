@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { uploadDocumentFile } from '../../../utils/security';
+import { useToast } from '../../../context/ToastContext';
 // Função Universal de Download de Documentos (baixa o arquivo real se anexado ou gera comprovante)
 async function handleDownloadArquivo(nomeArquivo, titulo = 'Documento Sanitário', arquivoUrl = null) {
   if (arquivoUrl) {
@@ -78,6 +79,7 @@ async function handleDownloadArquivo(nomeArquivo, titulo = 'Documento Sanitário
 
 export default function DocumentosPage() {
   const { user, roleAtiva, activeRestaurant } = useAuth();
+  const { toast } = useToast();
   const isManipulador = roleAtiva === 'manipulador';
   const isNutri = roleAtiva === 'nutricionista';
   const isGestor = roleAtiva === 'gestor';
@@ -90,6 +92,12 @@ export default function DocumentosPage() {
   const [modeloSelecionado, setModeloSelecionado] = useState(null);
   const [copiadoFeedback, setCopiadoFeedback] = useState(false);
   const [feedback, setFeedback] = useState(null);
+
+  React.useEffect(() => {
+    if (!feedback?.text) return;
+    if (feedback.type === 'error') toast.error(feedback.text);
+    else toast.success(feedback.text);
+  }, [feedback, toast]);
 
   // =========================================================================
   // 1. GESTÃO DE MTR & CDF (Sistema INEA / SINIR - Óleo, Orgânicos e Gordura)
@@ -584,8 +592,11 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
         arquivoNome: uploaded.fileName,
         arquivoUrl: uploaded.signedUrl || '',
       }));
+      toast.success(`Arquivo "${uploaded.fileName}" anexado com sucesso!`);
     } catch (err) {
-      setErroUploadDoc(err.message || 'Falha ao anexar arquivo.');
+      const errMsg = err.message || 'Falha ao anexar arquivo.';
+      setErroUploadDoc(errMsg);
+      toast.error(errMsg);
     } finally {
       setEnviandoArquivoDoc(false);
     }

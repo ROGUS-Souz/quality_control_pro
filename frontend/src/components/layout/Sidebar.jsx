@@ -26,10 +26,12 @@ import {
   Sliders,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 
 export default function Sidebar({ isOpen, onClose }) {
   const navigate = useNavigate();
   const { user, roleAtiva, activeRestaurant, hasModule, logout } = useAuth();
+  const { toast } = useToast();
   const [dashboardsOpen, setDashboardsOpen] = useState(true);
   const [checklistsOpen, setChecklistsOpen] = useState(true);
   const [gestaoOpen, setGestaoOpen] = useState(true);
@@ -52,6 +54,7 @@ export default function Sidebar({ isOpen, onClose }) {
 
   const handleSair = async () => {
     await logout();
+    toast.info('Sessão encerrada com segurança.');
     onClose();
     navigate('/login');
   };

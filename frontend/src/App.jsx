@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 import Layout from './components/layout/Layout';
 import ForcePasswordChangeModal from './components/ForcePasswordChangeModal';
 
@@ -90,7 +91,8 @@ function ProtectedRoute({ children, allowedRoles, requiredModule }) {
 
 export default function App() {
   return (
-    <AuthProvider>
+    <ToastProvider>
+      <AuthProvider>
       <BrowserRouter>
         <Suspense fallback={<LoadingScreen message="Carregando módulo..." />}>
           <Routes>
@@ -297,5 +299,6 @@ export default function App() {
         <ForcePasswordChangeModal />
       </BrowserRouter>
     </AuthProvider>
+    </ToastProvider>
   );
 }

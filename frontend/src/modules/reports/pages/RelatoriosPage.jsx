@@ -11,11 +11,13 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
+import { useToast } from '../../../context/ToastContext';
 import { supabase } from '../../../services/supabase';
 import { getDataLocalYYYYMMDD, isValidUuid } from '../../../utils/security';
 
 export default function RelatoriosPage() {
   const { user, activeRestaurant } = useAuth();
+  const { toast } = useToast();
   const restauranteId = activeRestaurant?.id || user?.restaurantId || null;
   const hoje = getDataLocalYYYYMMDD();
 
@@ -110,14 +112,14 @@ export default function RelatoriosPage() {
     const linhasBuf = buffet
       .map(
         (r) =>
-          `<tr><td>${r.data}</td><td>${r.hora_afericao || '-'}</td><td>${r.nome_equipamento || '-'}</td><td>${r.nome_alimento}</td><td>${r.temp_alimento ?? '-'}°C</td><td>${r.medida_corretiva || '-'}</td><td>${r.responsavel || '-'}</td></tr>`
+          `<tr><td>${r.data}</td><td>${r.hora_afericao || '-'}</td><td>${r.nome_equipamento || '-'}</td><td>${r.nome_alimento}</td><td>${r.temp_alimento ?? '-'}°C</td><td>${r.medida_corretiva || '-'}</td><td>${r.foto_url ? `<a href="${r.foto_url}" target="_blank">Ver foto</a>` : '-'}</td><td>${r.responsavel || '-'}</td></tr>`
       )
       .join('');
 
     const linhasOleo = oleo
       .map(
         (r) =>
-          `<tr><td>${r.data}</td><td>${r.turno || '-'}</td><td>${r.fritadeira}</td><td>${r.temperatura ?? '-'}°C</td><td>${r.acao_tomada || '-'}</td><td>${r.litros_descartados || 0} L</td><td>${r.responsavel || '-'}</td></tr>`
+          `<tr><td>${r.data}</td><td>${r.turno || '-'}</td><td>${r.fritadeira}</td><td>${r.temperatura ?? '-'}°C</td><td>${r.acao_tomada || '-'}</td><td>${r.litros_descartados || 0} L</td><td>${r.foto_url ? `<a href="${r.foto_url}" target="_blank">Ver foto</a>` : '-'}</td><td>${r.responsavel || '-'}</td></tr>`
       )
       .join('');
 
@@ -134,11 +136,11 @@ export default function RelatoriosPage() {
         : ''
     }${
       tipoRelatorio === 'livro_completo' || tipoRelatorio === 'buffet'
-        ? `<h2>Exposição Buffet (${buffet.length})</h2><table><tr><th>Data</th><th>Hora</th><th>Pista/Equip.</th><th>Alimento</th><th>Temp.</th><th>Medida Corretiva</th><th>Responsável</th></tr>${linhasBuf || '<tr><td colspan="7">Sem registros no período.</td></tr>'}</table>`
+        ? `<h2>Exposição Buffet (${buffet.length})</h2><table><tr><th>Data</th><th>Hora</th><th>Pista/Equip.</th><th>Alimento</th><th>Temp.</th><th>Medida Corretiva</th><th>Foto</th><th>Responsável</th></tr>${linhasBuf || '<tr><td colspan="8">Sem registros no período.</td></tr>'}</table>`
         : ''
     }${
       tipoRelatorio === 'livro_completo' || tipoRelatorio === 'oleo'
-        ? `<h2>Óleo de Fritura (${oleo.length})</h2><table><tr><th>Data</th><th>Turno</th><th>Fritadeira</th><th>Temp.</th><th>Ação</th><th>Descarte</th><th>Responsável</th></tr>${linhasOleo || '<tr><td colspan="7">Sem registros no período.</td></tr>'}</table>`
+        ? `<h2>Óleo de Fritura (${oleo.length})</h2><table><tr><th>Data</th><th>Turno</th><th>Fritadeira</th><th>Temp.</th><th>Ação</th><th>Descarte</th><th>Foto</th><th>Responsável</th></tr>${linhasOleo || '<tr><td colspan="8">Sem registros no período.</td></tr>'}</table>`
         : ''
     }${
       tipoRelatorio === 'livro_completo' || tipoRelatorio === 'descartes'
@@ -155,6 +157,7 @@ export default function RelatoriosPage() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    toast.success(`Download iniciado: ${a.download}`);
   };
 
   const handleCompilar = async () => {
@@ -347,9 +350,20 @@ export default function RelatoriosPage() {
                 <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
                   {dadosLivro.buffet.map((r) => (
                     <div key={r.id} className="p-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
-                      <div>
-                        <strong>{r.nome_alimento}</strong> ({r.nome_equipamento || 'Pista'}) —{' '}
-                        <span className="font-mono font-bold text-amber-800">{r.temp_alimento ?? '-'}°C</span>
+                      <div className="flex items-center gap-2.5">
+                        {r.foto_url && (
+                          <a href={r.foto_url} target="_blank" rel="noopener noreferrer" title="Abrir foto da aferição">
+                            <img
+                              src={r.foto_url}
+                              alt={r.nome_alimento}
+                              className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0"
+                            />
+                          </a>
+                        )}
+                        <div>
+                          <strong>{r.nome_alimento}</strong> ({r.nome_equipamento || 'Pista'}) —{' '}
+                          <span className="font-mono font-bold text-amber-800">{r.temp_alimento ?? '-'}°C</span>
+                        </div>
                       </div>
                       <div className="text-[11px] text-slate-500">
                         {r.hora_afericao || '-'} • {r.responsavel || '-'} • {r.data}
@@ -368,9 +382,20 @@ export default function RelatoriosPage() {
                 <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
                   {dadosLivro.oleo.map((r) => (
                     <div key={r.id} className="p-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
-                      <div>
-                        <strong>{r.fritadeira}</strong> ({r.turno || '-'}) —{' '}
-                        <span className="font-mono font-bold text-orange-800">{r.temperatura ?? '-'}°C</span>
+                      <div className="flex items-center gap-2.5">
+                        {r.foto_url && (
+                          <a href={r.foto_url} target="_blank" rel="noopener noreferrer" title="Abrir foto do termômetro">
+                            <img
+                              src={r.foto_url}
+                              alt={r.fritadeira}
+                              className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0"
+                            />
+                          </a>
+                        )}
+                        <div>
+                          <strong>{r.fritadeira}</strong> ({r.turno || '-'}) —{' '}
+                          <span className="font-mono font-bold text-orange-800">{r.temperatura ?? '-'}°C</span>
+                        </div>
                       </div>
                       <div className="text-[11px] text-slate-500">
                         {r.acao_tomada || '-'} • {r.responsavel || '-'} • {r.data}

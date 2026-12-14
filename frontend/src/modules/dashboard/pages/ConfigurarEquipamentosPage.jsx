@@ -10,6 +10,7 @@ import {
   Sliders,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
+import { useToast } from '../../../context/ToastContext';
 import { supabase } from '../../../services/supabase';
 import { isValidUuid, sanitizeText } from '../../../utils/security';
 
@@ -26,6 +27,7 @@ const OLEO_PADRAO = [
 
 export default function ConfigurarEquipamentosPage() {
   const { user, activeRestaurant } = useAuth();
+  const { toast } = useToast();
   const restauranteId = activeRestaurant?.id || user?.restaurantId || null;
 
   const [frios, setFrios] = useState(FRIOS_PADRAO);
@@ -102,7 +104,9 @@ export default function ConfigurarEquipamentosPage() {
   const handleSalvar = async (e) => {
     e.preventDefault();
     if (!isValidUuid(restauranteId)) {
-      setFeedback({ type: 'error', text: 'Unidade operacional não identificada.' });
+      const msg = 'Unidade operacional não identificada.';
+      setFeedback({ type: 'error', text: msg });
+      toast.error(msg);
       return;
     }
     setSalvando(true);
@@ -129,12 +133,13 @@ export default function ConfigurarEquipamentosPage() {
       });
       if (error) throw error;
 
-      setFeedback({
-        type: 'success',
-        text: `Configuração salva! ${payload.frios.length} equipamento(s) frios e ${payload.oleo.length} fritadeira(s) fixados para a operação.`,
-      });
+      const okMsg = `Configuração salva! ${payload.frios.length} equipamento(s) frios e ${payload.oleo.length} fritadeira(s) fixados para a operação.`;
+      setFeedback({ type: 'success', text: okMsg });
+      toast.success(okMsg);
     } catch (err) {
-      setFeedback({ type: 'error', text: `Erro ao salvar configuração: ${err.message}` });
+      const errMsg = `Erro ao salvar configuração: ${err.message}`;
+      setFeedback({ type: 'error', text: errMsg });
+      toast.error(errMsg);
     } finally {
       setSalvando(false);
     }

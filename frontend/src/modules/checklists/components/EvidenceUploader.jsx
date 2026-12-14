@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Camera, X, CheckCircle, RefreshCw, AlertCircle } from 'lucide-react';
 import { useImageCompressor } from '../../../hooks/useImageCompressor';
 import { uploadSanitaryEvidence, validateImageFile, isValidUuid } from '../../../utils/security';
+import { useToast } from '../../../context/ToastContext';
 
 /**
  * EvidenceUploader - Componente Mobile-First de Captura de Fotos Sanitárias
@@ -16,6 +17,7 @@ export default function EvidenceUploader({
 }) {
   const fileInputRef = useRef(null);
   const { compressImage, isCompressing, revokeUrl } = useImageCompressor();
+  const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState(null);
 
@@ -30,6 +32,7 @@ export default function EvidenceUploader({
       const validation = await validateImageFile(file, 25 * 1024 * 1024);
       if (!validation.valid) {
         setUploadError(validation.error);
+        toast.error(validation.error);
         return;
       }
 
@@ -52,7 +55,9 @@ export default function EvidenceUploader({
       }
 
       if (compressed.file.size > 5 * 1024 * 1024) {
-        setUploadError('Mesmo após otimização, a imagem excedeu 5MB. Tente uma foto com menor resolução.');
+        const sizeErr = 'Mesmo após otimização, a imagem excedeu 5MB. Tente uma foto com menor resolução.';
+        setUploadError(sizeErr);
+        toast.error(sizeErr);
         return;
       }
 
@@ -61,12 +66,16 @@ export default function EvidenceUploader({
         setIsUploading(true);
         const { publicUrl } = await uploadSanitaryEvidence(compressed.file, restauranteId, categoria);
         onImageSelected(publicUrl);
+        toast.success('Foto enviada e registrada com sucesso!');
       } else {
         onImageSelected(compressed.previewUrl);
+        toast.success('Foto otimizada e anexada com sucesso!');
       }
     } catch (err) {
       console.error('Erro no processamento da evidência:', err);
-      setUploadError(err.message || 'Não foi possível carregar a imagem. Tente novamente.');
+      const errMsg = err.message || 'Não foi possível carregar a imagem. Tente novamente.';
+      setUploadError(errMsg);
+      toast.error(errMsg);
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) {

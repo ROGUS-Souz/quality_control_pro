@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../../services/supabase';
 import { useAuth } from '../../../context/AuthContext';
+import { useToast } from '../../../context/ToastContext';
+import { getDataLocalYYYYMMDD } from '../../../utils/security';
 import EvidenceUploader from '../components/EvidenceUploader';
 
 const LEGENDA_MEDIDAS = [
@@ -26,18 +28,63 @@ const LEGENDA_MEDIDAS = [
   { cod: '4', desc: '4 - Produto Consumido Totalmente' }
 ];
 
-const calcularValidadeReposicao = (horaStr, tipoExposicao) => {
+const adicionarHorasHHMM = (horaStr, horasAdicionais) => {
   if (!horaStr || !horaStr.includes(':')) return '';
   const [h, m] = horaStr.split(':').map(Number);
-  const horasAdicionais = tipoExposicao === 'quente' ? 1 : 2;
+  if (isNaN(h) || isNaN(m)) return '';
   const novaHora = (h + horasAdicionais) % 24;
   return `${String(novaHora).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+};
+
+const calcularValidadeReposicao = (horaStr, tipoExposicao) => {
+  const horasAdicionais = tipoExposicao === 'quente' ? 1 : 2;
+  return adicionarHorasHHMM(horaStr, horasAdicionais);
+};
+
+// Regras RJ (IVISA-RIO 002/2020 & RDC 216/04):
+// Quente: >= 60°C -> +6h | < 60°C -> +1h
+// Frio:   <= 10°C -> +4h | > 10°C e <= 21°C -> +2h | > 21°C -> +0h (imediato)
+const calcularValidadeExposicao = (horaStr, tempAlimento, tipoExposicao) => {
+  if (!horaStr || !horaStr.includes(':')) return '';
+  const t = parseFloat(tempAlimento);
+  if (isNaN(t)) return '';
+  if (tipoExposicao === 'quente') {
+    return adicionarHorasHHMM(horaStr, t >= 60.0 ? 6 : 1);
+  }
+  if (t <= 10.0) return adicionarHorasHHMM(horaStr, 4);
+  if (t <= 21.0) return adicionarHorasHHMM(horaStr, 2);
+  return adicionarHorasHHMM(horaStr, 0);
+};
+
+// Retorna a menor validade (mais restritiva) relativa à hora de referência
+const clampValidadeFinal = (primeiraValidade, novaValidade, horaRef) => {
+  if (!primeiraValidade) return novaValidade;
+  if (!novaValidade) return primeiraValidade;
+  const toMin = (hhmm) => {
+    const [h, m] = hhmm.split(':').map(Number);
+    return h * 60 + m;
+  };
+  const ref = horaRef && horaRef.includes(':') ? toMin(horaRef) : 0;
+  const delta = (hhmm) => (toMin(hhmm) - ref + 1440) % 1440;
+  return delta(novaValidade) < delta(primeiraValidade) ? novaValidade : primeiraValidade;
+};
+
+const sanitizarTempInput = (raw) => {
+  let v = String(raw ?? '').replace(',', '.').replace(/[^0-9.-]/g, '');
+  const isNeg = v.startsWith('-');
+  v = v.replace(/-/g, '');
+  const dotIdx = v.indexOf('.');
+  if (dotIdx !== -1) {
+    v = v.slice(0, dotIdx + 1) + v.slice(dotIdx + 1).replace(/\./g, '');
+  }
+  return isNeg ? `-${v}` : v;
 };
 
 const getHoraAtualHHMM = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 export default function EquipamentosQuentesPage() {
   const { user, roleAtiva, activeRestaurant } = useAuth();
+  const { toast } = useToast();
   const isManipulador = roleAtiva === 'manipulador';
   const canDeleteBuffetItems = roleAtiva === 'nutricionista' || roleAtiva === 'gestor';
   const restauranteId = activeRestaurant?.id || user?.restaurantId || null;
@@ -215,13 +262,14 @@ export default function EquipamentosQuentesPage() {
       proximaHora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     }
 
-    const ultimoResponsavel = ultimasAfericoes.length > 0 ? ultimasAfericoes[ultimasAfericoes.length - 1].responsavel : '';
+    const ultimoResponsavel = ultimasAfericoes.length > 0 ? ultimasAfericoes[ultimasAfericoes.length - 1].responsavel : (user?.name || '');
     const primeiraValidade = ultimasAfericoes.length > 0 ? ultimasAfericoes[0].validade : '';
 
+    // Na adição de nova aferição (#2+), NÃO replicar temperatura anterior do equipamento nem do alimento
     const novaAfericao = {
       id: Date.now(),
       hora: proximaHora,
-      tempEquip: equip.tempEquipamento || '',
+      tempEquip: '',
       tempAlimento: '',
       validade: primeiraValidade,
       medidaCorretiva: '',
@@ -265,38 +313,69 @@ export default function EquipamentosQuentesPage() {
   const updateAfericao = (equipIndex, alimentoIndex, afericaoIndex, field, value) => {
     setEquipamentos(prev => prev.map((eq, eIdx) => {
       if (eIdx !== equipIndex) return eq;
+
+      const deveReplicarParaEquip =
+        field === 'tempEquip' &&
+        afericaoIndex === 0 &&
+        (eq.tempEquipamento === '' || alimentoIndex === 0);
+
+      const nextEqTemp = deveReplicarParaEquip ? value : eq.tempEquipamento;
+
       return {
         ...eq,
+        tempEquipamento: nextEqTemp,
         alimentos: eq.alimentos.map((al, aIdx) => {
-          if (aIdx !== alimentoIndex) return al;
+          // Se o usuário preencheu a 1ª aferição do card antes do cabeçalho, replica para outros 1os cards ainda vazios
+          if (aIdx !== alimentoIndex) {
+            if (deveReplicarParaEquip && al.afericoes[0] && al.afericoes[0].tempEquip === '') {
+              return {
+                ...al,
+                afericoes: al.afericoes.map((af, idx) => (idx === 0 ? { ...af, tempEquip: value } : af)),
+              };
+            }
+            return al;
+          }
+
+          const primeiraValidadeBase = al.afericoes[0]?.validade || '';
+
           return {
             ...al,
             afericoes: al.afericoes.map((af, afIdx) => {
               if (afIdx !== afericaoIndex) return af;
               const item = { ...af, [field]: value };
 
-              if (field === 'tempAlimento') {
-                const t = parseFloat(value);
+              if (field === 'tempAlimento' || field === 'hora') {
+                const tempAlimAtual = field === 'tempAlimento' ? value : item.tempAlimento;
+                const horaAtual = field === 'hora' ? value : item.hora;
+                const t = parseFloat(tempAlimAtual);
+
                 if (!isNaN(t)) {
                   if (eq.tipoExposicao === 'quente') {
                     if (t < 60.0 && !item.medidaCorretiva) item.medidaCorretiva = '3';
                     else if (t >= 60.0 && item.medidaCorretiva === '3') item.medidaCorretiva = '';
                   } else {
-                    if (t > 10.0 && !item.medidaCorretiva) {
+                    if (t > 21.0 && !item.medidaCorretiva) {
+                      item.medidaCorretiva = '1';
+                    } else if (t > 10.0 && t <= 21.0 && !item.medidaCorretiva) {
                       item.medidaCorretiva = '2';
-                      item.validade = calcularValidadeReposicao(item.hora, eq.tipoExposicao);
                     } else if (t <= 10.0 && item.medidaCorretiva === '2') {
                       item.medidaCorretiva = '';
                     }
+                  }
+
+                  const validadeCalc = calcularValidadeExposicao(horaAtual, tempAlimAtual, eq.tipoExposicao);
+                  if (validadeCalc) {
+                    item.validade =
+                      afIdx === 0
+                        ? validadeCalc
+                        : clampValidadeFinal(primeiraValidadeBase, validadeCalc, horaAtual);
                   }
                 }
               }
 
               if (field === 'medidaCorretiva' && value === '2') {
-                item.validade = calcularValidadeReposicao(item.hora, eq.tipoExposicao);
-              }
-              if (field === 'hora' && item.medidaCorretiva === '2') {
-                item.validade = calcularValidadeReposicao(value, eq.tipoExposicao);
+                const validadeRep = calcularValidadeReposicao(item.hora, eq.tipoExposicao);
+                if (validadeRep) item.validade = validadeRep;
               }
               return item;
             })
@@ -321,15 +400,39 @@ export default function EquipamentosQuentesPage() {
     setEquipamentos(prev => prev.map((eq, eIdx) => {
       if (eIdx !== equipIndex) return eq;
       const nextEq = { ...eq, [field]: value };
-      if (field === 'tipoExposicao') {
+
+      // Replicar temperatura do equipamento SOMENTE para a 1ª aferição (afIdx === 0)
+      if (field === 'tempEquipamento') {
         nextEq.alimentos = eq.alimentos.map(alimento => ({
           ...alimento,
-          afericoes: alimento.afericoes.map(af =>
-            af.medidaCorretiva === '2'
-              ? { ...af, validade: calcularValidadeReposicao(af.hora, value) }
-              : af
+          afericoes: alimento.afericoes.map((af, afIdx) =>
+            afIdx === 0 ? { ...af, tempEquip: value } : af
           )
         }));
+      }
+
+      if (field === 'tipoExposicao') {
+        nextEq.alimentos = eq.alimentos.map(alimento => {
+          const primeiraVal = alimento.afericoes[0]
+            ? calcularValidadeExposicao(alimento.afericoes[0].hora, alimento.afericoes[0].tempAlimento, value) || alimento.afericoes[0].validade
+            : '';
+          return {
+            ...alimento,
+            afericoes: alimento.afericoes.map((af, afIdx) => {
+              if (af.medidaCorretiva === '2') {
+                return { ...af, validade: calcularValidadeReposicao(af.hora, value) };
+              }
+              const calc = calcularValidadeExposicao(af.hora, af.tempAlimento, value);
+              if (calc) {
+                return {
+                  ...af,
+                  validade: afIdx === 0 ? calc : clampValidadeFinal(primeiraVal, calc, af.hora),
+                };
+              }
+              return af;
+            })
+          };
+        });
       }
       return nextEq;
     }));
@@ -340,12 +443,12 @@ export default function EquipamentosQuentesPage() {
     setFeedback(null);
     setSalvando(true);
     try {
-      const hoje = new Date().toISOString().split('T')[0];
+      const hoje = getDataLocalYYYYMMDD();
       const rows = [];
       equipamentos.forEach((eq) => {
         eq.alimentos.forEach((al) => {
           al.afericoes.forEach((af) => {
-            if (al.nome && af.tempAlimento !== '') {
+            if (al.nome && af.tempAlimento !== '' && !isNaN(parseFloat(af.tempAlimento))) {
               rows.push({
                 restaurante_id: restauranteId,
                 data: hoje,
@@ -356,6 +459,7 @@ export default function EquipamentosQuentesPage() {
                 temp_alimento: parseFloat(af.tempAlimento),
                 validade_limite: af.validade || null,
                 medida_corretiva: af.medidaCorretiva || null,
+                foto_url: af.foto || null,
                 responsavel: af.responsavel || user?.name || 'Operador'
               });
             }
@@ -364,7 +468,9 @@ export default function EquipamentosQuentesPage() {
       });
 
       if (rows.length === 0) {
-        setFeedback({ type: 'error', text: 'Preencha ao menos um alimento e sua temperatura antes de salvar.' });
+        const errMsg = 'Preencha ao menos um alimento e sua temperatura antes de salvar.';
+        setFeedback({ type: 'error', text: errMsg });
+        toast.error(errMsg);
         setSalvando(false);
         return;
       }
@@ -373,9 +479,13 @@ export default function EquipamentosQuentesPage() {
         const { error } = await supabase.from('afericoes_buffet').insert(rows);
         if (error) throw error;
       }
-      setFeedback({ type: 'success', text: `Planilha de Exposição salva com sucesso (${rows.length} aferição(ões) registradas).` });
+      const okMsg = `Planilha de Exposição salva com sucesso (${rows.length} aferição(ões) registradas).`;
+      setFeedback({ type: 'success', text: okMsg });
+      toast.success(okMsg);
     } catch (err) {
-      setFeedback({ type: 'error', text: `Falha ao salvar no Supabase: ${err.message}` });
+      const errMsg = `Falha ao salvar no Supabase: ${err.message}`;
+      setFeedback({ type: 'error', text: errMsg });
+      toast.error(errMsg);
     } finally {
       setSalvando(false);
     }
@@ -538,12 +648,12 @@ export default function EquipamentosQuentesPage() {
                   <div className="flex items-center gap-1.5 bg-[#faf8f5] border border-slate-200 px-3 py-1 rounded-xl text-xs">
                     <span className="text-slate-500 font-medium">Temperatura do Equipamento:</span>
                     <input 
-                      type="number"
-                      step="0.1"
+                      type="text"
+                      inputMode="decimal"
                       placeholder="°C"
                       value={equip.tempEquipamento}
-                      onChange={(e) => updateEquipHeader(equipIdx, 'tempEquipamento', e.target.value)}
-                      className="w-14 font-bold text-[#b86e00] bg-transparent outline-none text-right"
+                      onChange={(e) => updateEquipHeader(equipIdx, 'tempEquipamento', sanitizarTempInput(e.target.value))}
+                      className="w-16 font-bold text-[#b86e00] bg-transparent outline-none text-right"
                     />
                     <span className="font-semibold text-slate-400">°C</span>
                   </div>
@@ -708,17 +818,37 @@ export default function EquipamentosQuentesPage() {
                                 <label className="block text-[10px] font-bold text-slate-700 mb-1">
                                   Temperatura do Equipamento *
                                 </label>
-                                <div className="relative">
-                                  <input 
-                                    type="number"
-                                    step="0.1"
-                                    required
-                                    placeholder="Ex: 72.0"
-                                    value={af.tempEquip}
-                                    onChange={(e) => updateAfericao(equipIdx, alimIdx, afIdx, 'tempEquip', e.target.value)}
-                                    className="w-full text-xs font-bold text-slate-800 bg-white border border-slate-300 rounded-lg pl-2.5 pr-8 py-1.5 outline-none focus:border-[#b86e00]"
-                                  />
-                                  <span className="absolute right-2.5 top-1.5 text-xs font-bold text-slate-400">°C</span>
+                                <div className="flex items-center gap-1">
+                                  {!isQuente && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const atual = String(af.tempEquip || '');
+                                        const inv = atual.startsWith('-') ? atual.slice(1) : atual ? `-${atual}` : '-';
+                                        updateAfericao(equipIdx, alimIdx, afIdx, 'tempEquip', inv);
+                                      }}
+                                      className={`px-2 py-1.5 rounded-lg border text-[11px] font-black cursor-pointer shrink-0 ${
+                                        String(af.tempEquip || '').startsWith('-')
+                                          ? 'bg-blue-600 text-white border-blue-700'
+                                          : 'bg-slate-100 text-slate-700 border-slate-300'
+                                      }`}
+                                      title="Alternar negativo / positivo (+/-)"
+                                    >
+                                      +/-
+                                    </button>
+                                  )}
+                                  <div className="relative flex-1">
+                                    <input 
+                                      type="text"
+                                      inputMode="decimal"
+                                      required
+                                      placeholder={isQuente ? "Ex: 72.0" : "Ex: 3.5"}
+                                      value={af.tempEquip}
+                                      onChange={(e) => updateAfericao(equipIdx, alimIdx, afIdx, 'tempEquip', sanitizarTempInput(e.target.value))}
+                                      className="w-full text-xs font-bold text-slate-800 bg-white border border-slate-300 rounded-lg pl-2.5 pr-8 py-1.5 outline-none focus:border-[#b86e00]"
+                                    />
+                                    <span className="absolute right-2.5 top-1.5 text-xs font-bold text-slate-400">°C</span>
+                                  </div>
                                 </div>
                               </div>
 
@@ -738,19 +868,39 @@ export default function EquipamentosQuentesPage() {
                                     {af.tempAlimento === '' || isNaN(tempNum) ? 'Pendente' : desvio ? 'Não Conforme' : 'Conforme'}
                                   </span>
                                 </div>
-                                <div className="relative">
-                                  <input 
-                                    type="number"
-                                    step="0.1"
-                                    required
-                                    placeholder={isQuente ? "≥ 60.0" : "≤ 10.0"}
-                                    value={af.tempAlimento}
-                                    onChange={(e) => updateAfericao(equipIdx, alimIdx, afIdx, 'tempAlimento', e.target.value)}
-                                    className={`w-full text-xs font-black rounded-lg pl-2.5 pr-8 py-1.5 border outline-none ${
-                                      desvio ? 'border-rose-400 text-rose-800 bg-rose-50/50' : 'border-slate-300 bg-white text-slate-900 focus:border-[#b86e00]'
-                                    }`}
-                                  />
-                                  <span className="absolute right-2.5 top-1.5 text-xs font-bold text-slate-400">°C</span>
+                                <div className="flex items-center gap-1">
+                                  {!isQuente && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const atual = String(af.tempAlimento || '');
+                                        const inv = atual.startsWith('-') ? atual.slice(1) : atual ? `-${atual}` : '-';
+                                        updateAfericao(equipIdx, alimIdx, afIdx, 'tempAlimento', inv);
+                                      }}
+                                      className={`px-2 py-1.5 rounded-lg border text-[11px] font-black cursor-pointer shrink-0 ${
+                                        String(af.tempAlimento || '').startsWith('-')
+                                          ? 'bg-blue-600 text-white border-blue-700'
+                                          : 'bg-slate-100 text-slate-700 border-slate-300'
+                                      }`}
+                                      title="Alternar negativo / positivo (+/-)"
+                                    >
+                                      +/-
+                                    </button>
+                                  )}
+                                  <div className="relative flex-1">
+                                    <input 
+                                      type="text"
+                                      inputMode="decimal"
+                                      required
+                                      placeholder={isQuente ? "≥ 60.0" : "≤ 10.0"}
+                                      value={af.tempAlimento}
+                                      onChange={(e) => updateAfericao(equipIdx, alimIdx, afIdx, 'tempAlimento', sanitizarTempInput(e.target.value))}
+                                      className={`w-full text-xs font-black rounded-lg pl-2.5 pr-8 py-1.5 border outline-none ${
+                                        desvio ? 'border-rose-400 text-rose-800 bg-rose-50/50' : 'border-slate-300 bg-white text-slate-900 focus:border-[#b86e00]'
+                                      }`}
+                                    />
+                                    <span className="absolute right-2.5 top-1.5 text-xs font-bold text-slate-400">°C</span>
+                                  </div>
                                 </div>
                               </div>
 

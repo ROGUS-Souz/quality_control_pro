@@ -13,11 +13,13 @@ import {
 } from 'lucide-react';
 import KitchenCanvas3D from '../components/3d/KitchenCanvas3D';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { supabase } from '../services/supabase';
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const { login } = useAuth();
+  const { toast } = useToast();
 
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
@@ -37,13 +39,18 @@ export default function LoginPage() {
       setCarregando(false);
 
       if (res?.success) {
+        toast.success('Sistema aberto com sucesso! Bem-vindo.');
         navigate(res.initialRoute || '/');
       } else {
-        setErroLogin(res?.error || 'E-mail ou senha incorretos. Verifique seus dados de acesso.');
+        const msg = res?.error || 'E-mail ou senha incorretos. Verifique seus dados de acesso.';
+        setErroLogin(msg);
+        toast.error(msg);
       }
     } catch {
       setCarregando(false);
-      setErroLogin('Erro ao conectar com o servidor. Tente novamente em alguns instantes.');
+      const msg = 'Erro ao conectar com o servidor. Tente novamente em alguns instantes.';
+      setErroLogin(msg);
+      toast.error(msg);
     }
   };
 
