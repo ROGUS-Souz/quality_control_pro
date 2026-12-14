@@ -36,7 +36,8 @@ import {
   Sparkles
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
-import { uploadDocumentFile } from '../../../utils/security';
+import { isValidUuid, uploadDocumentFile } from '../../../utils/security';
+import { supabase } from '../../../services/supabase';
 import {
   gerarEspelhoAuditoriaPdf,
   baixarModeloEditavelDoc,
@@ -85,6 +86,9 @@ async function handleDownloadArquivo(nomeArquivo, titulo = 'Documento Sanitário
 export default function DocumentosPage() {
   const { user, roleAtiva, activeRestaurant } = useAuth();
   const { toast } = useToast();
+  const restauranteId = activeRestaurant?.id || user?.restaurantId || null;
+  const docsCarregadosRef = React.useRef(false);
+  const saveTimerRef = React.useRef(null);
   const isManipulador = roleAtiva === 'manipulador';
   const isNutri = roleAtiva === 'nutricionista';
   const isGestor = roleAtiva === 'gestor';
@@ -173,6 +177,78 @@ export default function DocumentosPage() {
   // Regras de Retenção: Semestrais até 6, Anuais até 3, Mensais até 24, Trimestrais até 12
   // =========================================================================
   const [documentos, setDocumentos] = useState([]);
+
+  // Carrega documentação persistida da unidade (Supabase + cache local)
+  React.useEffect(() => {
+    let ativo = true;
+    docsCarregadosRef.current = false;
+    async function carregarDocumentacao() {
+      if (!restauranteId) {
+        docsCarregadosRef.current = true;
+        return;
+      }
+      const cacheKey = `qcp_docs_${restauranteId}`;
+      try {
+        if (isValidUuid(restauranteId)) {
+          const { data, error } = await supabase.rpc('obter_documentacao_unidade', {
+            p_restaurante_id: restauranteId,
+          });
+          if (!ativo) return;
+          if (!error && data && typeof data === 'object') {
+            if (Array.isArray(data.documentos)) setDocumentos(data.documentos);
+            if (Array.isArray(data.extintores)) setExtintores(data.extintores);
+            if (Array.isArray(data.manipuladores)) setManipuladores(data.manipuladores);
+            if (Array.isArray(data.manifestosMTR)) setManifestosMTR(data.manifestosMTR);
+            docsCarregadosRef.current = true;
+            return;
+          }
+        }
+      } catch {
+        // fallback para cache local abaixo
+      }
+      try {
+        const raw = localStorage.getItem(cacheKey);
+        if (raw && ativo) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.documentos)) setDocumentos(parsed.documentos);
+          if (Array.isArray(parsed.extintores)) setExtintores(parsed.extintores);
+          if (Array.isArray(parsed.manipuladores)) setManipuladores(parsed.manipuladores);
+          if (Array.isArray(parsed.manifestosMTR)) setManifestosMTR(parsed.manifestosMTR);
+        }
+      } catch {
+        // ignora cache inválido
+      }
+      if (ativo) docsCarregadosRef.current = true;
+    }
+    carregarDocumentacao();
+    return () => {
+      ativo = false;
+    };
+  }, [restauranteId]);
+
+  // Persiste automaticamente alterações em Documentos, Extintores, ASOs e MTRs
+  React.useEffect(() => {
+    if (!docsCarregadosRef.current || !restauranteId) return;
+    const payload = { documentos, extintores, manipuladores, manifestosMTR };
+    try {
+      localStorage.setItem(`qcp_docs_${restauranteId}`, JSON.stringify(payload));
+    } catch {
+      // ignora quota excedida no localStorage
+    }
+    if (!isValidUuid(restauranteId)) return;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      supabase
+        .rpc('salvar_documentacao_unidade', {
+          p_restaurante_id: restauranteId,
+          p_dados: payload,
+        })
+        .catch(() => {});
+    }, 400);
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, [restauranteId, documentos, extintores, manipuladores, manifestosMTR]);
 
   // =========================================================================
   // MODELOS OFICIAIS EDITÁVEIS DE MBPF E POPS 01 A 06 (RDC ANVISA 216/2004)
@@ -1645,6 +1721,11 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                   <div className="text-[10px]">{modeloEditavel.unidade}</div>
                 </div>
               </div>
+
+              <div className="pt-3 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-400">
+                <span>QualityControl Pro • Documento Oficial Sanitário</span>
+                <span>{modeloEditavel.codigo} • Rev. {modeloEditavel.dataRevisao}</span>
+              </div>
             </div>
           </div>
         )}
@@ -2295,7 +2376,20 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                   type="date" 
                   required
                   value={novoExtintor.dataEmissao}
-                  onChange={(e) => setNovoExtintor({...novoExtintor, dataEmissao: e.target.value})}
+                  onChange={(e) => {
+                    const dt = e.target.value;
+                    const somarAnos = (iso, anos) => {
+                      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+                      const [y, m, d] = iso.split('-').map(Number);
+                      return `${y + anos}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                    };
+                    setNovoExtintor((prev) => ({
+                      ...prev,
+                      dataEmissao: dt,
+                      cargaValidade: dt ? somarAnos(dt, 1) : prev.cargaValidade,
+                      hidrostaticoValidade: dt ? somarAnos(dt, 5) : prev.hidrostaticoValidade,
+                    }));
+                  }}
                   className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
                 />
               </div>

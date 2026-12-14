@@ -295,23 +295,20 @@ export async function gerarEspelhoAuditoriaPdf({
 
       if (isPdf) {
         const srcDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
-        const bannerPage = pdfDoc.addPage([PAGE_W, PAGE_H]);
-        bannerPage.drawText(toWinAnsi(`ANEXO DOCUMENTAL: ${anexo.titulo}`), {
-          x: MARGIN,
-          y: PAGE_H - 60,
-          size: 13,
-          font: fontBold,
-          color: rgb(0.55, 0.32, 0.02),
-        });
-        bannerPage.drawText(toWinAnsi(`Arquivo original: ${anexo.arquivoNome || 'documento.pdf'} (${srcDoc.getPageCount()} pagina(s))`), {
-          x: MARGIN,
-          y: PAGE_H - 80,
-          size: 9.5,
-          font: fontRegular,
-          color: rgb(0.3, 0.35, 0.42),
-        });
         const copiedPages = await pdfDoc.copyPages(srcDoc, srcDoc.getPageIndices());
-        copiedPages.forEach((p) => pdfDoc.addPage(p));
+        copiedPages.forEach((p, idx) => {
+          if (idx === 0) {
+            const { height } = p.getSize();
+            p.drawText(toWinAnsi(`ANEXO: ${anexo.titulo} (${anexo.arquivoNome || 'documento.pdf'})`), {
+              x: 24,
+              y: height - 16,
+              size: 7.5,
+              font: fontBold,
+              color: rgb(0.55, 0.32, 0.02),
+            });
+          }
+          pdfDoc.addPage(p);
+        });
         anexosEmbutidos += 1;
       } else {
         let embeddedImg = null;
@@ -399,14 +396,22 @@ export function baixarModeloEditavelDoc({
 <meta charset="utf-8" />
 <title>${esc(titulo)}</title>
 <style>
-  @page { size: A4; margin: 2cm; }
-  body { font-family: Calibri, Arial, sans-serif; color: #0f172a; margin: 0; padding: 24px; }
+  @page {
+    size: A4;
+    margin: 2.2cm 1.8cm 2.2cm 1.8cm;
+    @top-left { content: "${esc(codigo)} — ${esc(unidade)}"; font-family: Calibri, Arial, sans-serif; font-size: 8.5pt; color: #64748b; }
+    @top-right { content: "Rev. ${esc(dataRevisao)}"; font-family: Calibri, Arial, sans-serif; font-size: 8.5pt; color: #64748b; }
+    @bottom-left { content: "QualityControl Pro • Documento Oficial Sanitário"; font-family: Calibri, Arial, sans-serif; font-size: 8.5pt; color: #64748b; }
+    @bottom-right { content: "Página " counter(page) " de " counter(pages); font-family: Calibri, Arial, sans-serif; font-size: 8.5pt; color: #64748b; }
+  }
+  body { font-family: Calibri, Arial, sans-serif; color: #0f172a; margin: 0; padding: 20px; }
   .header-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
   .header-table td, .header-table th { border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 10pt; }
   .brand-cell { background: #fffbeb; font-weight: bold; color: #92400e; font-size: 11pt; }
   .meta-label { background: #f8fafc; font-weight: bold; color: #334155; width: 22%; }
-  .sig-table { width: 100%; border-collapse: collapse; margin-top: 32px; }
+  .sig-table { width: 100%; border-collapse: collapse; margin-top: 32px; page-break-inside: avoid; }
   .sig-table td { width: 50%; text-align: center; padding: 28px 16px 8px; border-top: 1px solid #64748b; font-size: 9.5pt; }
+  .doc-footer { margin-top: 24px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 8.5pt; color: #64748b; display: flex; justify-content: space-between; }
 </style>
 </head>
 <body>
@@ -436,6 +441,11 @@ export function baixarModeloEditavelDoc({
       <td><strong>Gestor / Representante Legal</strong><br/>${esc(unidade)}</td>
     </tr>
   </table>
+
+  <div class="doc-footer">
+    <span>QualityControl Pro • ${esc(baseLegal)}</span>
+    <span>Revisão: ${esc(dataRevisao)}</span>
+  </div>
 </body>
 </html>`;
 
@@ -468,10 +478,34 @@ export async function baixarModeloEditavelPdf({
   let page = pdfDoc.addPage([PAGE_W, PAGE_H]);
   let y = PAGE_H - MARGIN;
 
+  const drawRunningHeader = (p) => {
+    p.drawText(toWinAnsi(`${codigo} - ${unidade}`), {
+      x: MARGIN,
+      y: PAGE_H - 24,
+      size: 8,
+      font: fontBold,
+      color: rgb(0.45, 0.5, 0.56),
+    });
+    p.drawText(toWinAnsi(`Rev. ${dataRevisao}`), {
+      x: PAGE_W - MARGIN - 65,
+      y: PAGE_H - 24,
+      size: 8,
+      font: fontRegular,
+      color: rgb(0.45, 0.5, 0.56),
+    });
+    p.drawLine({
+      start: { x: MARGIN, y: PAGE_H - 29 },
+      end: { x: PAGE_W - MARGIN, y: PAGE_H - 29 },
+      thickness: 0.5,
+      color: rgb(0.85, 0.88, 0.92),
+    });
+  };
+
   const ensureSpace = (needed = 22) => {
-    if (y - needed < MARGIN + 24) {
+    if (y - needed < MARGIN + 34) {
       page = pdfDoc.addPage([PAGE_W, PAGE_H]);
-      y = PAGE_H - MARGIN;
+      drawRunningHeader(page);
+      y = PAGE_H - MARGIN - 6;
     }
   };
 
@@ -554,6 +588,32 @@ export async function baixarModeloEditavelPdf({
     size: 8.5,
     font: fontBold,
     color: rgb(0.2, 0.25, 0.32),
+  });
+
+  // Rodapé institucional em TODAS as páginas com numeração
+  const allPages = pdfDoc.getPages();
+  const totalPages = allPages.length;
+  allPages.forEach((p, idx) => {
+    p.drawLine({
+      start: { x: MARGIN, y: 32 },
+      end: { x: PAGE_W - MARGIN, y: 32 },
+      thickness: 0.5,
+      color: rgb(0.82, 0.85, 0.9),
+    });
+    p.drawText(toWinAnsi(`QualityControl Pro | ${codigo} - ${unidade}`), {
+      x: MARGIN,
+      y: 20,
+      size: 8,
+      font: fontRegular,
+      color: rgb(0.45, 0.5, 0.56),
+    });
+    p.drawText(toWinAnsi(`Pagina ${idx + 1} de ${totalPages}`), {
+      x: PAGE_W - MARGIN - 55,
+      y: 20,
+      size: 8,
+      font: fontBold,
+      color: rgb(0.45, 0.5, 0.56),
+    });
   });
 
   const pdfBytes = await pdfDoc.save();

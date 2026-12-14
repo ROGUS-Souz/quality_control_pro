@@ -152,7 +152,7 @@ export default function HigienizacaoHortifrutiPage() {
     try {
       const hoje = getDataLocalYYYYMMDD();
       const rows = alimentos
-        .filter((al) => al.nome && al.nome.trim() !== '')
+        .filter((al) => (al.nomeHortifruti || al.nome || '').trim() !== '')
         .map((al) => ({
           restaurante_id: restauranteId,
           data: hoje,
@@ -161,11 +161,11 @@ export default function HigienizacaoHortifrutiPage() {
           tempo_contato_min: parseInt(tempoMinutos, 10) || 15,
           concentracao_ppm: sanitizeText(diluicao),
           responsavel_solucao: sanitizeText(al.responsavel || user?.name || 'Operador'),
-          nome_alimento: sanitizeText(al.nome),
+          nome_alimento: sanitizeText(al.nomeHortifruti || al.nome),
           hora_inicio: al.horaInicio || null,
           hora_termino: al.horaFim || null,
           status_medida: al.statusMedida || 'Conforme',
-          medida_corretiva: sanitizeText(al.medidaCorretiva || ''),
+          medida_corretiva: sanitizeText(al.descricaoMedida || al.medidaCorretiva || ''),
           foto_url: al.fotoRegistro || null,
         }));
 

@@ -112,14 +112,14 @@ export default function RelatoriosPage() {
     const linhasBuf = buffet
       .map(
         (r) =>
-          `<tr><td>${r.data}</td><td>${r.hora_afericao || '-'}</td><td>${r.nome_equipamento || '-'}</td><td>${r.nome_alimento}</td><td>${r.temp_alimento ?? '-'}°C</td><td>${r.medida_corretiva || '-'}</td><td>${r.foto_url ? `<a href="${r.foto_url}" target="_blank">Ver foto</a>` : '-'}</td><td>${r.responsavel || '-'}</td></tr>`
+          `<tr><td>${r.data}</td><td>${r.hora_afericao || '-'}</td><td>${r.nome_equipamento || '-'}</td><td>${r.nome_alimento}</td><td>${r.temp_alimento ?? '-'}°C</td><td>${r.medida_corretiva || '-'}</td><td>${r.foto_url ? `<a href="${r.foto_url}" target="_blank"><img src="${r.foto_url}" style="max-width:72px;max-height:54px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;" /></a>` : '-'}</td><td>${r.responsavel || '-'}</td></tr>`
       )
       .join('');
 
     const linhasOleo = oleo
       .map(
         (r) =>
-          `<tr><td>${r.data}</td><td>${r.turno || '-'}</td><td>${r.fritadeira}</td><td>${r.temperatura ?? '-'}°C</td><td>${r.acao_tomada || '-'}</td><td>${r.litros_descartados || 0} L</td><td>${r.foto_url ? `<a href="${r.foto_url}" target="_blank">Ver foto</a>` : '-'}</td><td>${r.responsavel || '-'}</td></tr>`
+          `<tr><td>${r.data}</td><td>${r.turno || '-'}</td><td>${r.fritadeira}</td><td>${r.temperatura ?? '-'}°C</td><td>${r.acao_tomada || '-'}</td><td>${r.litros_descartados || 0} L</td><td>${r.foto_url ? `<a href="${r.foto_url}" target="_blank"><img src="${r.foto_url}" style="max-width:72px;max-height:54px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;" /></a>` : '-'}</td><td>${r.responsavel || '-'}</td></tr>`
       )
       .join('');
 
