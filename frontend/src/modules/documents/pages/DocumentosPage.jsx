@@ -37,6 +37,11 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { uploadDocumentFile } from '../../../utils/security';
+import {
+  gerarEspelhoAuditoriaPdf,
+  baixarModeloEditavelDoc,
+  baixarModeloEditavelPdf,
+} from '../../../utils/documentPdfExport';
 import { useToast } from '../../../context/ToastContext';
 // Função Universal de Download de Documentos (baixa o arquivo real se anexado ou gera comprovante)
 async function handleDownloadArquivo(nomeArquivo, titulo = 'Documento Sanitário', arquivoUrl = null) {
@@ -90,6 +95,9 @@ export default function DocumentosPage() {
   const [visualizacaoModo, setVisualizacaoModo] = useState('vigentes'); // 'vigentes' | 'historico' | 'auditoria'
   const [mostrarModalRevisaoAnual, setMostrarModalRevisaoAnual] = useState(false);
   const [modeloSelecionado, setModeloSelecionado] = useState(null);
+  const [modeloEditavel, setModeloEditavel] = useState(null);
+  const [modoPreviewModelo, setModoPreviewModelo] = useState(false);
+  const [gerandoPdfEspelho, setGerandoPdfEspelho] = useState(false);
   const [copiadoFeedback, setCopiadoFeedback] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
@@ -255,12 +263,12 @@ Padronizar as etapas de limpeza e sanitização das instalações prediais, banc
       id: 'pop02',
       codigo: 'POP 02',
       titulo: 'POP 02: Controle Integrado de Vetores e Pragas Urbanas',
-      baseLegal: 'RDC ANVISA 216/2004 (Item 4.11.2) e RDC ANVISA 52/2009',
+      baseLegal: 'RDC ANVISA 216/2004 (Item 4.11.2) • RDC ANVISA 622/2022 • Portaria S/IVISA-RIO 002/2020',
       descricao: 'Estratégias de controle físico-químico, inspeção de portas-iscas, vedação de aberturas estruturais e aplicação química mensal por empresa especializada credenciada com ART.',
       secoes: ['1. Barreiras Físicas', '2. Manutenção de Iscas', '3. Periodicidade de Aplicação', '4. Conduta Durante Aplicação'],
       conteudo: `PROCEDIMENTO OPERACIONAL PADRONIZADO - POP 02
 CONTROLE INTEGRADO DE VETORES E PRAGAS URBANAS
-BASE LEGAL: RDC ANVISA 216/2004 • RDC ANVISA 52/2009 • PORTARIA S/IVISA-RIO 002/2020
+BASE LEGAL: RDC ANVISA 216/2004 • RDC ANVISA 622/2022 • PORTARIA S/IVISA-RIO 002/2020
 
 1. OBJETIVO
 Impedir a atração, o abrigo, o acesso e a proliferação de vetores e pragas (baratas, roedores, formigas e moscas) na unidade.
@@ -1336,15 +1344,37 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
             <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={() => setModeloSelecionado(modelo)}
+                onClick={() => {
+                  setModeloSelecionado(modelo);
+                  setModoPreviewModelo(false);
+                  setModeloEditavel({
+                    ...modelo,
+                    unidade: activeRestaurant?.name || 'Unidade Operacional',
+                    cnpj: activeRestaurant?.cnpj || '',
+                    responsavelTecnico: user?.name || 'Nutricionista Responsável Técnico (RT)',
+                    crn: '',
+                    dataRevisao: new Date().toLocaleDateString('pt-BR'),
+                  });
+                }}
                 className="flex-1 py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 border border-amber-200 transition-colors cursor-pointer"
               >
-                <Eye size={13} /> Visualizar & Copiar
+                <Edit3 size={13} /> Abrir & Editar
               </button>
 
               <button
                 type="button"
-                onClick={() => handleDownloadArquivo(`${modelo.codigo.toLowerCase().replace(/[^a-z0-9]/g, '_')}_modelo_oficial.doc`, modelo.titulo, modelo.conteudo)}
+                onClick={() => {
+                  baixarModeloEditavelDoc({
+                    codigo: modelo.codigo,
+                    titulo: modelo.titulo,
+                    baseLegal: modelo.baseLegal,
+                    unidade: activeRestaurant?.name || 'Unidade Operacional',
+                    cnpj: activeRestaurant?.cnpj || '',
+                    responsavelTecnico: user?.name || 'Nutricionista Responsável Técnico (RT)',
+                    conteudo: modelo.conteudo,
+                  });
+                  toast.success(`Modelo ${modelo.codigo} baixado em Word (.doc)!`);
+                }}
                 className="py-2 px-3.5 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold rounded-xl text-xs flex items-center gap-1.5 border border-blue-200 transition-colors cursor-pointer"
                 title="Baixar modelo em formato de texto/Word editável"
               >
@@ -1473,54 +1503,191 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
   {/* ========================================================================= */}
   {/* MODAL PRÉVIA E CÓPIA DE MODELO (MBPF / POPS) */}
   {/* ========================================================================= */}
-  {modeloSelecionado && (
+  {modeloSelecionado && modeloEditavel && (
     <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-fadeIn">
-      <div className="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 my-auto max-h-[92vh] flex flex-col">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
+      <div className="bg-white rounded-2xl max-w-4xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 my-auto max-h-[94vh] flex flex-col">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 shrink-0">
           <div>
             <span className="text-[10px] font-black text-amber-700 uppercase tracking-wider">
-              {modeloSelecionado.codigo} • {modeloSelecionado.baseLegal}
+              {modeloEditavel.codigo} • {modeloEditavel.baseLegal}
             </span>
             <h3 className="text-base font-extrabold text-slate-900 mt-0.5">
-              {modeloSelecionado.titulo}
+              {modeloEditavel.titulo}
             </h3>
           </div>
-          <button 
-            type="button" 
-            onClick={() => setModeloSelecionado(null)}
-            className="text-slate-400 hover:text-slate-700 font-bold cursor-pointer text-sm"
-          >
-            ✕
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="flex bg-slate-100 p-0.5 rounded-lg text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setModoPreviewModelo(false)}
+                className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${!modoPreviewModelo ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'}`}
+              >
+                Editar
+              </button>
+              <button
+                type="button"
+                onClick={() => setModoPreviewModelo(true)}
+                className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${modoPreviewModelo ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'}`}
+              >
+                Pré-visualizar A4
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setModeloSelecionado(null);
+                setModeloEditavel(null);
+              }}
+              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center font-bold cursor-pointer text-sm"
+            >
+              ✕
+            </button>
+          </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto bg-slate-900 text-emerald-400 p-4 rounded-xl border border-slate-800 font-mono text-xs leading-relaxed">
-          <pre className="whitespace-pre-wrap">{modeloSelecionado.conteudo}</pre>
+        {/* Metadados Institucionais Editáveis */}
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-[#faf8f5] p-3 rounded-xl border border-slate-200/80 shrink-0">
+          <div className="sm:col-span-2">
+            <label className="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">Unidade / Razão Social</label>
+            <input
+              type="text"
+              value={modeloEditavel.unidade}
+              onChange={(e) => setModeloEditavel((prev) => ({ ...prev, unidade: e.target.value }))}
+              className="w-full px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg outline-none focus:border-amber-500"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">CNPJ</label>
+            <input
+              type="text"
+              value={modeloEditavel.cnpj}
+              placeholder="00.000.000/0001-00"
+              onChange={(e) => setModeloEditavel((prev) => ({ ...prev, cnpj: e.target.value }))}
+              className="w-full px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg outline-none focus:border-amber-500"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">Data da Revisão</label>
+            <input
+              type="text"
+              value={modeloEditavel.dataRevisao}
+              onChange={(e) => setModeloEditavel((prev) => ({ ...prev, dataRevisao: e.target.value }))}
+              className="w-full px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg outline-none focus:border-amber-500"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">Responsável Técnico (RT)</label>
+            <input
+              type="text"
+              value={modeloEditavel.responsavelTecnico}
+              onChange={(e) => setModeloEditavel((prev) => ({ ...prev, responsavelTecnico: e.target.value }))}
+              className="w-full px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg outline-none focus:border-amber-500"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">Registro CRN / Conselho</label>
+            <input
+              type="text"
+              value={modeloEditavel.crn}
+              placeholder="Ex: CRN-4 00000"
+              onChange={(e) => setModeloEditavel((prev) => ({ ...prev, crn: e.target.value }))}
+              className="w-full px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg outline-none focus:border-amber-500"
+            />
+          </div>
         </div>
+
+        {/* Editor Amigável em Folha Clara A4 ou Pré-visualização Estruturada */}
+        {!modoPreviewModelo ? (
+          <div className="flex-1 min-h-[280px] flex flex-col">
+            <textarea
+              value={modeloEditavel.conteudo}
+              onChange={(e) => setModeloEditavel((prev) => ({ ...prev, conteudo: e.target.value }))}
+              className="w-full flex-1 min-h-[280px] p-4 sm:p-5 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs sm:text-sm leading-relaxed font-sans outline-none focus:border-amber-500 resize-y shadow-inner"
+            />
+          </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto bg-slate-100 p-4 rounded-xl border border-slate-200">
+            <div className="bg-white max-w-2xl mx-auto p-6 sm:p-8 rounded-lg shadow-sm border border-slate-200 space-y-4 text-slate-800">
+              <div className="border border-slate-300 rounded-lg overflow-hidden text-xs">
+                <div className="bg-amber-50 px-3 py-2 font-extrabold text-amber-950 border-b border-slate-300">
+                  {modeloEditavel.codigo} — {modeloEditavel.titulo}
+                </div>
+                <div className="grid grid-cols-2 divide-x divide-slate-200 px-3 py-1.5 border-b border-slate-200">
+                  <span><strong>Unidade:</strong> {modeloEditavel.unidade}</span>
+                  <span><strong>CNPJ:</strong> {modeloEditavel.cnpj || '-'}</span>
+                </div>
+                <div className="px-3 py-1.5 border-b border-slate-200">
+                  <strong>Base Legal:</strong> {modeloEditavel.baseLegal}
+                </div>
+                <div className="px-3 py-1.5">
+                  <strong>RT:</strong> {modeloEditavel.responsavelTecnico} {modeloEditavel.crn ? `(${modeloEditavel.crn})` : ''} • <strong>Revisão:</strong> {modeloEditavel.dataRevisao}
+                </div>
+              </div>
+
+              <div className="space-y-1.5 text-xs leading-relaxed">
+                {String(modeloEditavel.conteudo || '').split(/\r?\n/).map((line, i) => {
+                  const t = line.trim();
+                  if (!t) return <div key={i} className="h-2" />;
+                  if (/^\d+\.\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/.test(t)) {
+                    return <h4 key={i} className="text-xs font-extrabold text-amber-900 border-b border-amber-200 pb-0.5 pt-2">{t}</h4>;
+                  }
+                  return <p key={i} className={t.startsWith('- ') ? 'pl-3 text-slate-700' : 'text-slate-700'}>{t}</p>;
+                })}
+              </div>
+
+              <div className="pt-6 mt-6 border-t border-slate-200 grid grid-cols-2 gap-6 text-center text-[11px] text-slate-600">
+                <div className="border-t border-slate-400 pt-1.5">
+                  <strong>{modeloEditavel.responsavelTecnico}</strong>
+                  <div className="text-[10px]">Responsável Técnico {modeloEditavel.crn ? `• ${modeloEditavel.crn}` : ''}</div>
+                </div>
+                <div className="border-t border-slate-400 pt-1.5">
+                  <strong>Gestor / Representante Legal</strong>
+                  <div className="text-[10px]">{modeloEditavel.unidade}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="text-xs font-semibold text-slate-500">
             {copiadoFeedback && (
               <span className="text-emerald-700 font-bold bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200 flex items-center gap-1 animate-fadeIn">
-                <Check size={13} /> Conteúdo copiado com sucesso para a área de transferência!
+                <Check size={13} /> Conteúdo copiado com sucesso!
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => handleCopiarModelo(modeloSelecionado.conteudo)}
-              className="px-4 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold rounded-xl text-xs flex items-center gap-1.5 border border-amber-200 cursor-pointer transition-colors"
+              onClick={() => {
+                handleCopiarModelo(modeloEditavel.conteudo);
+                toast.success('Texto copiado para a área de transferência!');
+              }}
+              className="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold rounded-xl text-xs flex items-center gap-1.5 border border-amber-200 cursor-pointer transition-colors"
             >
-              <Copy size={13} /> Copiar Texto Integral
+              <Copy size={13} /> Copiar Texto
             </button>
             <button
               type="button"
-              onClick={() => handleDownloadArquivo(`${modeloSelecionado.codigo.toLowerCase().replace(/[^a-z0-9]/g, '_')}_oficial.doc`, modeloSelecionado.titulo, modeloSelecionado.conteudo)}
+              onClick={() => {
+                baixarModeloEditavelDoc(modeloEditavel);
+                toast.success(`Arquivo Word (.doc) de ${modeloEditavel.codigo} baixado!`);
+              }}
+              className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold rounded-xl text-xs flex items-center gap-1.5 border border-blue-200 cursor-pointer transition-colors"
+            >
+              <Download size={13} /> Baixar Word (.doc)
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await baixarModeloEditavelPdf(modeloEditavel);
+                toast.success(`PDF oficial de ${modeloEditavel.codigo} gerado e baixado!`);
+              }}
               className="px-4 py-2 brand-gradient hover:opacity-95 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-2xs cursor-pointer"
             >
-              <Download size={13} /> Baixar Arquivo (.doc)
+              <Download size={13} /> Baixar PDF (.pdf)
             </button>
           </div>
         </div>
@@ -1776,6 +1943,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                       <th className="py-2 px-2 text-center">Periodicidade</th>
                       <th className="py-2 px-2 text-center">Emissão</th>
                       <th className="py-2 px-2 text-center">Vencimento</th>
+                      <th className="py-2 px-3">Arquivo Anexo</th>
                       <th className="py-2 px-2 text-center">Status</th>
                     </tr>
                   </thead>
@@ -1787,6 +1955,19 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                         <td className="py-2 px-2 text-center font-semibold">{d.periodicidade}</td>
                         <td className="py-2 px-2 text-center text-slate-600">{d.dataEmissao}</td>
                         <td className="py-2 px-2 text-center font-black text-slate-800">{d.dataValidade}</td>
+                        <td className="py-2 px-3">
+                          {d.arquivoUrl ? (
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadArquivo(d.arquivoNome, d.titulo, d.arquivoUrl)}
+                              className="text-blue-700 hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+                            >
+                              <Download size={12} /> {d.arquivoNome || 'Baixar Anexo'}
+                            </button>
+                          ) : (
+                            <span className="text-slate-400 italic">{d.arquivoNome || 'Não anexado'}</span>
+                          )}
+                        </td>
                         <td className="py-2 px-2 text-center">
                           <span className="badge-legal bg-emerald-100 text-emerald-800">Vigente</span>
                         </td>
@@ -1865,14 +2046,93 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
               </div>
             </div>
 
+            {/* Espelho 4: Extintores de Incêndio & Manifestos MTR */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                <strong className="text-slate-900 block">4. Extintores de Incêndio ({extintores.length})</strong>
+                {extintores.length === 0 ? (
+                  <p className="text-slate-500 italic">Nenhum extintor cadastrado.</p>
+                ) : (
+                  extintores.map((ext) => (
+                    <div key={ext.id} className="bg-white p-2 rounded border border-slate-200 flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-bold text-slate-800">{ext.codigo}</span> • Recarga: {ext.cargaValidade} • Hidrostático: {ext.hidrostaticoValidade}
+                      </div>
+                      {ext.arquivoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadArquivo(ext.arquivoNome, `Extintor_${ext.codigo}`, ext.arquivoUrl)}
+                          className="text-blue-700 hover:underline font-semibold shrink-0 cursor-pointer"
+                        >
+                          Anexo
+                        </button>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                <strong className="text-slate-900 block">5. Manifestos MTR / CDF ({manifestosMTR.length})</strong>
+                {manifestosMTR.length === 0 ? (
+                  <p className="text-slate-500 italic">Nenhum MTR cadastrado.</p>
+                ) : (
+                  manifestosMTR.map((mtr) => (
+                    <div key={mtr.id} className="bg-white p-2 rounded border border-slate-200 flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-bold text-slate-800">MTR {mtr.numeroMTR || mtr.id}</span> • {mtr.dataColeta || '-'} • {mtr.tipoResiduo || '-'}
+                      </div>
+                      {mtr.arquivoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadArquivo(mtr.arquivoNome, `MTR_${mtr.numeroMTR || mtr.id}`, mtr.arquivoUrl)}
+                          className="text-blue-700 hover:underline font-semibold shrink-0 cursor-pointer"
+                        >
+                          Anexo
+                        </button>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
             {/* Rodapé do Dossiê */}
-            <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+            <div className="pt-3 border-t border-slate-100 flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="px-5 py-2 brand-gradient text-white font-bold rounded-xl text-xs shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs flex items-center gap-1.5 cursor-pointer"
               >
-                <Printer size={14} /> Imprimir / Exportar Dossiê Sanitário PDF
+                <Printer size={14} /> Imprimir Visualização
+              </button>
+              <button
+                type="button"
+                disabled={gerandoPdfEspelho}
+                onClick={async () => {
+                  setGerandoPdfEspelho(true);
+                  try {
+                    const res = await gerarEspelhoAuditoriaPdf({
+                      restaurantName: activeRestaurant?.name || 'Unidade Operacional',
+                      restaurantCnpj: activeRestaurant?.cnpj || '',
+                      documentos,
+                      manipuladores,
+                      extintores,
+                      manifestosMTR,
+                    });
+                    toast.success(
+                      `PDF do Espelho de Auditoria gerado (${res.totalPaginas} página(s), ${res.anexosEmbutidos} anexo(s) incorporado(s))!`
+                    );
+                  } catch (err) {
+                    toast.error(`Erro ao gerar PDF do Espelho: ${err.message}`);
+                  } finally {
+                    setGerandoPdfEspelho(false);
+                  }
+                }}
+                className="px-5 py-2 brand-gradient text-white font-bold rounded-xl text-xs shadow-2xs flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                <Download size={14} />
+                {gerandoPdfEspelho ? 'Gerando PDF com Anexos...' : 'Gerar e Baixar PDF Completo (com Anexos)'}
               </button>
             </div>
           </div>
@@ -2029,25 +2289,36 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
             </div>
 
             <form onSubmit={handleSalvarExtintor} className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Data de Emissão / Recarga *</label>
-                  <input 
-                    type="date" 
-                    required
-                    value={novoExtintor.dataEmissao}
-                    onChange={(e) => setNovoExtintor({...novoExtintor, dataEmissao: e.target.value})}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Data da Recarga / Emissão *</label>
+                <input 
+                  type="date" 
+                  required
+                  value={novoExtintor.dataEmissao}
+                  onChange={(e) => setNovoExtintor({...novoExtintor, dataEmissao: e.target.value})}
+                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
+                />
+              </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Data de Validade *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Validade da Recarga Anual (1 ano) *</label>
                   <input 
                     type="date" 
                     required
                     value={novoExtintor.cargaValidade}
                     onChange={(e) => setNovoExtintor({...novoExtintor, cargaValidade: e.target.value})}
+                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Validade do Teste Hidrostático (5 anos) *</label>
+                  <input 
+                    type="date" 
+                    required
+                    value={novoExtintor.hidrostaticoValidade}
+                    onChange={(e) => setNovoExtintor({...novoExtintor, hidrostaticoValidade: e.target.value})}
                     className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none font-bold"
                   />
                 </div>
@@ -2599,40 +2870,9 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                   <p className="text-[11px] text-slate-500 italic">Nenhum registro passado arquivado ainda.</p>
                 )}
 
-                {/* Sub-formulário para Adicionar Registro Passado */}
-                <div className="pt-2 border-t border-slate-200 space-y-2">
-                  <span className="text-[11px] font-bold text-slate-700 block">+ Adicionar Registro Anterior ao Histórico:</span>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <input 
-                      type="text" 
-                      placeholder="Ciclo / Ano (Ex: 2025)"
-                      value={novoRegistroPassado.ciclo}
-                      onChange={(e) => setNovoRegistroPassado({...novoRegistroPassado, ciclo: e.target.value})}
-                      className="px-2 py-1 text-xs border border-slate-300 rounded bg-white"
-                    />
-                    <input 
-                      type="date" 
-                      placeholder="Data Emissão"
-                      value={novoRegistroPassado.dataEmissao}
-                      onChange={(e) => setNovoRegistroPassado({...novoRegistroPassado, dataEmissao: e.target.value})}
-                      className="px-2 py-1 text-xs border border-slate-300 rounded bg-white"
-                    />
-                    <input 
-                      type="date" 
-                      placeholder="Data Validade"
-                      value={novoRegistroPassado.dataValidade}
-                      onChange={(e) => setNovoRegistroPassado({...novoRegistroPassado, dataValidade: e.target.value})}
-                      className="px-2 py-1 text-xs border border-slate-300 rounded bg-white"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAdicionarRegistroPassado}
-                      className="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs rounded cursor-pointer transition-colors"
-                    >
-                      + Anexar Ciclo
-                    </button>
-                  </div>
-                </div>
+                <p className="text-[11px] text-slate-500 pt-2 border-t border-slate-200">
+                  O histórico de ciclos é preenchido automaticamente sempre que o documento vigente for substituído por uma nova versão.
+                </p>
               </div>
 
               {/* Rodapé com Salvar e Excluir */}
