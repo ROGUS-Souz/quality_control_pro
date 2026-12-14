@@ -449,6 +449,8 @@ export default function EquipamentosQuentesPage() {
         eq.alimentos.forEach((al) => {
           al.afericoes.forEach((af) => {
             if (al.nome && af.tempAlimento !== '' && !isNaN(parseFloat(af.tempAlimento))) {
+              const medidaObj = LEGENDA_MEDIDAS.find((m) => m.cod === String(af.medidaCorretiva || '').trim());
+              const medidaCompleta = medidaObj ? medidaObj.desc : (af.medidaCorretiva || null);
               rows.push({
                 restaurante_id: restauranteId,
                 data: hoje,
@@ -458,7 +460,7 @@ export default function EquipamentosQuentesPage() {
                 hora_afericao: af.hora || null,
                 temp_alimento: parseFloat(af.tempAlimento),
                 validade_limite: af.validade || null,
-                medida_corretiva: af.medidaCorretiva || null,
+                medida_corretiva: medidaCompleta,
                 foto_url: af.foto || null,
                 responsavel: af.responsavel || user?.name || 'Operador'
               });

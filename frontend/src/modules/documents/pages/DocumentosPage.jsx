@@ -43,6 +43,7 @@ import {
   baixarModeloEditavelDoc,
   baixarModeloEditavelPdf,
 } from '../../../utils/documentPdfExport';
+import { CONTEUDO_MBPF_COMPLETO } from '../data/mbpfCompleto';
 import { useToast } from '../../../context/ToastContext';
 // Função Universal de Download de Documentos (baixa o arquivo real se anexado ou gera comprovante)
 async function handleDownloadArquivo(nomeArquivo, titulo = 'Documento Sanitário', arquivoUrl = null) {
@@ -134,7 +135,7 @@ export default function DocumentosPage() {
 
   const [novoExtintor, setNovoExtintor] = useState({
     codigo: '',
-    tipo: 'Pó Químico Seco (PQS 4kg)',
+    tipo: 'Pó Químico Seco (PQS ABC 4kg)',
     local: '',
     dataEmissao: '',
     cargaValidade: '',
@@ -143,6 +144,7 @@ export default function DocumentosPage() {
     arquivoUrl: ''
   });
   const [mostrarModalExtintor, setMostrarModalExtintor] = useState(false);
+  const [extintorEditandoId, setExtintorEditandoId] = useState(null);
 
   // =========================================================================
   // 3. GESTÃO INDIVIDUAL DE ASO DOS MANIPULADORES (Até 100, 250+ com até 3 ASOs cada)
@@ -257,46 +259,11 @@ export default function DocumentosPage() {
     {
       id: 'mbpf',
       codigo: 'MBPF-01',
-      titulo: 'Manual de Boas Práticas de Fabricação (MBPF) - Modelo Base Oficial',
-      baseLegal: 'RDC ANVISA 216/2004 e Portaria S/IVISA-RIO 002/2020',
-      descricao: 'Estrutura completa do Manual de Boas Práticas da Unidade de Alimentação: instalações, higiene predial, fluxo de manipuladores, controle integrado de pragas, água, matérias-primas e critérios de recolhimento.',
-      secoes: ['1. Dados Cadastrais e Responsabilidade Técnica', '2. Instalações Físicas, Pisos, Paredes e Exaustão', '3. Higiene e Conduta dos Manipuladores', '4. Higienização de Utensílios e Equipamentos', '5. Controle de Matérias-Primas e Critério FEFO', '6. Fluxograma de Preparo e PCCs Térmicos', '7. Gestão de Resíduos e Meio Ambiente'],
-      conteudo: `MANUAL DE BOAS PRÁTICAS DE FABRICAÇÃO (MBPF)
-RESTAURANTE MATRIZ - OPERAÇÃO GASTRONÔMICA
-CONFORME RDC ANVISA Nº 216/2004 E PORTARIA S/IVISA-RIO Nº 002/2020
-
-1. OBJETIVO GERAL E CAMPO DE APLICAÇÃO
-Estabelecer os requisitos higiênico-sanitários aplicáveis aos processos de recebimento, armazenamento, pré-preparo, cocção, resfriamento, exposição e distribuição de alimentos preparados, garantindo a inocuidade alimentar e proteção à saúde do consumidor.
-
-2. IDENTIFICAÇÃO DA UNIDADE E RESPONSABILIDADE TÉCNICA
-- Razão Social / Nome Fantasia: Restaurante e Culinária Ltda
-- Licença Sanitária: SISVISA / IVISA-Rio Ativa
-- Responsável Técnico: Nutricionista RT (CRN-4 Ativo)
-
-3. INSTALAÇÕES FÍSICAS, EDIFICAÇÃO E SANEAMENTO
-- Fluxo Operacional: Unidirecional, impedindo cruzamento entre insumos brutos, produtos higienizados e resíduos.
-- Revestimentos: Pisos laváveis, antiderrapantes, impermeáveis e ralos sifonados com fechamento escamoteável.
-- Exaustão: Dutos com filtros metálicos desengordurados trimestralmente por empresa com ART.
-- Água: Abastecimento contínuo de rede pública, reservatório higienizado semestralmente com laudo potabilidade.
-
-4. MANIPULADORES DE ALIMENTOS
-- Atestado de Saúde Ocupacional (ASO): 100% da equipe com ASO apto e exames coprológicos (EPF e coprocultura) anuais.
-- Higiene Pessoal: Uniformes brutos ou claros exclusivos, lavados diariamente, uso de rede protetora capilar, unhas curtas e sem adornos.
-- Lavagem de Mãos: Pia exclusiva de higienização de mãos provida de sabonete antisséptico, papel toalha não reciclado e lixeira a pedal.
-
-5. CONTROLE DE MATÉRIAS-PRIMAS E ESTOQUE
-- Critério FEFO (Primeiro que Vence, Primeiro que Sai): Todo insumo fracionado ou pré-preparado recebe etiqueta oficial com data, hora, responsável e validade.
-- Inspeção de Recebimento: Verificação de temperatura, integridade das embalagens e lote registrado em nota fiscal.
-
-6. CONTROLE DE TEMPERATURAS E PONTOS CRÍTICOS DE CONTROLE (PCC)
-- PCC 1 (Cocção): Atingimento de centro geométrico a no mínimo +70°C por 2 minutos (ou +65°C por 15 min).
-- PCC 2 (Resfriamento Rápido): Redução de +60°C para +10°C em até 2 horas, e de +10°C para até +4°C em mais 4 horas.
-- PCC 3 (Exposição de Alimentos / Buffet): Alimentos quentes mantidos a 60°C ou superior por até 6 horas (ou reposição máxima de 1 hora). Alimentos frios a até 10°C (ou reposição máxima de 2 horas).
-- Exposição a Frio: Máximo de +10°C por até 4 horas (ou até +8°C por 6 horas).
-
-7. GESTÃO DE RESÍDUOS
-- Recolhimento contínuo de resíduos em lixeiras acionadas a pedal com sacos plásticos resistentes.
-- Óleo vegetal saturado armazenado em bombonas vedadas e coletado por transportador homologado com MTR e CDF emitidos via SINIR.`
+      titulo: 'Manual de Boas Práticas de Fabricação (MBPF) - Modelo Completo (10 Capítulos)',
+      baseLegal: 'RDC ANVISA 216/2004 • Portaria S/IVISA-RIO 002/2020 • RDC 622/2022 • Portaria GM/MS 888/2021',
+      descricao: 'Manual técnico completo em 10 capítulos detalhados: identificação e base legal, edificação e exaustão, higienização, controle de pragas (RDC 622/22), água potável, resíduos/MTR, manipuladores/ASOs, recebimento/FEFO, PCCs térmicos e exposição RJ, e rastreabilidade/recall.',
+      secoes: ['1. Identificação & Base Legal', '2. Edificação & Exaustão', '3. Higienização & Saneantes', '4. Pragas (RDC 622/22)', '5. Água Potável (GM/MS 888)', '6. Resíduos, Óleo & MTR', '7. Manipuladores & ASO', '8. Recebimento & FEFO', '9. Preparo, PCCs & Buffet RJ', '10. Registros & Recall'],
+      conteudo: CONTEUDO_MBPF_COMPLETO
     },
     {
       id: 'pop01',
@@ -613,10 +580,40 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
     setFeedback({ type: 'info', text: 'Manifesto MTR cadastrado com sucesso!' });
   };
 
+  const abrirModalNovoExtintor = () => {
+    setExtintorEditandoId(null);
+    setNovoExtintor({
+      codigo: '',
+      tipo: 'Pó Químico Seco (PQS ABC 4kg)',
+      local: '',
+      dataEmissao: '',
+      cargaValidade: '',
+      hidrostaticoValidade: '',
+      arquivoNome: '',
+      arquivoUrl: ''
+    });
+    setMostrarModalExtintor(true);
+  };
+
+  const abrirModalEditarExtintor = (ext) => {
+    setExtintorEditandoId(ext.id);
+    setNovoExtintor({
+      codigo: ext.codigo || '',
+      tipo: ext.tipo || 'Pó Químico Seco (PQS ABC 4kg)',
+      local: ext.local || '',
+      dataEmissao: ext.dataEmissao || '',
+      cargaValidade: ext.cargaValidade || '',
+      hidrostaticoValidade: ext.hidrostaticoValidade || '',
+      arquivoNome: ext.arquivoNome || '',
+      arquivoUrl: ext.arquivoUrl || ''
+    });
+    setMostrarModalExtintor(true);
+  };
+
   const handleSalvarExtintor = (e) => {
     e.preventDefault();
     const ext = {
-      id: Date.now(),
+      id: extintorEditandoId || Date.now(),
       codigo: novoExtintor.codigo || `EXT-${extintores.length + 1}`,
       tipo: novoExtintor.tipo,
       local: novoExtintor.local || 'Unidade',
@@ -627,11 +624,18 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
       arquivoUrl: novoExtintor.arquivoUrl || '',
       status: 'valido'
     };
-    setExtintores([...extintores, ext]);
+    if (extintorEditandoId) {
+      setExtintores((prev) => prev.map((item) => (item.id === extintorEditandoId ? ext : item)));
+      setFeedback({ type: 'info', text: `Extintor ${ext.codigo} atualizado com sucesso!` });
+    } else {
+      setExtintores((prev) => [...prev, ext]);
+      setFeedback({ type: 'info', text: 'Extintor cadastrado com sucesso!' });
+    }
     setMostrarModalExtintor(false);
+    setExtintorEditandoId(null);
     setNovoExtintor({
       codigo: '',
-      tipo: 'Pó Químico Seco (PQS 4kg)',
+      tipo: 'Pó Químico Seco (PQS ABC 4kg)',
       local: '',
       dataEmissao: '',
       cargaValidade: '',
@@ -639,7 +643,6 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
       arquivoNome: '',
       arquivoUrl: ''
     });
-    setFeedback({ type: 'info', text: 'Extintor cadastrado com sucesso!' });
   };
 
   // =========================================================================
@@ -877,7 +880,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
             <Truck size={14} className="text-emerald-600" /> + Emitir MTR
           </button>
           <button 
-            onClick={() => setMostrarModalExtintor(true)}
+            onClick={abrirModalNovoExtintor}
             className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-all flex items-center gap-1.5 cursor-pointer border border-slate-200"
           >
             <Flame size={14} className="text-rose-600" /> + Extintor
@@ -1128,7 +1131,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
             </div>
           </div>
           <button 
-            onClick={() => setMostrarModalExtintor(true)}
+            onClick={abrirModalNovoExtintor}
             className="text-xs font-bold text-[#b86e00] hover:underline flex items-center gap-1 cursor-pointer"
           >
             <Plus size={13} /> Novo Extintor
@@ -1145,6 +1148,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                 <th className="py-2.5 px-3 text-center">Validade da Recarga (Anual)</th>
                 <th className="py-2.5 px-3 text-center">Teste Hidrostático (5 anos)</th>
                 <th className="py-2.5 px-2 text-center">Status</th>
+                <th className="py-2.5 px-3 text-right">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -1157,6 +1161,28 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                   <td className="py-2.5 px-3 text-center font-medium text-slate-600">{ext.hidrostaticoValidade}</td>
                   <td className="py-2.5 px-2 text-center">
                     <span className="badge-legal bg-emerald-100 text-emerald-800">Em dia</span>
+                  </td>
+                  <td className="py-2.5 px-3 text-right">
+                    <div className="flex items-center justify-end gap-1.5">
+                      {ext.arquivoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadArquivo(ext.arquivoNome, `Extintor_${ext.codigo}`, ext.arquivoUrl)}
+                          className="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold cursor-pointer"
+                        >
+                          Anexo
+                        </button>
+                      )}
+                      {!isManipulador && (
+                        <button
+                          type="button"
+                          onClick={() => abrirModalEditarExtintor(ext)}
+                          className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-bold cursor-pointer flex items-center gap-1"
+                        >
+                          <Edit3 size={11} /> Editar
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -2358,11 +2384,16 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <span className="text-[10px] font-bold text-rose-700 uppercase tracking-wider">Segurança Contra Incêndio</span>
-                <h3 className="text-base font-extrabold text-slate-900">Cadastrar Novo Extintor</h3>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  {extintorEditandoId ? 'Editar Extintor de Incêndio' : 'Cadastrar Novo Extintor'}
+                </h3>
               </div>
               <button 
                 type="button" 
-                onClick={() => setMostrarModalExtintor(false)}
+                onClick={() => {
+                  setMostrarModalExtintor(false);
+                  setExtintorEditandoId(null);
+                }}
                 className="text-slate-400 hover:text-slate-700 font-bold cursor-pointer"
               >
                 ✕
@@ -2370,6 +2401,49 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
             </div>
 
             <form onSubmit={handleSalvarExtintor} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Tipo do Extintor *</label>
+                <select
+                  required
+                  value={novoExtintor.tipo}
+                  onChange={(e) => setNovoExtintor({ ...novoExtintor, tipo: e.target.value })}
+                  className="w-full px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white outline-none focus:border-rose-500"
+                >
+                  <option value="Pó Químico Seco (PQS ABC 4kg)">Pó Químico Seco (PQS ABC 4kg)</option>
+                  <option value="Pó Químico Seco (PQS ABC 6kg)">Pó Químico Seco (PQS ABC 6kg)</option>
+                  <option value="Pó Químico Seco (PQS BC 4kg)">Pó Químico Seco (PQS BC 4kg)</option>
+                  <option value="Classe K (Gorduras e Óleos de Cozinha - 6L)">Classe K (Gorduras e Óleos de Cozinha - 6L)</option>
+                  <option value="Gás Carbônico (CO2 4kg)">Gás Carbônico (CO2 4kg)</option>
+                  <option value="Gás Carbônico (CO2 6kg)">Gás Carbônico (CO2 6kg)</option>
+                  <option value="Água Pressurizada (AP 10L)">Água Pressurizada (AP 10L)</option>
+                  <option value="Espuma Mecânica (9L)">Espuma Mecânica (9L)</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Código / Tag *</label>
+                  <input 
+                    type="text" 
+                    required
+                    placeholder="Ex: EXT-01"
+                    value={novoExtintor.codigo}
+                    onChange={(e) => setNovoExtintor({ ...novoExtintor, codigo: e.target.value })}
+                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Localização na Unidade *</label>
+                  <input 
+                    type="text" 
+                    required
+                    placeholder="Ex: Cozinha Quente / Salão"
+                    value={novoExtintor.local}
+                    onChange={(e) => setNovoExtintor({ ...novoExtintor, local: e.target.value })}
+                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
+                  />
+                </div>
+              </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Data da Recarga / Emissão *</label>
                 <input 
@@ -2416,17 +2490,6 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                     className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none font-bold"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Identificação / Local (Opcional)</label>
-                <input 
-                  type="text" 
-                  placeholder="Ex: EXT-05 • Corredor Cozinha"
-                  value={novoExtintor.codigo}
-                  onChange={(e) => setNovoExtintor({...novoExtintor, codigo: e.target.value, local: e.target.value})}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
-                />
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 border border-dashed border-slate-300 space-y-1.5">

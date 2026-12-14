@@ -1,16 +1,16 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 
-// Remove caracteres fora do WinAnsi (Latin-1) para evitar erro no StandardFonts do pdf-lib
+// Normaliza apenas caracteres fora do WinAnsi (Latin-1), preservando acentos PT-BR, °, º, ª, ± e §
 function toWinAnsi(text) {
   if (text === null || text === undefined) return '';
   return String(text)
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
     .replace(/[\u2013\u2014]/g, '-')
-    .replace(/\u2022/g, '*')
+    .replace(/\u2022/g, '\u00B7')
     .replace(/\u2264/g, '<=')
     .replace(/\u2265/g, '>=')
-    .replace(/\u00B0/g, 'o')
+    .replace(/\u2192/g, '->')
     .replace(/[^\x20-\x7E\xA0-\xFF]/g, ' ');
 }
 
@@ -141,7 +141,7 @@ export async function gerarEspelhoAuditoriaPdf({
     height: 54,
     color: rgb(0.08, 0.11, 0.17),
   });
-  page.drawText('QUALITYCONTROL PRO - ESPELHO DE AUDITORIA SANITARIA', {
+  page.drawText(toWinAnsi('QUALITYCONTROL PRO - ESPELHO DE AUDITORIA SANITÁRIA'), {
     x: MARGIN + 12,
     y: y - 16,
     size: 12,
@@ -165,14 +165,14 @@ export async function gerarEspelhoAuditoriaPdf({
   const anexosParaEmbutir = [];
 
   // 1. Licenças, Laudos e Alvarás Vigentes
-  drawSectionHeader(`1. LICENCAS, LAUDOS E ALVARAS VIGENTES (${documentos.length})`);
+  drawSectionHeader(`1. LICENÇAS, LAUDOS E ALVARÁS VIGENTES (${documentos.length})`);
   if (documentos.length === 0) {
     drawTextLine('Nenhum documento vigente cadastrado.', 9, false, rgb(0.45, 0.5, 0.56));
   } else {
     for (const d of documentos) {
-      drawTextLine(`* ${d.titulo} (${d.orgao || '-'})`, 9.5, true);
+      drawTextLine(`• ${d.titulo} (${d.orgao || '-'})`, 9.5, true);
       drawTextLine(
-        `Periodicidade: ${d.periodicidade || '-'} | Emissao: ${d.dataEmissao || '-'} | Validade: ${d.dataValidade || '-'} | Anexo: ${d.arquivoNome || 'Nao anexado'}`,
+        `Periodicidade: ${d.periodicidade || '-'} | Emissão: ${d.dataEmissao || '-'} | Validade: ${d.dataValidade || '-'} | Anexo: ${d.arquivoNome || 'Não anexado'}`,
         8.5,
         false,
         rgb(0.3, 0.35, 0.42),
@@ -187,15 +187,15 @@ export async function gerarEspelhoAuditoriaPdf({
 
   // 2. Histórico Passado
   const comHistorico = documentos.filter((d) => (d.registrosPassados || []).length > 0);
-  drawSectionHeader(`2. HISTORICO DE CICLOS ANTERIORES (${comHistorico.length} documento(s))`);
+  drawSectionHeader(`2. HISTÓRICO DE CICLOS ANTERIORES (${comHistorico.length} documento(s))`);
   if (comHistorico.length === 0) {
     drawTextLine('Nenhum ciclo anterior arquivado.', 9, false, rgb(0.45, 0.5, 0.56));
   } else {
     for (const d of comHistorico) {
-      drawTextLine(`* ${d.titulo}`, 9.5, true);
+      drawTextLine(`• ${d.titulo}`, 9.5, true);
       for (const p of d.registrosPassados) {
         drawTextLine(
-          `- ${p.ciclo || p.ano || 'Ciclo anterior'}: ${p.dataEmissao || '-'} ate ${p.dataValidade || '-'} (${p.arquivoNome || 'sem anexo'})`,
+          `- ${p.ciclo || p.ano || 'Ciclo anterior'}: ${p.dataEmissao || '-'} até ${p.dataValidade || '-'} (${p.arquivoNome || 'sem anexo'})`,
           8.5,
           false,
           rgb(0.3, 0.35, 0.42),
@@ -203,7 +203,7 @@ export async function gerarEspelhoAuditoriaPdf({
         );
         if (p.arquivoUrl) {
           anexosParaEmbutir.push({
-            titulo: `Historico (${p.ciclo || 'Ciclo'}): ${d.titulo}`,
+            titulo: `Histórico (${p.ciclo || 'Ciclo'}): ${d.titulo}`,
             arquivoNome: p.arquivoNome,
             url: p.arquivoUrl,
           });
@@ -220,10 +220,10 @@ export async function gerarEspelhoAuditoriaPdf({
     for (const m of manipuladores) {
       const asos = m.asos || [];
       const asoVig = asos.find((a) => a.vigente) || asos[0];
-      drawTextLine(`* ${m.nome} - ${m.cargo || ''} (${m.setor || ''})`, 9.5, true);
+      drawTextLine(`• ${m.nome} - ${m.cargo || ''} (${m.setor || ''})`, 9.5, true);
       drawTextLine(
         asoVig
-          ? `ASO Vigente: Emissao ${asoVig.dataEmissao || '-'} | Validade ${asoVig.dataValidade || '-'} | Anexo: ${asoVig.arquivoNome || 'Nao anexado'}`
+          ? `ASO Vigente: Emissão ${asoVig.dataEmissao || '-'} | Validade ${asoVig.dataValidade || '-'} | Anexo: ${asoVig.arquivoNome || 'Não anexado'}`
           : 'ASO Vigente: Pendente',
         8.5,
         false,
@@ -243,14 +243,14 @@ export async function gerarEspelhoAuditoriaPdf({
   }
 
   // 4. Extintores de Incêndio
-  drawSectionHeader(`4. EXTINTORES DE INCENDIO (${extintores.length})`);
+  drawSectionHeader(`4. EXTINTORES DE INCÊNDIO (${extintores.length})`);
   if (extintores.length === 0) {
     drawTextLine('Nenhum extintor cadastrado.', 9, false, rgb(0.45, 0.5, 0.56));
   } else {
     for (const ext of extintores) {
-      drawTextLine(`* ${ext.codigo || 'EXT'} - ${ext.tipo || ''} (${ext.local || 'Unidade'})`, 9.5, true);
+      drawTextLine(`• ${ext.codigo || 'EXT'} - ${ext.tipo || ''} (${ext.local || 'Unidade'})`, 9.5, true);
       drawTextLine(
-        `Emissao/Recarga: ${ext.dataEmissao || '-'} | Validade Recarga Anual: ${ext.cargaValidade || '-'} | Teste Hidrostatico (5 anos): ${ext.hidrostaticoValidade || '-'}`,
+        `Emissão/Recarga: ${ext.dataEmissao || '-'} | Validade Recarga Anual: ${ext.cargaValidade || '-'} | Teste Hidrostático (5 anos): ${ext.hidrostaticoValidade || '-'}`,
         8.5,
         false,
         rgb(0.3, 0.35, 0.42),
@@ -263,13 +263,13 @@ export async function gerarEspelhoAuditoriaPdf({
   }
 
   // 5. Manifestos MTR / CDF
-  drawSectionHeader(`5. MANIFESTOS DE TRANSPORTE DE RESIDUOS - MTR/CDF (${manifestosMTR.length})`);
+  drawSectionHeader(`5. MANIFESTOS DE TRANSPORTE DE RESÍDUOS - MTR/CDF (${manifestosMTR.length})`);
   if (manifestosMTR.length === 0) {
     drawTextLine('Nenhum MTR registrado.', 9, false, rgb(0.45, 0.5, 0.56));
   } else {
     for (const mtr of manifestosMTR) {
       drawTextLine(
-        `* MTR ${mtr.numeroMTR || mtr.id || '-'} | Data: ${mtr.dataColeta || '-'} | Residuo: ${mtr.tipoResiduo || '-'} | Destino: ${mtr.destinador || '-'}`,
+        `• MTR ${mtr.numeroMTR || mtr.id || '-'} | Data: ${mtr.dataColeta || '-'} | Resíduo: ${mtr.tipoResiduo || '-'} | Destino: ${mtr.destinador || '-'}`,
         8.5,
         false
       );
@@ -298,14 +298,27 @@ export async function gerarEspelhoAuditoriaPdf({
         const copiedPages = await pdfDoc.copyPages(srcDoc, srcDoc.getPageIndices());
         copiedPages.forEach((p, idx) => {
           if (idx === 0) {
-            const { height } = p.getSize();
-            p.drawText(toWinAnsi(`ANEXO: ${anexo.titulo} (${anexo.arquivoNome || 'documento.pdf'})`), {
-              x: 24,
-              y: height - 16,
-              size: 7.5,
-              font: fontBold,
-              color: rgb(0.55, 0.32, 0.02),
+            const { width, height } = p.getSize();
+            const boxH = 26;
+            p.drawRectangle({
+              x: 16,
+              y: height - boxH - 8,
+              width: width - 32,
+              height: boxH,
+              color: rgb(1, 0.98, 0.92),
+              borderColor: rgb(0.85, 0.58, 0.14),
+              borderWidth: 1,
             });
+            p.drawText(
+              toWinAnsi(`ANEXO DOCUMENTAL: ${anexo.titulo} — ${anexo.arquivoNome || 'documento.pdf'}`).slice(0, 95),
+              {
+                x: 24,
+                y: height - boxH + 1,
+                size: 8.5,
+                font: fontBold,
+                color: rgb(0.55, 0.3, 0.02),
+              }
+            );
           }
           pdfDoc.addPage(p);
         });
@@ -323,21 +336,34 @@ export async function gerarEspelhoAuditoriaPdf({
 
         if (embeddedImg) {
           const imgPage = pdfDoc.addPage([PAGE_W, PAGE_H]);
-          imgPage.drawText(toWinAnsi(`ANEXO: ${anexo.titulo} (${anexo.arquivoNome || 'imagem'})`), {
+          const boxH = 30;
+          imgPage.drawRectangle({
             x: MARGIN,
-            y: PAGE_H - 42,
-            size: 10,
-            font: fontBold,
-            color: rgb(0.1, 0.14, 0.2),
+            y: PAGE_H - MARGIN - boxH,
+            width: CONTENT_W,
+            height: boxH,
+            color: rgb(1, 0.98, 0.92),
+            borderColor: rgb(0.85, 0.58, 0.14),
+            borderWidth: 1,
           });
+          imgPage.drawText(
+            toWinAnsi(`ANEXO DOCUMENTAL: ${anexo.titulo} (${anexo.arquivoNome || 'imagem'})`).slice(0, 88),
+            {
+              x: MARGIN + 10,
+              y: PAGE_H - MARGIN - 19,
+              size: 9,
+              font: fontBold,
+              color: rgb(0.55, 0.3, 0.02),
+            }
+          );
           const maxW = CONTENT_W;
-          const maxH = PAGE_H - 100;
+          const maxH = PAGE_H - MARGIN * 2 - boxH - 18;
           const scale = Math.min(maxW / embeddedImg.width, maxH / embeddedImg.height, 1);
           const w = embeddedImg.width * scale;
           const h = embeddedImg.height * scale;
           imgPage.drawImage(embeddedImg, {
             x: MARGIN + (maxW - w) / 2,
-            y: PAGE_H - 60 - h,
+            y: PAGE_H - MARGIN - boxH - 14 - h,
             width: w,
             height: h,
           });
@@ -540,7 +566,7 @@ export async function baixarModeloEditavelPdf({
     font: fontRegular,
     color: rgb(0.2, 0.25, 0.32),
   });
-  page.drawText(toWinAnsi(`RT: ${responsavelTecnico}${crn ? ` (CRN: ${crn})` : ''} | Revisao: ${dataRevisao}`), {
+  page.drawText(toWinAnsi(`RT: ${responsavelTecnico}${crn ? ` (CRN: ${crn})` : ''} | Revisão: ${dataRevisao}`), {
     x: MARGIN + 10,
     y: y - 57,
     size: 8.5,
@@ -569,25 +595,39 @@ export async function baixarModeloEditavelPdf({
     if (isHeading) y -= 2;
   }
 
-  // Bloco de Assinatura
-  ensureSpace(56);
-  y -= 20;
-  page.drawLine({ start: { x: MARGIN, y }, end: { x: MARGIN + 220, y }, thickness: 0.8, color: rgb(0.4, 0.45, 0.52) });
-  page.drawLine({ start: { x: PAGE_W - MARGIN - 220, y }, end: { x: PAGE_W - MARGIN, y }, thickness: 0.8, color: rgb(0.4, 0.45, 0.52) });
-  y -= 12;
+  // Bloco de Assinatura com folga garantida acima do rodapé (nunca sobrepõe y <= 46)
+  ensureSpace(95);
+  y -= 36;
+  const sigY = Math.max(y, 82);
+  page.drawLine({ start: { x: MARGIN, y: sigY }, end: { x: MARGIN + 220, y: sigY }, thickness: 0.8, color: rgb(0.4, 0.45, 0.52) });
+  page.drawLine({ start: { x: PAGE_W - MARGIN - 220, y: sigY }, end: { x: PAGE_W - MARGIN, y: sigY }, thickness: 0.8, color: rgb(0.4, 0.45, 0.52) });
   page.drawText(toWinAnsi(`${responsavelTecnico}${crn ? ` (CRN ${crn})` : ''}`), {
     x: MARGIN,
-    y,
+    y: sigY - 13,
     size: 8.5,
     font: fontBold,
     color: rgb(0.2, 0.25, 0.32),
   });
-  page.drawText(toWinAnsi(`Gestor / Representante Legal - ${unidade}`), {
+  page.drawText(toWinAnsi('Responsável Técnico'), {
+    x: MARGIN,
+    y: sigY - 24,
+    size: 7.5,
+    font: fontRegular,
+    color: rgb(0.45, 0.5, 0.56),
+  });
+  page.drawText(toWinAnsi(`Gestor / Representante Legal`), {
     x: PAGE_W - MARGIN - 220,
-    y,
+    y: sigY - 13,
     size: 8.5,
     font: fontBold,
     color: rgb(0.2, 0.25, 0.32),
+  });
+  page.drawText(toWinAnsi(unidade), {
+    x: PAGE_W - MARGIN - 220,
+    y: sigY - 24,
+    size: 7.5,
+    font: fontRegular,
+    color: rgb(0.45, 0.5, 0.56),
   });
 
   // Rodapé institucional em TODAS as páginas com numeração
@@ -595,21 +635,21 @@ export async function baixarModeloEditavelPdf({
   const totalPages = allPages.length;
   allPages.forEach((p, idx) => {
     p.drawLine({
-      start: { x: MARGIN, y: 32 },
-      end: { x: PAGE_W - MARGIN, y: 32 },
+      start: { x: MARGIN, y: 34 },
+      end: { x: PAGE_W - MARGIN, y: 34 },
       thickness: 0.5,
       color: rgb(0.82, 0.85, 0.9),
     });
     p.drawText(toWinAnsi(`QualityControl Pro | ${codigo} - ${unidade}`), {
       x: MARGIN,
-      y: 20,
+      y: 21,
       size: 8,
       font: fontRegular,
       color: rgb(0.45, 0.5, 0.56),
     });
-    p.drawText(toWinAnsi(`Pagina ${idx + 1} de ${totalPages}`), {
-      x: PAGE_W - MARGIN - 55,
-      y: 20,
+    p.drawText(toWinAnsi(`Página ${idx + 1} de ${totalPages}`), {
+      x: PAGE_W - MARGIN - 60,
+      y: 21,
       size: 8,
       font: fontBold,
       color: rgb(0.45, 0.5, 0.56),

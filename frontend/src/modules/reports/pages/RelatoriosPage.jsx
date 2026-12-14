@@ -15,6 +15,19 @@ import { useToast } from '../../../context/ToastContext';
 import { supabase } from '../../../services/supabase';
 import { getDataLocalYYYYMMDD, isValidUuid } from '../../../utils/security';
 
+const MEDIDAS_BUFFET_MAP = {
+  '1': '1 - Descartar',
+  '2': '2 - Reposição (Validade máx: 1h Quentes / 2h Frios)',
+  '3': '3 - Reaquecer (> 74°C)',
+  '4': '4 - Produto Consumido Totalmente',
+};
+
+const formatarMedidaCorretivaBuffet = (valor) => {
+  if (!valor) return '-';
+  const key = String(valor).trim();
+  return MEDIDAS_BUFFET_MAP[key] || key;
+};
+
 export default function RelatoriosPage() {
   const { user, activeRestaurant } = useAuth();
   const { toast } = useToast();
@@ -112,7 +125,7 @@ export default function RelatoriosPage() {
     const linhasBuf = buffet
       .map(
         (r) =>
-          `<tr><td>${r.data}</td><td>${r.hora_afericao || '-'}</td><td>${r.nome_equipamento || '-'}</td><td>${r.nome_alimento}</td><td>${r.temp_alimento ?? '-'}°C</td><td>${r.medida_corretiva || '-'}</td><td>${r.foto_url ? `<a href="${r.foto_url}" target="_blank"><img src="${r.foto_url}" style="max-width:72px;max-height:54px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;" /></a>` : '-'}</td><td>${r.responsavel || '-'}</td></tr>`
+          `<tr><td>${r.data}</td><td>${r.hora_afericao || '-'}</td><td>${r.nome_equipamento || '-'}</td><td>${r.nome_alimento}</td><td>${r.temp_alimento ?? '-'}°C</td><td>${formatarMedidaCorretivaBuffet(r.medida_corretiva)}</td><td>${r.foto_url ? `<a href="${r.foto_url}" target="_blank"><img src="${r.foto_url}" style="max-width:72px;max-height:54px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;" /></a>` : '-'}</td><td>${r.responsavel || '-'}</td></tr>`
       )
       .join('');
 
@@ -363,6 +376,11 @@ export default function RelatoriosPage() {
                         <div>
                           <strong>{r.nome_alimento}</strong> ({r.nome_equipamento || 'Pista'}) —{' '}
                           <span className="font-mono font-bold text-amber-800">{r.temp_alimento ?? '-'}°C</span>
+                          {r.medida_corretiva && (
+                            <span className="ml-2 text-[11px] font-semibold text-slate-600">
+                              • {formatarMedidaCorretivaBuffet(r.medida_corretiva)}
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="text-[11px] text-slate-500">
