@@ -1737,20 +1737,26 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                 })}
               </div>
 
-              <div className="pt-6 mt-6 border-t border-slate-200 grid grid-cols-2 gap-6 text-center text-[11px] text-slate-600">
-                <div className="border-t border-slate-400 pt-1.5">
-                  <strong>{modeloEditavel.responsavelTecnico}</strong>
-                  <div className="text-[10px]">Responsável Técnico {modeloEditavel.crn ? `• ${modeloEditavel.crn}` : ''}</div>
+              <div className="mt-6 border border-slate-300 rounded-lg overflow-hidden grid grid-cols-1 sm:grid-cols-5 text-[10px] bg-slate-50">
+                <div className="sm:col-span-2 p-2.5 border-b sm:border-b-0 sm:border-r border-slate-300 flex flex-col justify-between">
+                  <span className="font-bold text-slate-500">Elaborado por (RT):</span>
+                  <div className="mt-5 pt-1 border-t border-slate-400 text-center">
+                    <strong className="text-slate-800">{modeloEditavel.responsavelTecnico}</strong>
+                    {modeloEditavel.crn && <span className="text-slate-500"> ({modeloEditavel.crn})</span>}
+                  </div>
                 </div>
-                <div className="border-t border-slate-400 pt-1.5">
-                  <strong>Gestor / Representante Legal</strong>
-                  <div className="text-[10px]">{modeloEditavel.unidade}</div>
+                <div className="sm:col-span-2 p-2.5 border-b sm:border-b-0 sm:border-r border-slate-300 flex flex-col justify-between">
+                  <span className="font-bold text-slate-500">Aprovado por (Gestor):</span>
+                  <div className="mt-5 pt-1 border-t border-slate-400 text-center">
+                    <strong className="text-slate-800">Gestor / Representante Legal</strong>
+                    <div className="text-[9px] text-slate-500">{modeloEditavel.unidade}</div>
+                  </div>
                 </div>
-              </div>
-
-              <div className="pt-3 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-400">
-                <span>QualityControl Pro • Documento Oficial Sanitário</span>
-                <span>{modeloEditavel.codigo} • Rev. {modeloEditavel.dataRevisao}</span>
+                <div className="p-2.5 bg-amber-50 flex flex-col items-center justify-center text-center">
+                  <strong className="text-amber-900 text-xs">{modeloEditavel.codigo}</strong>
+                  <span className="text-slate-500">Rev. {modeloEditavel.dataRevisao}</span>
+                  <span className="font-bold text-slate-700 mt-0.5">Pág. 1 de 1</span>
+                </div>
               </div>
             </div>
           </div>

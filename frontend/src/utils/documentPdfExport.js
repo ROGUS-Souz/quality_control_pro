@@ -424,20 +424,19 @@ export function baixarModeloEditavelDoc({
 <style>
   @page {
     size: A4;
-    margin: 2.2cm 1.8cm 2.2cm 1.8cm;
+    margin: 2cm 1.8cm 2.8cm 1.8cm;
     @top-left { content: "${esc(codigo)} — ${esc(unidade)}"; font-family: Calibri, Arial, sans-serif; font-size: 8.5pt; color: #64748b; }
     @top-right { content: "Rev. ${esc(dataRevisao)}"; font-family: Calibri, Arial, sans-serif; font-size: 8.5pt; color: #64748b; }
-    @bottom-left { content: "QualityControl Pro • Documento Oficial Sanitário"; font-family: Calibri, Arial, sans-serif; font-size: 8.5pt; color: #64748b; }
-    @bottom-right { content: "Página " counter(page) " de " counter(pages); font-family: Calibri, Arial, sans-serif; font-size: 8.5pt; color: #64748b; }
+    @bottom-center { content: element(docFooter); width: 100%; }
   }
   body { font-family: Calibri, Arial, sans-serif; color: #0f172a; margin: 0; padding: 20px; }
   .header-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
   .header-table td, .header-table th { border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 10pt; }
   .brand-cell { background: #fffbeb; font-weight: bold; color: #92400e; font-size: 11pt; }
   .meta-label { background: #f8fafc; font-weight: bold; color: #334155; width: 22%; }
-  .sig-table { width: 100%; border-collapse: collapse; margin-top: 32px; page-break-inside: avoid; }
-  .sig-table td { width: 50%; text-align: center; padding: 28px 16px 8px; border-top: 1px solid #64748b; font-size: 9.5pt; }
-  .doc-footer { margin-top: 24px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 8.5pt; color: #64748b; display: flex; justify-content: space-between; }
+  .footer-box { position: running(docFooter); width: 100%; border-collapse: collapse; margin-top: 24px; background: #fafaf9; }
+  .footer-box td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 8.5pt; vertical-align: bottom; }
+  .sig-line { border-top: 1px solid #64748b; margin-top: 18px; padding-top: 3px; text-align: center; }
 </style>
 </head>
 <body>
@@ -461,17 +460,22 @@ export function baixarModeloEditavelDoc({
 
   ${corpoHtml}
 
-  <table class="sig-table">
+  <table class="footer-box">
     <tr>
-      <td><strong>${esc(responsavelTecnico)}</strong><br/>Responsável Técnico ${crn ? `(CRN: ${esc(crn)})` : ''}</td>
-      <td><strong>Gestor / Representante Legal</strong><br/>${esc(unidade)}</td>
+      <td style="width:40%">
+        <span style="font-size:7.5pt;color:#64748b;font-weight:bold;">Elaborado por (RT):</span>
+        <div class="sig-line"><strong>${esc(responsavelTecnico)}</strong>${crn ? ` (${esc(crn)})` : ''}</div>
+      </td>
+      <td style="width:40%">
+        <span style="font-size:7.5pt;color:#64748b;font-weight:bold;">Aprovado por (Gestor):</span>
+        <div class="sig-line"><strong>Gestor / Representante Legal</strong> — ${esc(unidade)}</div>
+      </td>
+      <td style="width:20%;text-align:center;vertical-align:middle;background:#fffbeb;">
+        <strong style="color:#92400e;">${esc(codigo)}</strong><br/>
+        <span style="font-size:7.5pt;color:#475569;">Rev. ${esc(dataRevisao)}</span>
+      </td>
     </tr>
   </table>
-
-  <div class="doc-footer">
-    <span>QualityControl Pro • ${esc(baseLegal)}</span>
-    <span>Revisão: ${esc(dataRevisao)}</span>
-  </div>
 </body>
 </html>`;
 
@@ -528,7 +532,8 @@ export async function baixarModeloEditavelPdf({
   };
 
   const ensureSpace = (needed = 22) => {
-    if (y - needed < MARGIN + 34) {
+    // Reserva área fixa de rodapé institucional com assinaturas (y <= 96)
+    if (y - needed < 98) {
       page = pdfDoc.addPage([PAGE_W, PAGE_H]);
       drawRunningHeader(page);
       y = PAGE_H - MARGIN - 6;
@@ -595,64 +600,114 @@ export async function baixarModeloEditavelPdf({
     if (isHeading) y -= 2;
   }
 
-  // Bloco de Assinatura com folga garantida acima do rodapé (nunca sobrepõe y <= 46)
-  ensureSpace(95);
-  y -= 36;
-  const sigY = Math.max(y, 82);
-  page.drawLine({ start: { x: MARGIN, y: sigY }, end: { x: MARGIN + 220, y: sigY }, thickness: 0.8, color: rgb(0.4, 0.45, 0.52) });
-  page.drawLine({ start: { x: PAGE_W - MARGIN - 220, y: sigY }, end: { x: PAGE_W - MARGIN, y: sigY }, thickness: 0.8, color: rgb(0.4, 0.45, 0.52) });
-  page.drawText(toWinAnsi(`${responsavelTecnico}${crn ? ` (CRN ${crn})` : ''}`), {
-    x: MARGIN,
-    y: sigY - 13,
-    size: 8.5,
-    font: fontBold,
-    color: rgb(0.2, 0.25, 0.32),
-  });
-  page.drawText(toWinAnsi('Responsável Técnico'), {
-    x: MARGIN,
-    y: sigY - 24,
-    size: 7.5,
-    font: fontRegular,
-    color: rgb(0.45, 0.5, 0.56),
-  });
-  page.drawText(toWinAnsi(`Gestor / Representante Legal`), {
-    x: PAGE_W - MARGIN - 220,
-    y: sigY - 13,
-    size: 8.5,
-    font: fontBold,
-    color: rgb(0.2, 0.25, 0.32),
-  });
-  page.drawText(toWinAnsi(unidade), {
-    x: PAGE_W - MARGIN - 220,
-    y: sigY - 24,
-    size: 7.5,
-    font: fontRegular,
-    color: rgb(0.45, 0.5, 0.56),
-  });
-
-  // Rodapé institucional em TODAS as páginas com numeração
+  // Rodapé institucional com assinaturas em TODAS as páginas + numeração
   const allPages = pdfDoc.getPages();
   const totalPages = allPages.length;
+  const col1W = CONTENT_W * 0.4;
+  const col2W = CONTENT_W * 0.4;
+  const col3W = CONTENT_W * 0.2;
+  const boxY = 20;
+  const boxH = 62;
+
   allPages.forEach((p, idx) => {
-    p.drawLine({
-      start: { x: MARGIN, y: 34 },
-      end: { x: PAGE_W - MARGIN, y: 34 },
-      thickness: 0.5,
-      color: rgb(0.82, 0.85, 0.9),
-    });
-    p.drawText(toWinAnsi(`QualityControl Pro | ${codigo} - ${unidade}`), {
+    // Moldura do rodapé
+    p.drawRectangle({
       x: MARGIN,
-      y: 21,
-      size: 8,
-      font: fontRegular,
-      color: rgb(0.45, 0.5, 0.56),
+      y: boxY,
+      width: CONTENT_W,
+      height: boxH,
+      color: rgb(0.985, 0.985, 0.98),
+      borderColor: rgb(0.78, 0.82, 0.87),
+      borderWidth: 0.75,
     });
-    p.drawText(toWinAnsi(`Página ${idx + 1} de ${totalPages}`), {
-      x: PAGE_W - MARGIN - 60,
-      y: 21,
-      size: 8,
+    // Divisórias verticais
+    p.drawLine({
+      start: { x: MARGIN + col1W, y: boxY },
+      end: { x: MARGIN + col1W, y: boxY + boxH },
+      thickness: 0.6,
+      color: rgb(0.78, 0.82, 0.87),
+    });
+    p.drawLine({
+      start: { x: MARGIN + col1W + col2W, y: boxY },
+      end: { x: MARGIN + col1W + col2W, y: boxY + boxH },
+      thickness: 0.6,
+      color: rgb(0.78, 0.82, 0.87),
+    });
+
+    // Coluna 1: Assinatura RT
+    p.drawText(toWinAnsi('Elaborado por (Responsável Técnico):'), {
+      x: MARGIN + 6,
+      y: boxY + boxH - 12,
+      size: 6.8,
       font: fontBold,
       color: rgb(0.45, 0.5, 0.56),
+    });
+    p.drawLine({
+      start: { x: MARGIN + 8, y: boxY + 22 },
+      end: { x: MARGIN + col1W - 8, y: boxY + 22 },
+      thickness: 0.6,
+      color: rgb(0.45, 0.5, 0.56),
+    });
+    p.drawText(toWinAnsi(`${responsavelTecnico}${crn ? ` (${crn})` : ''}`).slice(0, 38), {
+      x: MARGIN + 8,
+      y: boxY + 10,
+      size: 7.2,
+      font: fontBold,
+      color: rgb(0.15, 0.2, 0.28),
+    });
+
+    // Coluna 2: Assinatura Gestor
+    const col2X = MARGIN + col1W;
+    p.drawText(toWinAnsi('Aprovado por (Gestor / Unidade):'), {
+      x: col2X + 6,
+      y: boxY + boxH - 12,
+      size: 6.8,
+      font: fontBold,
+      color: rgb(0.45, 0.5, 0.56),
+    });
+    p.drawLine({
+      start: { x: col2X + 8, y: boxY + 22 },
+      end: { x: col2X + col2W - 8, y: boxY + 22 },
+      thickness: 0.6,
+      color: rgb(0.45, 0.5, 0.56),
+    });
+    p.drawText(toWinAnsi(`Gestor - ${unidade}`).slice(0, 38), {
+      x: col2X + 8,
+      y: boxY + 10,
+      size: 7.2,
+      font: fontBold,
+      color: rgb(0.15, 0.2, 0.28),
+    });
+
+    // Coluna 3: Código, Revisão e Paginação
+    const col3X = MARGIN + col1W + col2W;
+    p.drawRectangle({
+      x: col3X + 0.5,
+      y: boxY + 0.5,
+      width: col3W - 1,
+      height: boxH - 1,
+      color: rgb(0.99, 0.96, 0.91),
+    });
+    p.drawText(toWinAnsi(codigo).slice(0, 16), {
+      x: col3X + 8,
+      y: boxY + boxH - 18,
+      size: 8.5,
+      font: fontBold,
+      color: rgb(0.55, 0.3, 0.02),
+    });
+    p.drawText(toWinAnsi(`Rev. ${dataRevisao}`), {
+      x: col3X + 8,
+      y: boxY + 26,
+      size: 7,
+      font: fontRegular,
+      color: rgb(0.35, 0.4, 0.48),
+    });
+    p.drawText(toWinAnsi(`Página ${idx + 1} de ${totalPages}`), {
+      x: col3X + 8,
+      y: boxY + 11,
+      size: 7.5,
+      font: fontBold,
+      color: rgb(0.2, 0.25, 0.32),
     });
   });
 
