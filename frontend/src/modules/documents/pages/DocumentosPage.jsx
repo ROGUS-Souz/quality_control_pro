@@ -103,6 +103,7 @@ export default function DocumentosPage() {
   const [modeloEditavel, setModeloEditavel] = useState(null);
   const [modoPreviewModelo, setModoPreviewModelo] = useState(false);
   const [gerandoPdfEspelho, setGerandoPdfEspelho] = useState(false);
+  const [enviandoAnexoModal, setEnviandoAnexoModal] = useState(false);
   const [copiadoFeedback, setCopiadoFeedback] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
@@ -228,7 +229,7 @@ export default function DocumentosPage() {
     };
   }, [restauranteId]);
 
-  // Persiste automaticamente alterações em Documentos, Extintores, ASOs e MTRs
+  // Persiste imediatamente alterações em Documentos, Extintores, ASOs e MTRs (localStorage + Supabase)
   React.useEffect(() => {
     if (!docsCarregadosRef.current || !restauranteId) return;
     const payload = { documentos, extintores, manipuladores, manifestosMTR };
@@ -238,19 +239,29 @@ export default function DocumentosPage() {
       // ignora quota excedida no localStorage
     }
     if (!isValidUuid(restauranteId)) return;
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => {
-      supabase
-        .rpc('salvar_documentacao_unidade', {
+
+    let cancelado = false;
+    async function sincronizarNuvem() {
+      try {
+        const { error } = await supabase.rpc('salvar_documentacao_unidade', {
           p_restaurante_id: restauranteId,
           p_dados: payload,
-        })
-        .catch(() => {});
-    }, 400);
+        });
+        if (error && !cancelado) {
+          console.error('Erro ao persistir documentação no Supabase:', error);
+          toast.error(`Erro ao sincronizar documentação na nuvem: ${error.message}`);
+        }
+      } catch (err) {
+        if (!cancelado) {
+          console.error('Exceção ao persistir documentação no Supabase:', err);
+        }
+      }
+    }
+    sincronizarNuvem();
     return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      cancelado = true;
     };
-  }, [restauranteId, documentos, extintores, manipuladores, manifestosMTR]);
+  }, [restauranteId, documentos, extintores, manipuladores, manifestosMTR, toast]);
 
   // =========================================================================
   // MODELOS OFICIAIS EDITÁVEIS DE MBPF E POPS 01 A 06 (RDC ANVISA 216/2004)
@@ -1975,22 +1986,32 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 border border-dashed border-slate-300 space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700">Anexar ASO (PDF, DOCX ou Foto)</label>
+                <label className="block text-xs font-bold text-slate-700">Anexar ASO (PDF, DOCX ou Foto — até 50MB)</label>
                 <input
                   type="file"
                   accept=".pdf,.doc,.docx,image/jpeg,image/png,image/webp"
+                  disabled={enviandoAnexoModal}
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (!file) return;
                     const restId = activeRestaurant?.id || user?.restaurantId || null;
-                    const up = await uploadDocumentFile(file, restId, 'documentos').catch(() => null);
-                    if (up) {
+                    setEnviandoAnexoModal(true);
+                    try {
+                      const up = await uploadDocumentFile(file, restId, 'documentos');
                       setNovoASO((prev) => ({ ...prev, arquivoNome: up.fileName, arquivoUrl: up.signedUrl || '' }));
+                      toast.success(`ASO "${up.fileName}" anexado com sucesso!`);
+                    } catch (err) {
+                      toast.error(err.message || 'Falha ao enviar arquivo do ASO.');
+                    } finally {
+                      setEnviandoAnexoModal(false);
                     }
                   }}
                   className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-100 file:text-emerald-800 cursor-pointer"
                 />
-                {novoASO.arquivoNome && (
+                {enviandoAnexoModal && (
+                  <p className="text-[11px] font-bold text-amber-700">Enviando anexo para a nuvem...</p>
+                )}
+                {novoASO.arquivoNome && !enviandoAnexoModal && (
                   <p className="text-[11px] font-bold text-emerald-700">✓ Anexado: {novoASO.arquivoNome}</p>
                 )}
               </div>
@@ -2005,9 +2026,10 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl text-xs shadow-2xs cursor-pointer"
+                  disabled={enviandoAnexoModal}
+                  className="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-bold rounded-xl text-xs shadow-2xs cursor-pointer"
                 >
-                  Salvar ASO & Atualizar Histórico
+                  {enviandoAnexoModal ? 'Aguarde o envio...' : 'Salvar ASO & Atualizar Histórico'}
                 </button>
               </div>
             </form>
@@ -2499,22 +2521,32 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 border border-dashed border-slate-300 space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700">Anexar Certificado / Nota do Extintor (PDF ou Foto)</label>
+                <label className="block text-xs font-bold text-slate-700">Anexar Certificado / Nota do Extintor (PDF ou Foto — até 50MB)</label>
                 <input
                   type="file"
                   accept=".pdf,.doc,.docx,image/jpeg,image/png,image/webp"
+                  disabled={enviandoAnexoModal}
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (!file) return;
                     const restId = activeRestaurant?.id || user?.restaurantId || null;
-                    const up = await uploadDocumentFile(file, restId, 'documentos').catch(() => null);
-                    if (up) {
+                    setEnviandoAnexoModal(true);
+                    try {
+                      const up = await uploadDocumentFile(file, restId, 'documentos');
                       setNovoExtintor((prev) => ({ ...prev, arquivoNome: up.fileName, arquivoUrl: up.signedUrl || '' }));
+                      toast.success(`Arquivo "${up.fileName}" do extintor anexado!`);
+                    } catch (err) {
+                      toast.error(err.message || 'Falha ao enviar arquivo do extintor.');
+                    } finally {
+                      setEnviandoAnexoModal(false);
                     }
                   }}
                   className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-rose-100 file:text-rose-800 cursor-pointer"
                 />
-                {novoExtintor.arquivoNome && (
+                {enviandoAnexoModal && (
+                  <p className="text-[11px] font-bold text-amber-700">Enviando anexo para a nuvem...</p>
+                )}
+                {novoExtintor.arquivoNome && !enviandoAnexoModal && (
                   <p className="text-[11px] font-bold text-emerald-700">✓ Anexado: {novoExtintor.arquivoNome}</p>
                 )}
               </div>
@@ -2529,9 +2561,10 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs shadow-2xs cursor-pointer"
+                  disabled={enviandoAnexoModal}
+                  className="px-5 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white font-bold rounded-xl text-xs shadow-2xs cursor-pointer"
                 >
-                  Salvar Extintor
+                  {enviandoAnexoModal ? 'Aguarde o envio...' : 'Salvar Extintor'}
                 </button>
               </div>
             </form>
@@ -2951,12 +2984,14 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                   <input
                     type="file"
                     accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,image/jpeg,image/png,image/webp"
+                    disabled={enviandoAnexoModal}
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
                       const restId = activeRestaurant?.id || user?.restaurantId || null;
-                      const up = await uploadDocumentFile(file, restId, 'documentos').catch(() => null);
-                      if (up) {
+                      setEnviandoAnexoModal(true);
+                      try {
+                        const up = await uploadDocumentFile(file, restId, 'documentos');
                         setDocEditando((prev) => {
                           const anterior = prev.arquivoNome
                             ? [{
@@ -2978,6 +3013,11 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                             ),
                           };
                         });
+                        toast.success(`Novo documento vigente "${up.fileName}" anexado!`);
+                      } catch (err) {
+                        toast.error(err.message || 'Falha ao enviar novo arquivo vigente.');
+                      } finally {
+                        setEnviandoAnexoModal(false);
                       }
                     }}
                     className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-100 file:text-[#b86e00] cursor-pointer"

@@ -200,15 +200,15 @@ const ALLOWED_DOCUMENT_MIMES = new Set([
 ]);
 
 /**
- * Upload seguro de documentos sanitários (PDF, DOC/DOCX, XLS/XLSX, CSV, Imagens) até 20MB.
+ * Upload seguro de documentos sanitários (PDF, DOC/DOCX, XLS/XLSX, CSV, Imagens) até 50MB.
  */
 export async function uploadDocumentFile(file, restauranteId, categoria = 'documentos') {
   if (!file || typeof file.name !== 'string') {
     throw new Error('Nenhum arquivo selecionado.');
   }
-  const maxBytes = 20 * 1024 * 1024;
+  const maxBytes = 50 * 1024 * 1024;
   if (file.size <= 0 || file.size > maxBytes) {
-    throw new Error('O documento deve ter até 20MB.');
+    throw new Error('O documento deve ter até 50MB.');
   }
   const extOk = /\.(pdf|docx?|xlsx?|csv|jpe?g|png|webp)$/i.test(file.name);
   if (!extOk && (!file.type || !ALLOWED_DOCUMENT_MIMES.has(file.type.toLowerCase()))) {

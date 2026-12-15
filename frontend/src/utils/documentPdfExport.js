@@ -40,15 +40,19 @@ function wrapText(text, font, fontSize, maxWidth) {
   return lines;
 }
 
-async function webpBlobToPngBytes(blob) {
+async function imageBlobToJpegBytes(blob) {
   const bitmap = await createImageBitmap(blob);
+  const maxDim = 1800;
+  const scale = Math.min(1, maxDim / Math.max(bitmap.width || 1, bitmap.height || 1));
   const canvas = document.createElement('canvas');
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
   const ctx = canvas.getContext('2d');
-  ctx.drawImage(bitmap, 0, 0);
-  const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-  const buf = await pngBlob.arrayBuffer();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const jpgBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+  const buf = await jpgBlob.arrayBuffer();
   return new Uint8Array(buf);
 }
 
@@ -325,13 +329,16 @@ export async function gerarEspelhoAuditoriaPdf({
         anexosEmbutidos += 1;
       } else {
         let embeddedImg = null;
-        if (contentType.includes('png') || (anexo.arquivoNome || '').toLowerCase().endsWith('.png')) {
-          embeddedImg = await pdfDoc.embedPng(bytes);
-        } else if (contentType.includes('webp') || (anexo.arquivoNome || '').toLowerCase().endsWith('.webp')) {
-          const pngBytes = await webpBlobToPngBytes(new Blob([bytes], { type: 'image/webp' }));
-          embeddedImg = await pdfDoc.embedPng(pngBytes);
-        } else {
-          embeddedImg = await pdfDoc.embedJpg(bytes);
+        try {
+          // Converte universalmente qualquer imagem (JPG, PNG, WebP, foto de celular) via Canvas para JPEG compatível com pdf-lib
+          const jpgBytes = await imageBlobToJpegBytes(new Blob([bytes], { type: contentType || 'image/jpeg' }));
+          embeddedImg = await pdfDoc.embedJpg(jpgBytes);
+        } catch {
+          if (contentType.includes('png') || (anexo.arquivoNome || '').toLowerCase().endsWith('.png')) {
+            embeddedImg = await pdfDoc.embedPng(bytes);
+          } else {
+            embeddedImg = await pdfDoc.embedJpg(bytes);
+          }
         }
 
         if (embeddedImg) {
