@@ -45,21 +45,51 @@ import {
 } from '../../../utils/documentPdfExport';
 import { CONTEUDO_MBPF_COMPLETO } from '../data/mbpfCompleto';
 import { useToast } from '../../../context/ToastContext';
-// Função Universal de Download de Documentos (baixa o arquivo real se anexado ou gera comprovante)
+// Extrai o path interno do bucket documentos-sanitarios de uma URL assinada ou path salvo
+function extrairStoragePathDoc(arquivoUrl) {
+  if (!arquivoUrl || typeof arquivoUrl !== 'string') return null;
+  const match = arquivoUrl.match(/\/documentos-sanitarios\/([^?]+)/i);
+  if (match && match[1]) return decodeURIComponent(match[1]);
+  if (!/^https?:\/\//i.test(arquivoUrl) && !arquivoUrl.startsWith('blob:')) return arquivoUrl;
+  return null;
+}
+
+// Função Universal de Download de Documentos (baixa o arquivo real autenticado do Storage sem expirar)
 async function handleDownloadArquivo(nomeArquivo, titulo = 'Documento Sanitário', arquivoUrl = null) {
+  const triggerBlob = (blob, fileName) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName || 'documento';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   if (arquivoUrl) {
+    // 1. Tenta download autenticado direto do Supabase Storage (funciona mesmo após token expirar)
+    const storagePath = extrairStoragePathDoc(arquivoUrl);
+    if (storagePath) {
+      try {
+        const { data: blob, error } = await supabase.storage
+          .from('documentos-sanitarios')
+          .download(storagePath);
+        if (!error && blob) {
+          triggerBlob(blob, nomeArquivo || storagePath.split('/').pop() || 'documento');
+          return;
+        }
+      } catch {
+        // segue para fallback via fetch
+      }
+    }
+
+    // 2. Fallback via fetch da URL assinada/blob
     try {
       const resp = await fetch(arquivoUrl);
       if (resp.ok) {
         const blob = await resp.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = nomeArquivo || 'documento';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        triggerBlob(blob, nomeArquivo || 'documento');
         return;
       }
     } catch {
@@ -73,15 +103,7 @@ async function handleDownloadArquivo(nomeArquivo, titulo = 'Documento Sanitário
   const nomeFinal = (nomeArquivo || 'documento_sanitario.html').replace(/\.pdf$/i, '.html');
   const dataAtual = new Date().toLocaleDateString('pt-BR') + ' ' + new Date().toLocaleTimeString('pt-BR');
   const conteudo = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${titulo}</title><style>body{font-family:system-ui,sans-serif;padding:32px;color:#0f172a}h1{font-size:18px}p{font-size:12px;color:#475569}.card{border:1px solid #cbd5e1;border-radius:8px;padding:16px;margin-top:16px}</style></head><body><h1>${titulo}</h1><p>Arquivo: ${nomeFinal} • Emitido em: ${dataAtual}</p><div class="card"><p>Documento sem arquivo original anexado. Anexe o PDF/DOCX/Imagem em Editar para baixar o arquivo original.</p></div></body></html>`;
-  const blob = new Blob([conteudo], { type: 'text/html;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = nomeFinal;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  triggerBlob(new Blob([conteudo], { type: 'text/html;charset=utf-8' }), nomeFinal);
 }
 
 export default function DocumentosPage() {
@@ -1059,7 +1081,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                           <span className="font-bold text-slate-700">{asoVigente.dataValidade}</span>
                           <button
                             type="button"
-                            onClick={() => handleDownloadArquivo(asoVigente.arquivoNome, `ASO_${m.nome}`)}
+                            onClick={() => handleDownloadArquivo(asoVigente.arquivoNome, `ASO_${m.nome}`, asoVigente.arquivoUrl)}
                             className="p-1 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded border border-blue-200 cursor-pointer"
                             title={`Baixar arquivo digital: ${asoVigente.arquivoNome}`}
                           >
@@ -1093,7 +1115,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                             <span className="font-semibold text-slate-500">Validade: {passado.dataValidade}</span>
                             <button
                               type="button"
-                              onClick={() => handleDownloadArquivo(passado.arquivoNome, `ASO_Anterior_${m.nome}`)}
+                              onClick={() => handleDownloadArquivo(passado.arquivoNome, `ASO_Anterior_${m.nome}`, passado.arquivoUrl)}
                               className="p-0.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded cursor-pointer"
                               title={`Baixar histórico: ${passado.arquivoNome}`}
                             >
@@ -1582,7 +1604,7 @@ VISTO DO RESPONSÁVEL TÉCNICO (NUTRICIONISTA): ________________________`
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDownloadArquivo(d.arquivoNome, d.titulo)}
+                          onClick={() => handleDownloadArquivo(d.arquivoNome, d.titulo, d.arquivoUrl)}
                           className="p-1 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded border border-blue-200 cursor-pointer"
                           title="Baixar arquivo vigente"
                         >

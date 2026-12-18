@@ -1,4 +1,12 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { supabase } from '../services/supabase';
+
+function extrairPathBucketDocs(url) {
+  if (!url || typeof url !== 'string') return null;
+  const match = url.match(/\/documentos-sanitarios\/([^?]+)/i);
+  if (match && match[1]) return decodeURIComponent(match[1]);
+  return null;
+}
 
 // Normaliza apenas caracteres fora do WinAnsi (Latin-1), preservando acentos PT-BR, °, º, ª, ± e §
 function toWinAnsi(text) {
@@ -287,11 +295,28 @@ export async function gerarEspelhoAuditoriaPdf({
   let anexosEmbutidos = 0;
   for (const anexo of anexosParaEmbutir) {
     try {
-      const resp = await fetch(anexo.url);
-      if (!resp.ok) continue;
-      const contentType = (resp.headers.get('content-type') || '').toLowerCase();
-      const buf = await resp.arrayBuffer();
-      const bytes = new Uint8Array(buf);
+      let bytes = null;
+      let contentType = '';
+
+      // 1. Download autenticado direto do bucket privado (nunca expira)
+      const storagePath = extrairPathBucketDocs(anexo.url);
+      if (storagePath) {
+        const { data: dlBlob, error: dlErr } = await supabase.storage
+          .from('documentos-sanitarios')
+          .download(storagePath);
+        if (!dlErr && dlBlob) {
+          contentType = (dlBlob.type || '').toLowerCase();
+          bytes = new Uint8Array(await dlBlob.arrayBuffer());
+        }
+      }
+
+      // 2. Fallback via fetch direto
+      if (!bytes) {
+        const resp = await fetch(anexo.url);
+        if (!resp.ok) continue;
+        contentType = (resp.headers.get('content-type') || '').toLowerCase();
+        bytes = new Uint8Array(await resp.arrayBuffer());
+      }
       const isPdf =
         contentType.includes('pdf') ||
         (anexo.arquivoNome || '').toLowerCase().endsWith('.pdf') ||
