@@ -14,6 +14,7 @@ const ALLOWED_CATEGORIES = new Set([
   'buffet',
   'oleo',
   'hortifruti',
+  'recebimento',
   'calibracao',
   'auditoria',
   'documentos',

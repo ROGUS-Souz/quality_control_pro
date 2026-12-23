@@ -31,9 +31,15 @@ import {
   Receipt
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
+import { useToast } from '../../../context/ToastContext';
+import { supabase } from '../../../services/supabase';
+import { getDataLocalYYYYMMDD, isValidUuid, sanitizeText } from '../../../utils/security';
+import EvidenceUploader from '../../checklists/components/EvidenceUploader';
 
 export default function EstoquePage({ defaultTab = null }) {
-  const { user, roleAtiva } = useAuth();
+  const { user, roleAtiva, activeRestaurant } = useAuth();
+  const { toast } = useToast();
+  const restauranteId = activeRestaurant?.id || user?.restaurantId || null;
   const isManipulador = roleAtiva === 'manipulador';
 
   const [feedback, setFeedback] = useState(null);
@@ -78,8 +84,52 @@ export default function EstoquePage({ defaultTab = null }) {
   // 2. HISTÓRICO DE ENTRADAS E SAÍDAS (Movimentações de Insumos)
   const [movimentacoes, setMovimentacoes] = useState([]);
 
-  // 3. REGISTROS DE RECEBIMENTO DE MATÉRIAS-PRIMAS
+  // 3. REGISTROS DE RECEBIMENTO DE MATÉRIAS-PRIMAS (persistido no Supabase com foto)
   const [recebimentos, setRecebimentos] = useState([]);
+
+  useEffect(() => {
+    let ativo = true;
+    async function carregarRecebimentos() {
+      if (!isValidUuid(restauranteId)) return;
+      try {
+        const { data, error } = await supabase
+          .from('recebimentos_mercadorias')
+          .select('*')
+          .eq('restaurante_id', restauranteId)
+          .order('created_at', { ascending: false })
+          .limit(100);
+        if (!ativo || error || !Array.isArray(data)) return;
+        setRecebimentos(
+          data.map((r) => ({
+            id: r.id,
+            dataRecebimento: r.data,
+            produto: r.produto,
+            fornecedor: r.fornecedor,
+            sif: r.sif || '',
+            temperatura: r.temperatura ?? '',
+            dataValidade: r.data_validade,
+            lote: r.lote,
+            numeroNF: r.numero_nf || '',
+            valorTotalNF: r.valor_total_nf || 0,
+            quantidadeRecebida: r.quantidade || 0,
+            unidade: r.unidade || 'KG',
+            custoUnitario: r.custo_unitario || 0,
+            condicaoEmbalagem: r.condicao_embalagem || '1 - Íntegra',
+            statusConformidade: r.status_conformidade || 'Conforme',
+            medidaCorretiva: r.medida_corretiva || '',
+            foto: r.foto_url || null,
+            responsavel: r.responsavel || '',
+          }))
+        );
+      } catch {
+        // fallback silencioso
+      }
+    }
+    carregarRecebimentos();
+    return () => {
+      ativo = false;
+    };
+  }, [restauranteId]);
 
   // Modais
   const [mostrarModalRecebimento, setMostrarModalRecebimento] = useState(false);
@@ -105,6 +155,7 @@ export default function EstoquePage({ defaultTab = null }) {
     condicaoEmbalagem: '1 - Íntegra',
     statusConformidade: 'Conforme',
     medidaCorretiva: '',
+    foto: null,
     responsavel: user?.name || 'Estoquista Conferente'
   });
 
@@ -153,11 +204,13 @@ export default function EstoquePage({ defaultTab = null }) {
   }).length;
   const itensNoPrazo = insumosEstoque.filter(i => calcularDiasRestantes(i.validadeLote) > 15).length;
 
-  // Lógica de Salvar Novo Recebimento (com cálculo automático de custo: valorTotalNF / quantidadeRecebida)
-  const handleSalvarNovoRecebimento = (e) => {
+  // Lógica de Salvar Novo Recebimento (com foto e persistência real no Supabase)
+  const handleSalvarNovoRecebimento = async (e) => {
     e.preventDefault();
     if (!novoRecebimento.lote || !novoRecebimento.dataValidade) {
-      setFeedback({ type: 'info', text: 'O número do lote e a data de validade são estritamente obrigatórios no recebimento físico de mercadorias.' });
+      const msg = 'O número do lote e a data de validade são estritamente obrigatórios no recebimento físico de mercadorias.';
+      setFeedback({ type: 'info', text: msg });
+      toast.error(msg);
       return;
     }
 
@@ -165,14 +218,52 @@ export default function EstoquePage({ defaultTab = null }) {
     const valTotalNF = parseFloat(novoRecebimento.valorTotalNF) || 0;
     const custoUnitarioCalculado = (qtd > 0 && valTotalNF > 0) ? parseFloat((valTotalNF / qtd).toFixed(2)) : 0;
 
-    const dataHoje = new Date().toISOString().split('T')[0];
+    const dataHoje = getDataLocalYYYYMMDD();
+    const tempFloat = parseFloat(String(novoRecebimento.temperatura || '').replace(',', '.'));
+    let savedId = Date.now();
+
+    if (isValidUuid(restauranteId)) {
+      const { data: inserted, error: insertErr } = await supabase
+        .from('recebimentos_mercadorias')
+        .insert({
+          restaurante_id: restauranteId,
+          data: dataHoje,
+          produto: sanitizeText(novoRecebimento.produto),
+          fornecedor: sanitizeText(novoRecebimento.fornecedor),
+          sif: sanitizeText(novoRecebimento.sif || ''),
+          temperatura: isNaN(tempFloat) ? null : tempFloat,
+          lote: sanitizeText(novoRecebimento.lote),
+          data_validade: novoRecebimento.dataValidade,
+          numero_nf: sanitizeText(novoRecebimento.numeroNF || ''),
+          valor_total_nf: valTotalNF,
+          quantidade: qtd,
+          unidade: novoRecebimento.unidade || 'KG',
+          custo_unitario: custoUnitarioCalculado,
+          condicao_embalagem: novoRecebimento.condicaoEmbalagem || '1 - Íntegra',
+          status_conformidade: novoRecebimento.statusConformidade || 'Conforme',
+          medida_corretiva: sanitizeText(novoRecebimento.medidaCorretiva || ''),
+          foto_url: novoRecebimento.foto || null,
+          responsavel: sanitizeText(novoRecebimento.responsavel || user?.name || 'Operador'),
+        })
+        .select('id')
+        .single();
+      if (insertErr) {
+        const errMsg = `Erro ao salvar recebimento no Supabase: ${insertErr.message}`;
+        setFeedback({ type: 'error', text: errMsg });
+        toast.error(errMsg);
+        return;
+      }
+      if (inserted?.id) savedId = inserted.id;
+    }
+
     const rec = {
       ...novoRecebimento,
-      id: Date.now(),
+      id: savedId,
       dataRecebimento: dataHoje,
       custoUnitario: custoUnitarioCalculado
     };
     setRecebimentos([rec, ...recebimentos]);
+    toast.success(`Recebimento de "${novoRecebimento.produto}" registrado e salvo com sucesso!`);
 
     // INTEGRAÇÃO AUTOMÁTICA: Se for Conforme, entra imediatamente no estoque e na planilha de validade
     if (novoRecebimento.statusConformidade === 'Conforme') {
@@ -707,6 +798,7 @@ export default function EstoquePage({ defaultTab = null }) {
                     <th className="py-3 px-2 text-center">Temp. Recepção</th>
                     <th className="py-3 px-3">Cond. Embalagem</th>
                     <th className="py-3 px-2 text-center">Status</th>
+                    <th className="py-3 px-2 text-center">Foto</th>
                     <th className="py-3 px-3">Responsável</th>
                     <th className="py-3 px-3 min-w-[160px]">Medida Corretiva</th>
                   </tr>
@@ -744,6 +836,19 @@ export default function EstoquePage({ defaultTab = null }) {
                           <span className={`badge-legal ${naoConforme ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'}`}>
                             {naoConforme ? 'Não Conforme' : 'Conforme'}
                           </span>
+                        </td>
+                        <td className="py-3 px-2 text-center">
+                          {r.foto ? (
+                            <a href={r.foto} target="_blank" rel="noopener noreferrer" title="Abrir evidência do recebimento">
+                              <img
+                                src={r.foto}
+                                alt={r.produto}
+                                className="w-10 h-10 rounded-lg object-cover border border-slate-200 mx-auto"
+                              />
+                            </a>
+                          ) : (
+                            <span className="text-[10px] text-slate-400 italic">-</span>
+                          )}
                         </td>
                         <td className="py-3 px-3 text-slate-700 font-medium whitespace-nowrap">
                           {r.responsavel}
@@ -1633,12 +1738,21 @@ export default function EstoquePage({ defaultTab = null }) {
                 <input 
                   type="text" 
                   required
+                  readOnly={isManipulador}
                   placeholder="Nome de quem conferiu"
                   value={novoRecebimento.responsavel}
                   onChange={(e) => setNovoRecebimento({...novoRecebimento, responsavel: e.target.value})}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none font-medium"
+                  className={`w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none font-medium ${isManipulador ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : ''}`}
                 />
               </div>
+
+              <EvidenceUploader
+                label="Foto de Evidência do Recebimento (Termômetro / Embalagem / Pescado)"
+                currentPreview={novoRecebimento.foto}
+                restauranteId={restauranteId}
+                categoria="recebimento"
+                onImageSelected={(url) => setNovoRecebimento((prev) => ({ ...prev, foto: url }))}
+              />
 
               <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
                 <button

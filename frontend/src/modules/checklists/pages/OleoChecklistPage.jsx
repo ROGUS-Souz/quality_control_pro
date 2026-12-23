@@ -249,25 +249,83 @@ export default function OleoChecklistPage() {
     async function carregarFritadeirasUnidade() {
       if (!isValidUuid(restauranteId)) return;
       try {
-        const { data, error } = await supabase.rpc('obter_config_equipamentos_unidade', {
-          p_restaurante_id: restauranteId,
-        });
-        if (!ativo || error || !data?.oleo || !Array.isArray(data.oleo) || data.oleo.length === 0) return;
+        const hoje = getDataLocalYYYYMMDD();
+        const [cfgRes, oleoRes] = await Promise.all([
+          supabase.rpc('obter_config_equipamentos_unidade', { p_restaurante_id: restauranteId }),
+          supabase
+            .from('oleo_fritura')
+            .select('*')
+            .eq('restaurante_id', restauranteId)
+            .eq('data', hoje)
+            .order('created_at', { ascending: true }),
+        ]);
+
+        if (!ativo) return;
+
         const horaAgora = getHoraAtualHHMM();
         const respPadrao = user?.name || '';
-        const blocosSalvos = data.oleo.map((cfg, idx) => ({
-          id: cfg.id || idx + 1,
-          equipamento: cfg.nome || `Fritadeira ${String(idx + 1).padStart(2, '0')}`,
-          local: cfg.local || '',
-          capacidadeCubaLitros: Number(cfg.capacidadeCubaLitros) || 18,
-          afericao1: { hora: horaAgora, temperatura: '', status: 'Pendente', medidaCorretiva: '', responsavel: respPadrao, foto: null },
-          afericao2: { hora: horaAgora, temperatura: '', status: 'Pendente', medidaCorretiva: '', responsavel: respPadrao, foto: null },
-          acaoDiaria: '',
-          volumeDescarte: '',
-          responsavelAcao: respPadrao,
-          despejadoNaBombona: false,
-        }));
-        setBlocos(blocosSalvos);
+        const registrosHoje = Array.isArray(oleoRes?.data) ? oleoRes.data : [];
+
+        const aplicarRegistrosHoje = (lista) =>
+          lista.map((b) => {
+            const nomeNorm = (b.equipamento || '').trim().toLowerCase();
+            const reg1 = registrosHoje.find(
+              (r) => (r.fritadeira || '').trim().toLowerCase() === nomeNorm && String(r.turno || '').includes('1º')
+            );
+            const reg2 = registrosHoje.find(
+              (r) => (r.fritadeira || '').trim().toLowerCase() === nomeNorm && String(r.turno || '').includes('2º')
+            );
+            const next = { ...b, afericao1: { ...b.afericao1 }, afericao2: { ...b.afericao2 } };
+            if (reg1) {
+              const t1 = Number(reg1.temperatura);
+              next.afericao1 = {
+                ...next.afericao1,
+                hora: reg1.created_at
+                  ? new Date(reg1.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                  : horaAgora,
+                temperatura: String(reg1.temperatura ?? ''),
+                status: !isNaN(t1) && t1 > 180 ? 'Não Conforme' : 'Conforme',
+                responsavel: reg1.responsavel || respPadrao,
+                foto: reg1.foto_url || null,
+                registrado: true,
+              };
+              if (reg1.acao_tomada && !next.acaoDiaria) next.acaoDiaria = reg1.acao_tomada;
+            }
+            if (reg2) {
+              const t2 = Number(reg2.temperatura);
+              next.afericao2 = {
+                ...next.afericao2,
+                hora: reg2.created_at
+                  ? new Date(reg2.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                  : horaAgora,
+                temperatura: String(reg2.temperatura ?? ''),
+                status: !isNaN(t2) && t2 > 180 ? 'Não Conforme' : 'Conforme',
+                responsavel: reg2.responsavel || respPadrao,
+                foto: reg2.foto_url || null,
+                registrado: true,
+              };
+              if (reg2.acao_tomada && !next.acaoDiaria) next.acaoDiaria = reg2.acao_tomada;
+            }
+            return next;
+          });
+
+        if (!cfgRes.error && cfgRes.data?.oleo && Array.isArray(cfgRes.data.oleo) && cfgRes.data.oleo.length > 0) {
+          const blocosSalvos = cfgRes.data.oleo.map((cfg, idx) => ({
+            id: cfg.id || idx + 1,
+            equipamento: cfg.nome || `Fritadeira ${String(idx + 1).padStart(2, '0')}`,
+            local: cfg.local || '',
+            capacidadeCubaLitros: Number(cfg.capacidadeCubaLitros) || 18,
+            afericao1: { hora: horaAgora, temperatura: '', status: 'Pendente', medidaCorretiva: '', responsavel: respPadrao, foto: null, registrado: false },
+            afericao2: { hora: horaAgora, temperatura: '', status: 'Pendente', medidaCorretiva: '', responsavel: respPadrao, foto: null, registrado: false },
+            acaoDiaria: '',
+            volumeDescarte: '',
+            responsavelAcao: respPadrao,
+            despejadoNaBombona: false,
+          }));
+          setBlocos(aplicarRegistrosHoje(blocosSalvos));
+        } else if (registrosHoje.length > 0) {
+          setBlocos((prev) => aplicarRegistrosHoje(prev));
+        }
       } catch {
         // fallback padrão
       }
@@ -532,8 +590,9 @@ export default function OleoChecklistPage() {
     try {
       const hoje = getDataLocalYYYYMMDD();
       const rows = [];
-      blocos.forEach((b) => {
-        if (b.afericao1.temperatura !== '' && !isNaN(parseFloat(b.afericao1.temperatura))) {
+      const gravados = new Set();
+      blocos.forEach((b, idx) => {
+        if (!b.afericao1.registrado && b.afericao1.temperatura !== '' && !isNaN(parseFloat(b.afericao1.temperatura))) {
           rows.push({
             restaurante_id: restauranteId,
             data: hoje,
@@ -545,8 +604,9 @@ export default function OleoChecklistPage() {
             foto_url: b.afericao1.foto || null,
             responsavel: b.afericao1.responsavel || user?.name || 'Operador'
           });
+          gravados.add(`${idx}-1`);
         }
-        if (b.afericao2.temperatura !== '' && !isNaN(parseFloat(b.afericao2.temperatura))) {
+        if (!b.afericao2.registrado && b.afericao2.temperatura !== '' && !isNaN(parseFloat(b.afericao2.temperatura))) {
           rows.push({
             restaurante_id: restauranteId,
             data: hoje,
@@ -558,11 +618,12 @@ export default function OleoChecklistPage() {
             foto_url: b.afericao2.foto || null,
             responsavel: b.afericao2.responsavel || user?.name || 'Operador'
           });
+          gravados.add(`${idx}-2`);
         }
       });
 
       if (rows.length === 0) {
-        const emptyMsg = 'Preencha a temperatura de ao menos uma fritadeira antes de salvar.';
+        const emptyMsg = 'Preencha a temperatura de ao menos um turno pendente antes de salvar.';
         setFeedback({ type: 'error', text: emptyMsg });
         toast.error(emptyMsg);
         setSalvando(false);
@@ -573,6 +634,13 @@ export default function OleoChecklistPage() {
         const { error } = await supabase.from('oleo_fritura').insert(rows);
         if (error) throw error;
       }
+      setBlocos((prev) =>
+        prev.map((b, idx) => ({
+          ...b,
+          afericao1: { ...b.afericao1, registrado: b.afericao1.registrado || gravados.has(`${idx}-1`) },
+          afericao2: { ...b.afericao2, registrado: b.afericao2.registrado || gravados.has(`${idx}-2`) },
+        }))
+      );
       const okMsg = 'Monitoramento diário de temperatura do óleo e ações de encerramento salvos com sucesso.';
       setFeedback({ type: 'success', text: okMsg });
       toast.success(okMsg);
@@ -875,7 +943,19 @@ export default function OleoChecklistPage() {
               {/* GRID DAS 2 AFERIÇÕES DIÁRIAS (TURNO 1 E TURNO 2) */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* 1ª AFERIÇÃO: ALMOÇO / 1º TURNO */}
-                <div className={`p-4 rounded-xl border space-y-3 ${naoConforme1 ? 'bg-rose-50/20 border-rose-300' : 'bg-[#faf8f5] border-slate-200/70'}`}>
+                <div className={`p-4 rounded-xl border space-y-3 transition-all ${
+                  bloco.afericao1.registrado
+                    ? 'bg-slate-100/90 border-slate-300 opacity-85'
+                    : naoConforme1
+                    ? 'bg-rose-50/20 border-rose-300'
+                    : 'bg-[#faf8f5] border-slate-200/70'
+                }`}>
+                  {bloco.afericao1.registrado && (
+                    <div className="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold flex items-center gap-1.5">
+                      <CheckCircle2 size={13} className="shrink-0" />
+                      <span>Já registrado hoje por {bloco.afericao1.responsavel || 'Operador'} ({bloco.afericao1.hora || '--:--'})</span>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between text-xs font-bold text-slate-700">
                     <span className="flex items-center gap-1.5 text-[#b86e00]">
                       <Clock size={13} /> 1ª Aferição (Almoço / 1º Turno)
@@ -887,26 +967,26 @@ export default function OleoChecklistPage() {
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Horário *</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Horário</label>
                       <input 
                         type="time" 
-                        required
+                        disabled={Boolean(bloco.afericao1.registrado)}
                         value={bloco.afericao1.hora}
                         onChange={(e) => updateAfericao(index, 'afericao1', 'hora', e.target.value)}
-                        className="w-full px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg outline-none bg-white text-slate-800"
+                        className="w-full px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg outline-none bg-white disabled:bg-slate-100 text-slate-800"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Temperatura (°C) *</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Temperatura (°C)</label>
                       <input 
                         type="number" 
                         step="0.1" 
-                        required
+                        disabled={Boolean(bloco.afericao1.registrado)}
                         placeholder="Ex: 174.0"
                         value={bloco.afericao1.temperatura}
                         onChange={(e) => updateAfericao(index, 'afericao1', 'temperatura', e.target.value)}
-                        className={`w-full px-2.5 py-1.5 text-xs font-bold border rounded-lg outline-none bg-white ${
+                        className={`w-full px-2.5 py-1.5 text-xs font-bold border rounded-lg outline-none bg-white disabled:bg-slate-100 ${
                           naoConforme1 ? 'border-rose-400 text-rose-800' : 'border-slate-300'
                         }`}
                       />
@@ -914,11 +994,12 @@ export default function OleoChecklistPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Status / Parecer *</label>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Status / Parecer</label>
                     <select 
+                      disabled={Boolean(bloco.afericao1.registrado)}
                       value={bloco.afericao1.status}
                       onChange={(e) => updateAfericao(index, 'afericao1', 'status', e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white font-semibold outline-none"
+                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white disabled:bg-slate-100 font-semibold outline-none"
                     >
                       <option value="Conforme">Conforme (≤ 180°C, sem odor estranho)</option>
                       <option value="Não Conforme">Não Conforme (&gt; 180°C ou fumaça densa)</option>
@@ -932,39 +1013,53 @@ export default function OleoChecklistPage() {
                       </label>
                       <input 
                         type="text" 
-                        required
+                        required={!bloco.afericao1.registrado}
+                        disabled={Boolean(bloco.afericao1.registrado)}
                         placeholder="Ex: Regulagem do termostato e resfriamento..."
                         value={bloco.afericao1.medidaCorretiva}
                         onChange={(e) => updateAfericao(index, 'afericao1', 'medidaCorretiva', e.target.value)}
-                        className="w-full px-2 py-1 text-xs border border-rose-300 rounded bg-white outline-none"
+                        className="w-full px-2 py-1 text-xs border border-rose-300 rounded bg-white disabled:bg-slate-100 outline-none"
                       />
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Responsável *</label>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Responsável</label>
                     <input 
                       type="text" 
-                      required
+                      disabled={Boolean(bloco.afericao1.registrado)}
                       readOnly={isManipulador}
                       placeholder="Nome do operador"
                       value={bloco.afericao1.responsavel}
                       onChange={(e) => updateAfericao(index, 'afericao1', 'responsavel', e.target.value)}
-                      className={`w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg ${isManipulador ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : 'bg-white'}`}
+                      className={`w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg ${isManipulador || bloco.afericao1.registrado ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : 'bg-white'}`}
                     />
                   </div>
 
                   <EvidenceUploader 
-                    label="Foto do Termômetro (1º Turno) *"
+                    label="Foto do Termômetro (1º Turno)"
                     currentPreview={bloco.afericao1.foto}
                     restauranteId={restauranteId}
                     categoria="oleo"
+                    disabled={Boolean(bloco.afericao1.registrado)}
                     onImageSelected={(foto) => updateAfericao(index, 'afericao1', 'foto', foto)}
                   />
                 </div>
 
                 {/* 2ª AFERIÇÃO: JANTAR / 2º TURNO */}
-                <div className={`p-4 rounded-xl border space-y-3 ${naoConforme2 ? 'bg-rose-50/20 border-rose-300' : 'bg-[#faf8f5] border-slate-200/70'}`}>
+                <div className={`p-4 rounded-xl border space-y-3 transition-all ${
+                  bloco.afericao2.registrado
+                    ? 'bg-slate-100/90 border-slate-300 opacity-85'
+                    : naoConforme2
+                    ? 'bg-rose-50/20 border-rose-300'
+                    : 'bg-[#faf8f5] border-slate-200/70'
+                }`}>
+                  {bloco.afericao2.registrado && (
+                    <div className="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold flex items-center gap-1.5">
+                      <CheckCircle2 size={13} className="shrink-0" />
+                      <span>Já registrado hoje por {bloco.afericao2.responsavel || 'Operador'} ({bloco.afericao2.hora || '--:--'})</span>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between text-xs font-bold text-slate-700">
                     <span className="flex items-center gap-1.5 text-[#b86e00]">
                       <Clock size={13} /> 2ª Aferição (Jantar / 2º Turno)
@@ -976,26 +1071,26 @@ export default function OleoChecklistPage() {
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Horário *</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Horário</label>
                       <input 
                         type="time" 
-                        required
+                        disabled={Boolean(bloco.afericao2.registrado)}
                         value={bloco.afericao2.hora}
                         onChange={(e) => updateAfericao(index, 'afericao2', 'hora', e.target.value)}
-                        className="w-full px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg outline-none bg-white text-slate-800"
+                        className="w-full px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg outline-none bg-white disabled:bg-slate-100 text-slate-800"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Temperatura (°C) *</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Temperatura (°C)</label>
                       <input 
                         type="number" 
                         step="0.1" 
-                        required
+                        disabled={Boolean(bloco.afericao2.registrado)}
                         placeholder="Ex: 176.0"
                         value={bloco.afericao2.temperatura}
                         onChange={(e) => updateAfericao(index, 'afericao2', 'temperatura', e.target.value)}
-                        className={`w-full px-2.5 py-1.5 text-xs font-bold border rounded-lg outline-none bg-white ${
+                        className={`w-full px-2.5 py-1.5 text-xs font-bold border rounded-lg outline-none bg-white disabled:bg-slate-100 ${
                           naoConforme2 ? 'border-rose-400 text-rose-800' : 'border-slate-300'
                         }`}
                       />
@@ -1003,11 +1098,12 @@ export default function OleoChecklistPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Status / Parecer *</label>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Status / Parecer</label>
                     <select 
+                      disabled={Boolean(bloco.afericao2.registrado)}
                       value={bloco.afericao2.status}
                       onChange={(e) => updateAfericao(index, 'afericao2', 'status', e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white font-semibold outline-none"
+                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white disabled:bg-slate-100 font-semibold outline-none"
                     >
                       <option value="Conforme">Conforme (≤ 180°C, sem odor estranho)</option>
                       <option value="Não Conforme">Não Conforme (&gt; 180°C ou fumaça densa)</option>
@@ -1021,32 +1117,35 @@ export default function OleoChecklistPage() {
                       </label>
                       <input 
                         type="text" 
-                        required
+                        required={!bloco.afericao2.registrado}
+                        disabled={Boolean(bloco.afericao2.registrado)}
                         placeholder="Ex: Filtragem imediata ou descarte antecipado..."
                         value={bloco.afericao2.medidaCorretiva}
                         onChange={(e) => updateAfericao(index, 'afericao2', 'medidaCorretiva', e.target.value)}
-                        className="w-full px-2 py-1 text-xs border border-rose-300 rounded bg-white outline-none"
+                        className="w-full px-2 py-1 text-xs border border-rose-300 rounded bg-white disabled:bg-slate-100 outline-none"
                       />
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Responsável *</label>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Responsável</label>
                     <input 
                       type="text" 
-                      required
+                      disabled={Boolean(bloco.afericao2.registrado)}
+                      readOnly={isManipulador}
                       placeholder="Nome do operador"
                       value={bloco.afericao2.responsavel}
                       onChange={(e) => updateAfericao(index, 'afericao2', 'responsavel', e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                      className={`w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg ${isManipulador || bloco.afericao2.registrado ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : 'bg-white'}`}
                     />
                   </div>
 
                   <EvidenceUploader 
-                    label="Foto do Termômetro (2º Turno) *"
+                    label="Foto do Termômetro (2º Turno)"
                     currentPreview={bloco.afericao2.foto}
                     restauranteId={restauranteId}
                     categoria="oleo"
+                    disabled={Boolean(bloco.afericao2.registrado)}
                     onImageSelected={(foto) => updateAfericao(index, 'afericao2', 'foto', foto)}
                   />
                 </div>

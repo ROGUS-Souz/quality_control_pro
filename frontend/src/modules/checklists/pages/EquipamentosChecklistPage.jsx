@@ -118,42 +118,110 @@ export default function EquipamentosChecklistPage() {
 
   useEffect(() => {
     let ativo = true;
+    const extrairHoraEMedida = (texto, horaFallback) => {
+      const m = String(texto || '').match(/^\[(\d{2}:\d{2})\]\s*(.*)$/);
+      if (m) return { hora: m[1], medida: m[2] || '' };
+      return { hora: horaFallback, medida: texto || '' };
+    };
+
     async function carregarEquipamentosUnidade() {
       if (!isValidUuid(restauranteId)) return;
+      const horaAgora = getHoraAtualHHMM();
+      const respPadrao = user?.name || '';
+      const hoje = getDataLocalYYYYMMDD();
+
+      let baseLista = null;
       try {
         const { data, error } = await supabase.rpc('obter_config_equipamentos_unidade', {
           p_restaurante_id: restauranteId,
         });
-        if (!ativo || error || !data?.frios || !Array.isArray(data.frios) || data.frios.length === 0) return;
-        const horaAgora = getHoraAtualHHMM();
-        const respPadrao = user?.name || '';
-        const lista = data.frios.map((cfg, idx) => ({
-          id: cfg.id || idx + 1,
-          nome: cfg.nome || '',
-          local: cfg.local || '',
-          tipo: cfg.tipo || 'Refrigerado',
-          temp1: '',
-          hora1: horaAgora,
-          responsavel1: respPadrao,
-          status1: 'Pendente',
-          medidaCorretiva1: '',
-          foto1: null,
-          temp2: '',
-          hora2: horaAgora,
-          responsavel2: respPadrao,
-          status2: 'Pendente',
-          medidaCorretiva2: '',
-          foto2: null,
-        }));
-        setEquipamentos(lista);
-        setQuantidade(lista.length);
+        if (!error && data?.frios && Array.isArray(data.frios) && data.frios.length > 0) {
+          baseLista = data.frios.map((cfg, idx) => ({
+            id: cfg.id || idx + 1,
+            nome: cfg.nome || '',
+            local: cfg.local || '',
+            tipo: cfg.tipo || 'Refrigerado',
+            temp1: '',
+            hora1: horaAgora,
+            responsavel1: respPadrao,
+            status1: 'Pendente',
+            medidaCorretiva1: '',
+            foto1: null,
+            registrado1: false,
+            temp2: '',
+            hora2: horaAgora,
+            responsavel2: respPadrao,
+            status2: 'Pendente',
+            medidaCorretiva2: '',
+            foto2: null,
+            registrado2: false,
+          }));
+        }
       } catch {
         // mantém padrão caso RPC ainda não exista
+      }
+
+      let registrosHoje = [];
+      try {
+        const { data: logsHoje } = await supabase
+          .from('afericoes_equipamentos')
+          .select('nome_equipamento, turno, temperatura, conforme, medida_corretiva, foto_url, responsavel, created_at')
+          .eq('restaurante_id', restauranteId)
+          .eq('tipo_equipamento', 'frio')
+          .eq('data', hoje)
+          .order('created_at', { ascending: true });
+        if (Array.isArray(logsHoje)) registrosHoje = logsHoje;
+      } catch {
+        // ignora falha de leitura de logs do dia
+      }
+
+      if (!ativo) return;
+
+      const aplicarRegistrosDoDia = (listaAtual) =>
+        listaAtual.map((eq) => {
+          const nomeNorm = String(eq.nome || '').trim().toLowerCase();
+          const regManha = registrosHoje.find(
+            (r) => String(r.nome_equipamento || '').trim().toLowerCase() === nomeNorm && r.turno === 'manha'
+          );
+          const regTarde = registrosHoje.find(
+            (r) => String(r.nome_equipamento || '').trim().toLowerCase() === nomeNorm && r.turno === 'tarde'
+          );
+
+          const next = { ...eq };
+          if (regManha) {
+            const { hora, medida } = extrairHoraEMedida(regManha.medida_corretiva, horaAgora);
+            next.temp1 = regManha.temperatura !== null && regManha.temperatura !== undefined ? String(regManha.temperatura) : '';
+            next.hora1 = hora;
+            next.responsavel1 = regManha.responsavel || respPadrao;
+            next.status1 = regManha.conforme ? 'Conforme' : 'Desvio Crítico';
+            next.medidaCorretiva1 = medida;
+            next.foto1 = regManha.foto_url || null;
+            next.registrado1 = true;
+          }
+          if (regTarde) {
+            const { hora, medida } = extrairHoraEMedida(regTarde.medida_corretiva, horaAgora);
+            next.temp2 = regTarde.temperatura !== null && regTarde.temperatura !== undefined ? String(regTarde.temperatura) : '';
+            next.hora2 = hora;
+            next.responsavel2 = regTarde.responsavel || respPadrao;
+            next.status2 = regTarde.conforme ? 'Conforme' : 'Desvio Crítico';
+            next.medidaCorretiva2 = medida;
+            next.foto2 = regTarde.foto_url || null;
+            next.registrado2 = true;
+          }
+          return next;
+        });
+
+      if (baseLista) {
+        const hidratada = aplicarRegistrosDoDia(baseLista);
+        setEquipamentos(hidratada);
+        setQuantidade(hidratada.length);
+      } else if (registrosHoje.length > 0) {
+        setEquipamentos((prev) => aplicarRegistrosDoDia(prev));
       }
     }
     carregarEquipamentosUnidade();
     return () => { ativo = false; };
-  }, [restauranteId]);
+  }, [restauranteId, user?.name]);
 
   const handleSalvarConfiguracaoUnidade = async () => {
     if (!canEditConfig || !isValidUuid(restauranteId)) return;
@@ -285,9 +353,10 @@ export default function EquipamentosChecklistPage() {
     }
 
     const registrosParaInserir = [];
+    const turnosSalvosAgora = [];
 
-    equipamentos.forEach((eq) => {
-      if (eq.nome && eq.temp1 !== '' && !isNaN(parseFloat(eq.temp1))) {
+    equipamentos.forEach((eq, idx) => {
+      if (!eq.registrado1 && eq.nome && eq.temp1 !== '' && !isNaN(parseFloat(eq.temp1))) {
         const notaHora1 = eq.hora1 ? `[${eq.hora1}] ` : '';
         registrosParaInserir.push({
           restaurante_id: restauranteId,
@@ -302,9 +371,10 @@ export default function EquipamentosChecklistPage() {
           foto_url: eq.foto1 || null,
           responsavel: sanitizeText(eq.responsavel1 || user?.name || 'Operador'),
         });
+        turnosSalvosAgora.push({ idx, turno: 1 });
       }
 
-      if (eq.nome && eq.temp2 !== '' && !isNaN(parseFloat(eq.temp2))) {
+      if (!eq.registrado2 && eq.nome && eq.temp2 !== '' && !isNaN(parseFloat(eq.temp2))) {
         const notaHora2 = eq.hora2 ? `[${eq.hora2}] ` : '';
         registrosParaInserir.push({
           restaurante_id: restauranteId,
@@ -319,12 +389,13 @@ export default function EquipamentosChecklistPage() {
           foto_url: eq.foto2 || null,
           responsavel: sanitizeText(eq.responsavel2 || user?.name || 'Operador'),
         });
+        turnosSalvosAgora.push({ idx, turno: 2 });
       }
     });
 
     try {
       if (registrosParaInserir.length === 0) {
-        throw new Error('Preencha ao menos um equipamento com temperatura válida.');
+        throw new Error('Preencha ao menos um turno pendente com temperatura válida (turnos já salvos hoje ficam bloqueados).');
       }
 
       const { error } = await supabase.from('afericoes_equipamentos').insert(registrosParaInserir);
@@ -332,6 +403,18 @@ export default function EquipamentosChecklistPage() {
       if (error) {
         throw new Error(`Falha ao gravar aferições no banco de dados: ${error.message}`);
       }
+
+      setEquipamentos((prev) =>
+        prev.map((eq, idx) => {
+          const salvou1 = turnosSalvosAgora.some((t) => t.idx === idx && t.turno === 1);
+          const salvou2 = turnosSalvosAgora.some((t) => t.idx === idx && t.turno === 2);
+          return {
+            ...eq,
+            registrado1: eq.registrado1 || salvou1,
+            registrado2: eq.registrado2 || salvou2,
+          };
+        })
+      );
 
       setIsSaving(false);
       const okMsg = `${registrosParaInserir.length} aferição(ões) sanitária(s) gravada(s) com sucesso com carimbo de tempo oficial.`;
@@ -504,17 +587,31 @@ export default function EquipamentosChecklistPage() {
               {/* Grid das 2 Aferições do Turno */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* 1ª AFERIÇÃO (MANHÃ) */}
-                <div className={`p-4 rounded-2xl border space-y-3 ${alerta1 ? 'bg-rose-50/20 border-rose-200' : 'bg-[#faf8f5] border-slate-200/80'}`}>
-                  <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                <div className={`p-4 rounded-2xl border space-y-3 transition-opacity ${
+                  item.registrado1
+                    ? 'bg-slate-100/90 border-slate-300/80 opacity-85'
+                    : alerta1
+                    ? 'bg-rose-50/20 border-rose-200'
+                    : 'bg-[#faf8f5] border-slate-200/80'
+                }`}>
+                  <div className="flex items-center justify-between gap-2 flex-wrap text-xs font-bold text-slate-700">
                     <span className="flex items-center gap-1.5 text-[#b86e00]">
                       <Clock size={14} /> 1ª Aferição (Abertura / Manhã)
                     </span>
-                    <input 
-                      type="time" 
-                      value={item.hora1} 
-                      onChange={(e) => updateEquipamento(index, 'hora1', e.target.value)}
-                      className="touch-target bg-transparent text-xs font-bold text-slate-600 outline-none px-1" 
-                    />
+                    <div className="flex items-center gap-2">
+                      {item.registrado1 && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold">
+                          <CheckCircle2 size={11} /> Já registrado hoje por {item.responsavel1 || 'equipe'}
+                        </span>
+                      )}
+                      <input 
+                        type="time" 
+                        disabled={Boolean(item.registrado1)}
+                        value={item.hora1} 
+                        onChange={(e) => updateEquipamento(index, 'hora1', e.target.value)}
+                        className="touch-target bg-transparent text-xs font-bold text-slate-600 outline-none px-1 disabled:cursor-not-allowed" 
+                      />
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -523,15 +620,16 @@ export default function EquipamentosChecklistPage() {
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
+                          disabled={Boolean(item.registrado1)}
                           onClick={() => {
                             const atual = String(item.temp1 || '');
                             const invertida = atual.startsWith('-') ? atual.slice(1) : atual ? `-${atual}` : '-';
                             updateEquipamento(index, 'temp1', invertida);
                           }}
-                          className={`px-2.5 py-2 rounded-xl border text-xs font-black cursor-pointer shrink-0 ${
+                          className={`px-2.5 py-2 rounded-xl border text-xs font-black shrink-0 disabled:opacity-50 disabled:cursor-not-allowed ${
                             String(item.temp1 || '').startsWith('-')
                               ? 'bg-blue-600 text-white border-blue-700'
-                              : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
+                              : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300 cursor-pointer'
                           }`}
                           title="Alternar negativo / positivo (+/-)"
                         >
@@ -541,13 +639,14 @@ export default function EquipamentosChecklistPage() {
                           <input 
                             type="text"
                             inputMode="decimal"
+                            disabled={Boolean(item.registrado1)}
                             placeholder={item.tipo === 'Congelado' ? 'Ex: -18.5' : 'Ex: 3.5'}
                             value={item.temp1}
                             onChange={(e) => {
                               updateEquipamento(index, 'temp1', sanitizarTempInput(e.target.value));
                             }}
-                            className={`touch-target w-full pl-3 pr-8 py-2 text-sm font-black border rounded-xl outline-none bg-white ${
-                              alerta1 ? 'border-rose-400 text-rose-800' : 'border-slate-300'
+                            className={`touch-target w-full pl-3 pr-8 py-2 text-sm font-black border rounded-xl outline-none disabled:bg-slate-200/70 disabled:text-slate-600 disabled:cursor-not-allowed ${
+                              alerta1 ? 'border-rose-400 text-rose-800 bg-white' : 'border-slate-300 bg-white'
                             }`}
                           />
                           <span className="absolute right-2.5 top-2.5 text-xs text-slate-400 font-bold">°C</span>
@@ -557,16 +656,19 @@ export default function EquipamentosChecklistPage() {
 
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Responsável {item.temp1 ? '*' : ''}
+                        Responsável {item.temp1 && !item.registrado1 ? '*' : ''}
                       </label>
                       <input 
                         type="text" 
-                        required={Boolean(item.temp1)}
-                        readOnly={isManipulador}
+                        required={Boolean(item.temp1) && !item.registrado1}
+                        disabled={Boolean(item.registrado1)}
+                        readOnly={isManipulador || Boolean(item.registrado1)}
                         placeholder="Nome do operador"
                         value={item.responsavel1}
                         onChange={(e) => updateEquipamento(index, 'responsavel1', e.target.value)}
-                        className={`touch-target w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-medium ${isManipulador ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : 'bg-white'}`}
+                        className={`touch-target w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-medium ${
+                          isManipulador || item.registrado1 ? 'bg-slate-200/70 text-slate-600 cursor-not-allowed' : 'bg-white'
+                        }`}
                       />
                     </div>
                   </div>
@@ -574,16 +676,17 @@ export default function EquipamentosChecklistPage() {
                   {/* Medida Corretiva se Desvio */}
                   <div className="space-y-1">
                     <label className={`block text-[11px] font-bold ${alerta1 ? 'text-rose-800' : 'text-slate-700'}`}>
-                      Medida Corretiva {alerta1 ? '(Obrigatória para Desvio *)' : '(Opcional)'}
+                      Medida Corretiva {alerta1 && !item.registrado1 ? '(Obrigatória para Desvio *)' : '(Opcional)'}
                     </label>
                     <input 
                       type="text"
-                      required={alerta1}
+                      required={alerta1 && !item.registrado1}
+                      disabled={Boolean(item.registrado1)}
                       placeholder={alerta1 ? "Ação imediata: termostato ajustado, produtos remanejados..." : "Observações adicionais..."}
                       value={item.medidaCorretiva1}
                       onChange={(e) => updateEquipamento(index, 'medidaCorretiva1', e.target.value)}
-                      className={`touch-target w-full text-xs px-3 py-2 border rounded-xl outline-none bg-white font-medium ${
-                        alerta1 ? 'border-rose-300 focus:ring-2 focus:ring-rose-200' : 'border-slate-200 focus:border-[#ff9d0a]'
+                      className={`touch-target w-full text-xs px-3 py-2 border rounded-xl outline-none font-medium disabled:bg-slate-200/70 disabled:text-slate-600 disabled:cursor-not-allowed ${
+                        alerta1 ? 'border-rose-300 bg-white focus:ring-2 focus:ring-rose-200' : 'border-slate-200 bg-white focus:border-[#ff9d0a]'
                       }`}
                     />
                   </div>
@@ -594,22 +697,37 @@ export default function EquipamentosChecklistPage() {
                     currentPreview={item.foto1}
                     restauranteId={user?.restaurantId || activeRestaurant?.id}
                     categoria="frio-manha"
+                    disabled={Boolean(item.registrado1)}
                     onImageSelected={(url) => updateEquipamento(index, 'foto1', url)}
                   />
                 </div>
 
                 {/* 2ª AFERIÇÃO (TARDE) */}
-                <div className={`p-4 rounded-2xl border space-y-3 ${alerta2 ? 'bg-rose-50/20 border-rose-200' : 'bg-[#faf8f5] border-slate-200/80'}`}>
-                  <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                <div className={`p-4 rounded-2xl border space-y-3 transition-opacity ${
+                  item.registrado2
+                    ? 'bg-slate-100/90 border-slate-300/80 opacity-85'
+                    : alerta2
+                    ? 'bg-rose-50/20 border-rose-200'
+                    : 'bg-[#faf8f5] border-slate-200/80'
+                }`}>
+                  <div className="flex items-center justify-between gap-2 flex-wrap text-xs font-bold text-slate-700">
                     <span className="flex items-center gap-1.5 text-[#b86e00]">
                       <Clock size={14} /> 2ª Aferição (Fechamento / Tarde)
                     </span>
-                    <input 
-                      type="time" 
-                      value={item.hora2} 
-                      onChange={(e) => updateEquipamento(index, 'hora2', e.target.value)}
-                      className="touch-target bg-transparent text-xs font-bold text-slate-600 outline-none px-1" 
-                    />
+                    <div className="flex items-center gap-2">
+                      {item.registrado2 && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold">
+                          <CheckCircle2 size={11} /> Já registrado hoje por {item.responsavel2 || 'equipe'}
+                        </span>
+                      )}
+                      <input 
+                        type="time" 
+                        disabled={Boolean(item.registrado2)}
+                        value={item.hora2} 
+                        onChange={(e) => updateEquipamento(index, 'hora2', e.target.value)}
+                        className="touch-target bg-transparent text-xs font-bold text-slate-600 outline-none px-1 disabled:cursor-not-allowed" 
+                      />
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -618,15 +736,16 @@ export default function EquipamentosChecklistPage() {
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
+                          disabled={Boolean(item.registrado2)}
                           onClick={() => {
                             const atual = String(item.temp2 || '');
                             const invertida = atual.startsWith('-') ? atual.slice(1) : atual ? `-${atual}` : '-';
                             updateEquipamento(index, 'temp2', invertida);
                           }}
-                          className={`px-2.5 py-2 rounded-xl border text-xs font-black cursor-pointer shrink-0 ${
+                          className={`px-2.5 py-2 rounded-xl border text-xs font-black shrink-0 disabled:opacity-50 disabled:cursor-not-allowed ${
                             String(item.temp2 || '').startsWith('-')
                               ? 'bg-blue-600 text-white border-blue-700'
-                              : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
+                              : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300 cursor-pointer'
                           }`}
                           title="Alternar negativo / positivo (+/-)"
                         >
@@ -636,13 +755,14 @@ export default function EquipamentosChecklistPage() {
                           <input 
                             type="text"
                             inputMode="decimal"
+                            disabled={Boolean(item.registrado2)}
                             placeholder={item.tipo === 'Congelado' ? 'Ex: -18.5' : 'Ex: 3.8'}
                             value={item.temp2}
                             onChange={(e) => {
                               updateEquipamento(index, 'temp2', sanitizarTempInput(e.target.value));
                             }}
-                            className={`touch-target w-full pl-3 pr-8 py-2 text-sm font-black border rounded-xl outline-none bg-white ${
-                              alerta2 ? 'border-rose-400 text-rose-800' : 'border-slate-300'
+                            className={`touch-target w-full pl-3 pr-8 py-2 text-sm font-black border rounded-xl outline-none disabled:bg-slate-200/70 disabled:text-slate-600 disabled:cursor-not-allowed ${
+                              alerta2 ? 'border-rose-400 text-rose-800 bg-white' : 'border-slate-300 bg-white'
                             }`}
                           />
                           <span className="absolute right-2.5 top-2.5 text-xs text-slate-400 font-bold">°C</span>
@@ -652,32 +772,36 @@ export default function EquipamentosChecklistPage() {
 
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Responsável {item.temp2 ? '*' : ''}
+                        Responsável {item.temp2 && !item.registrado2 ? '*' : ''}
                       </label>
                       <input 
                         type="text" 
-                        required={Boolean(item.temp2)}
-                        readOnly={isManipulador}
+                        required={Boolean(item.temp2) && !item.registrado2}
+                        disabled={Boolean(item.registrado2)}
+                        readOnly={isManipulador || Boolean(item.registrado2)}
                         placeholder="Nome do operador"
                         value={item.responsavel2}
                         onChange={(e) => updateEquipamento(index, 'responsavel2', e.target.value)}
-                        className={`touch-target w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-medium ${isManipulador ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : 'bg-white'}`}
+                        className={`touch-target w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-medium ${
+                          isManipulador || item.registrado2 ? 'bg-slate-200/70 text-slate-600 cursor-not-allowed' : 'bg-white'
+                        }`}
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1">
                     <label className={`block text-[11px] font-bold ${alerta2 ? 'text-rose-800' : 'text-slate-700'}`}>
-                      Medida Corretiva {alerta2 ? '(Obrigatória para Desvio *)' : '(Opcional)'}
+                      Medida Corretiva {alerta2 && !item.registrado2 ? '(Obrigatória para Desvio *)' : '(Opcional)'}
                     </label>
                     <input 
                       type="text"
-                      required={alerta2}
+                      required={alerta2 && !item.registrado2}
+                      disabled={Boolean(item.registrado2)}
                       placeholder={alerta2 ? "Ação imediata: suporte técnico notificado..." : "Observações adicionais..."}
                       value={item.medidaCorretiva2}
                       onChange={(e) => updateEquipamento(index, 'medidaCorretiva2', e.target.value)}
-                      className={`touch-target w-full text-xs px-3 py-2 border rounded-xl outline-none bg-white font-medium ${
-                        alerta2 ? 'border-rose-300 focus:ring-2 focus:ring-rose-200' : 'border-slate-200 focus:border-[#ff9d0a]'
+                      className={`touch-target w-full text-xs px-3 py-2 border rounded-xl outline-none font-medium disabled:bg-slate-200/70 disabled:text-slate-600 disabled:cursor-not-allowed ${
+                        alerta2 ? 'border-rose-300 bg-white focus:ring-2 focus:ring-rose-200' : 'border-slate-200 bg-white focus:border-[#ff9d0a]'
                       }`}
                     />
                   </div>
@@ -688,6 +812,7 @@ export default function EquipamentosChecklistPage() {
                     currentPreview={item.foto2}
                     restauranteId={user?.restaurantId || activeRestaurant?.id}
                     categoria="frio-tarde"
+                    disabled={Boolean(item.registrado2)}
                     onImageSelected={(url) => updateEquipamento(index, 'foto2', url)}
                   />
                 </div>

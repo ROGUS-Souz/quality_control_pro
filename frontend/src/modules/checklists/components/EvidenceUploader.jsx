@@ -14,6 +14,7 @@ export default function EvidenceUploader({
   currentPreview = null,
   restauranteId = null,
   categoria = 'geral',
+  disabled = false,
 }) {
   const fileInputRef = useRef(null);
   const { compressImage, isCompressing, revokeUrl } = useImageCompressor();
@@ -111,19 +112,27 @@ export default function EvidenceUploader({
 
       {currentPreview ? (
         <div className="relative inline-block border-2 border-emerald-400 rounded-2xl overflow-hidden shadow-xs bg-slate-900 group">
-          <img src={currentPreview} alt="Evidência Sanitária" className="w-40 h-32 object-cover" />
-          <button
-            type="button"
-            onClick={handleRemove}
-            aria-label="Remover foto da evidência"
-            className="touch-target absolute top-1.5 right-1.5 w-8 h-8 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white rounded-full transition-all shadow-md cursor-pointer"
-            title="Remover foto"
-          >
-            <X size={16} />
-          </button>
+          <a href={currentPreview} target="_blank" rel="noopener noreferrer" title="Abrir foto em tamanho real">
+            <img src={currentPreview} alt="Evidência Sanitária" className="w-40 h-32 object-cover" />
+          </a>
+          {!disabled && (
+            <button
+              type="button"
+              onClick={handleRemove}
+              aria-label="Remover foto da evidência"
+              className="touch-target absolute top-1.5 right-1.5 w-8 h-8 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white rounded-full transition-all shadow-md cursor-pointer"
+              title="Remover foto"
+            >
+              <X size={16} />
+            </button>
+          )}
           <div className="absolute bottom-0 inset-x-0 bg-slate-950/85 backdrop-blur-xs text-[10px] text-emerald-300 py-1 px-2 flex items-center justify-center gap-1 font-bold">
-            <CheckCircle size={12} /> Evidência Registrada
+            <CheckCircle size={12} /> {disabled ? 'Evidência Salva Hoje' : 'Evidência Registrada'}
           </div>
+        </div>
+      ) : disabled ? (
+        <div className="p-3 rounded-xl border border-slate-200 bg-slate-100 text-[11px] font-semibold text-slate-500 italic">
+          Aferição já concluída hoje (sem foto anexada).
         </div>
       ) : (
         <div className="w-full">

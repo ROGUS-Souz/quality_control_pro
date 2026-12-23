@@ -42,6 +42,8 @@ export default function RelatoriosPage() {
     equipamentos: [],
     buffet: [],
     oleo: [],
+    hortifruti: [],
+    recebimentos: [],
     descartes: [],
   });
   const [relatoriosGerados, setRelatoriosGerados] = useState([]);
@@ -52,6 +54,8 @@ export default function RelatoriosPage() {
     equipamentos: 'Histórico de Aferições de Equipamentos Térmicos (2x ao dia)',
     oleo: 'Controle de Frituras & Descarte Ecológico de Óleo',
     buffet: 'Exposição de Alimentos (Buffet / Pista)',
+    hortifruti: 'Higienização & Sanitização de Hortifrúti',
+    recebimentos: 'Controle de Recebimento de Mercadorias',
     descartes: 'Planilha de Descarte & Perdas',
   };
 
@@ -62,7 +66,7 @@ export default function RelatoriosPage() {
       const inicioLocalISO = new Date(`${dataInicio}T00:00:00`).toISOString();
       const fimLocalISO = new Date(`${dataFim}T23:59:59.999`).toISOString();
 
-      const [eqRes, bufRes, oleoRes, descRes] = await Promise.all([
+      const [eqRes, bufRes, oleoRes, hortiRes, recRes, descRes] = await Promise.all([
         supabase
           .from('afericoes_equipamentos')
           .select('*')
@@ -85,6 +89,20 @@ export default function RelatoriosPage() {
           .lte('created_at', fimLocalISO)
           .order('created_at', { ascending: false }),
         supabase
+          .from('higienizacao_hortifruti')
+          .select('*')
+          .eq('restaurante_id', restauranteId)
+          .gte('created_at', inicioLocalISO)
+          .lte('created_at', fimLocalISO)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('recebimentos_mercadorias')
+          .select('*')
+          .eq('restaurante_id', restauranteId)
+          .gte('created_at', inicioLocalISO)
+          .lte('created_at', fimLocalISO)
+          .order('created_at', { ascending: false }),
+        supabase
           .from('descartes_perdas')
           .select('*')
           .eq('restaurante_id', restauranteId)
@@ -97,6 +115,8 @@ export default function RelatoriosPage() {
         equipamentos: eqRes.data || [],
         buffet: bufRes.data || [],
         oleo: oleoRes.data || [],
+        hortifruti: hortiRes.data || [],
+        recebimentos: recRes.data || [],
         descartes: descRes.data || [],
       });
     } catch (err) {
@@ -113,7 +133,7 @@ export default function RelatoriosPage() {
   const handleBaixarRelatorio = (rel) => {
     const unidade = activeRestaurant?.name || activeRestaurant?.nome || 'Unidade Operacional';
     const cnpj = activeRestaurant?.cnpj || '-';
-    const { equipamentos, buffet, oleo, descartes } = dadosLivro;
+    const { equipamentos, buffet, oleo, hortifruti = [], recebimentos = [], descartes } = dadosLivro;
 
     const linhasEq = equipamentos
       .map(
@@ -136,6 +156,20 @@ export default function RelatoriosPage() {
       )
       .join('');
 
+    const linhasHorti = hortifruti
+      .map(
+        (r) =>
+          `<tr><td>${r.data}</td><td>${r.nome_alimento}</td><td>${r.hora_inicio || '-'} - ${r.hora_termino || '-'}</td><td>${r.principio_ativo || '-'} (${r.concentracao_ppm || '-'})</td><td>${r.status_medida || '-'}</td><td>${r.foto_url ? `<a href="${r.foto_url}" target="_blank"><img src="${r.foto_url}" style="max-width:72px;max-height:54px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;" /></a>` : '-'}</td><td>${r.responsavel_solucao || '-'}</td></tr>`
+      )
+      .join('');
+
+    const linhasRec = recebimentos
+      .map(
+        (r) =>
+          `<tr><td>${r.data}</td><td>${r.produto} (Lote: ${r.lote || '-'})</td><td>${r.fornecedor || '-'}</td><td>${r.sif || '-'}</td><td>${r.temperatura ?? '-'}°C</td><td>${r.status_conformidade || '-'}</td><td>${r.foto_url ? `<a href="${r.foto_url}" target="_blank"><img src="${r.foto_url}" style="max-width:72px;max-height:54px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;" /></a>` : '-'}</td><td>${r.responsavel || '-'}</td></tr>`
+      )
+      .join('');
+
     const linhasDesc = descartes
       .map(
         (r) =>
@@ -154,6 +188,14 @@ export default function RelatoriosPage() {
     }${
       tipoRelatorio === 'livro_completo' || tipoRelatorio === 'oleo'
         ? `<h2>Óleo de Fritura (${oleo.length})</h2><table><tr><th>Data</th><th>Turno</th><th>Fritadeira</th><th>Temp.</th><th>Ação</th><th>Descarte</th><th>Foto</th><th>Responsável</th></tr>${linhasOleo || '<tr><td colspan="8">Sem registros no período.</td></tr>'}</table>`
+        : ''
+    }${
+      tipoRelatorio === 'livro_completo' || tipoRelatorio === 'hortifruti'
+        ? `<h2>Higienização de Hortifrúti (${hortifruti.length})</h2><table><tr><th>Data</th><th>Alimento</th><th>Horário</th><th>Solução</th><th>Status</th><th>Foto</th><th>Responsável</th></tr>${linhasHorti || '<tr><td colspan="7">Sem registros no período.</td></tr>'}</table>`
+        : ''
+    }${
+      tipoRelatorio === 'livro_completo' || tipoRelatorio === 'recebimentos'
+        ? `<h2>Controle de Recebimento de Mercadorias (${recebimentos.length})</h2><table><tr><th>Data</th><th>Produto / Lote</th><th>Fornecedor</th><th>SIF</th><th>Temp.</th><th>Status</th><th>Foto</th><th>Responsável</th></tr>${linhasRec || '<tr><td colspan="8">Sem registros no período.</td></tr>'}</table>`
         : ''
     }${
       tipoRelatorio === 'livro_completo' || tipoRelatorio === 'descartes'
@@ -179,6 +221,8 @@ export default function RelatoriosPage() {
       dadosLivro.equipamentos.length +
       dadosLivro.buffet.length +
       dadosLivro.oleo.length +
+      (dadosLivro.hortifruti || []).length +
+      (dadosLivro.recebimentos || []).length +
       dadosLivro.descartes.length;
     const novo = {
       id: Date.now(),
@@ -197,6 +241,8 @@ export default function RelatoriosPage() {
     dadosLivro.equipamentos.length +
     dadosLivro.buffet.length +
     dadosLivro.oleo.length +
+    (dadosLivro.hortifruti || []).length +
+    (dadosLivro.recebimentos || []).length +
     dadosLivro.descartes.length;
 
   return (
@@ -244,6 +290,8 @@ export default function RelatoriosPage() {
               <option value="equipamentos">Aferições de Equipamentos Frios (2x ao dia)</option>
               <option value="buffet">Exposição de Alimentos (Buffet)</option>
               <option value="oleo">Temperatura & Descarte de Óleo</option>
+              <option value="hortifruti">Higienização de Hortifrúti</option>
+              <option value="recebimentos">Controle de Recebimento de Mercadorias</option>
               <option value="descartes">Descartes & Perdas</option>
             </select>
           </div>
@@ -417,6 +465,62 @@ export default function RelatoriosPage() {
                       </div>
                       <div className="text-[11px] text-slate-500">
                         {r.acao_tomada || '-'} • {r.responsavel || '-'} • {r.data}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {(dadosLivro.hortifruti || []).length > 0 && (
+              <div className="space-y-2">
+                <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                  <ShieldCheck size={14} className="text-emerald-600" /> Higienização de Hortifrúti ({dadosLivro.hortifruti.length})
+                </div>
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                  {dadosLivro.hortifruti.map((r) => (
+                    <div key={r.id} className="p-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
+                      <div className="flex items-center gap-2.5">
+                        {r.foto_url && (
+                          <a href={r.foto_url} target="_blank" rel="noopener noreferrer" title="Abrir foto da higienização">
+                            <img src={r.foto_url} alt={r.nome_alimento} className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" />
+                          </a>
+                        )}
+                        <div>
+                          <strong>{r.nome_alimento}</strong> ({r.hora_inicio || '-'} – {r.hora_termino || '-'}) —{' '}
+                          <span className="font-semibold text-emerald-800">{r.status_medida || 'Conforme'}</span>
+                        </div>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {r.responsavel_solucao || '-'} • {r.data}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {(dadosLivro.recebimentos || []).length > 0 && (
+              <div className="space-y-2">
+                <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                  <ShieldCheck size={14} className="text-blue-600" /> Controle de Recebimento ({dadosLivro.recebimentos.length})
+                </div>
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                  {dadosLivro.recebimentos.map((r) => (
+                    <div key={r.id} className="p-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
+                      <div className="flex items-center gap-2.5">
+                        {r.foto_url && (
+                          <a href={r.foto_url} target="_blank" rel="noopener noreferrer" title="Abrir foto do recebimento">
+                            <img src={r.foto_url} alt={r.produto} className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" />
+                          </a>
+                        )}
+                        <div>
+                          <strong>{r.produto}</strong> ({r.fornecedor}) —{' '}
+                          <span className="font-mono font-bold text-blue-800">{r.temperatura ?? '-'}°C</span> • Lote {r.lote}
+                        </div>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {r.status_conformidade} • {r.responsavel || '-'} • {r.data}
                       </div>
                     </div>
                   ))}
