@@ -14,7 +14,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { supabase } from '../../../services/supabase';
 import { Link } from 'react-router-dom';
-import { getDataLocalYYYYMMDD, isValidUuid, sanitizeText } from '../../../utils/security';
+import { assinarFotosEvidencia, getDataLocalYYYYMMDD, isValidUuid, sanitizeText } from '../../../utils/security';
 
 const getHoraAtualHHMM = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -170,7 +170,7 @@ export default function EquipamentosChecklistPage() {
           .eq('tipo_equipamento', 'frio')
           .eq('data', hoje)
           .order('created_at', { ascending: true });
-        if (Array.isArray(logsHoje)) registrosHoje = logsHoje;
+        if (Array.isArray(logsHoje)) registrosHoje = await assinarFotosEvidencia(logsHoje);
       } catch {
         // ignora falha de leitura de logs do dia
       }

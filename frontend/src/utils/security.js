@@ -188,6 +188,55 @@ export async function uploadSanitaryEvidence(file, restauranteId, categoria = 'g
   };
 }
 
+const EVIDENCE_BUCKET = 'evidencias-sanitarias';
+
+/**
+ * Extrai o caminho do objeto no bucket de evidências a partir de um valor salvo
+ * (aceita caminho puro ou URL assinada/pública antiga, que expira em 24h).
+ */
+export function extrairPathEvidencia(valor) {
+  if (!valor || typeof valor !== 'string') return null;
+  if (valor.startsWith('blob:') || valor.startsWith('data:')) return null;
+  const m = valor.match(/\/object\/(?:sign|public|authenticated)\/evidencias-sanitarias\/([^?#]+)/);
+  if (m) {
+    try {
+      return decodeURIComponent(m[1]);
+    } catch {
+      return m[1];
+    }
+  }
+  if (/^https?:\/\//i.test(valor)) return null;
+  return valor.replace(/^\/+/, '');
+}
+
+/**
+ * Renova as URLs assinadas das fotos de evidência de uma lista de registros.
+ * Evita imagens quebradas no Livro Sanitário depois que a URL original expira.
+ */
+export async function assinarFotosEvidencia(rows, campo = 'foto_url', ttlSegundos = 60 * 60 * 24) {
+  if (!Array.isArray(rows) || rows.length === 0) return Array.isArray(rows) ? rows : [];
+  const paths = [...new Set(rows.map((r) => extrairPathEvidencia(r?.[campo])).filter(Boolean))];
+  if (paths.length === 0) return rows;
+  try {
+    const mapa = new Map();
+    for (let i = 0; i < paths.length; i += 100) {
+      const lote = paths.slice(i, i + 100);
+      const { data, error } = await supabase.storage.from(EVIDENCE_BUCKET).createSignedUrls(lote, ttlSegundos);
+      if (error || !Array.isArray(data)) continue;
+      data.forEach((d) => {
+        if (d?.signedUrl && !d.error && d.path) mapa.set(d.path, d.signedUrl);
+      });
+    }
+    return rows.map((r) => {
+      const p = extrairPathEvidencia(r?.[campo]);
+      return p && mapa.has(p) ? { ...r, [campo]: mapa.get(p) } : r;
+    });
+  } catch (err) {
+    console.error('Falha ao renovar URLs das evidências:', err);
+    return rows;
+  }
+}
+
 const ALLOWED_DOCUMENT_MIMES = new Set([
   'application/pdf',
   'application/msword',

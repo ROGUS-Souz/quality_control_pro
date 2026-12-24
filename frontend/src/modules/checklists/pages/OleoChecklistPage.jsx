@@ -27,7 +27,7 @@ import EvidenceUploader from '../components/EvidenceUploader';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { supabase } from '../../../services/supabase';
-import { getDataLocalYYYYMMDD, isValidUuid, sanitizeText, uploadDocumentFile } from '../../../utils/security';
+import { assinarFotosEvidencia, getDataLocalYYYYMMDD, isValidUuid, sanitizeText, uploadDocumentFile } from '../../../utils/security';
 
 const getHoraAtualHHMM = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -264,7 +264,8 @@ export default function OleoChecklistPage() {
 
         const horaAgora = getHoraAtualHHMM();
         const respPadrao = user?.name || '';
-        const registrosHoje = Array.isArray(oleoRes?.data) ? oleoRes.data : [];
+        const registrosHoje = await assinarFotosEvidencia(Array.isArray(oleoRes?.data) ? oleoRes.data : []);
+        if (!ativo) return;
 
         const aplicarRegistrosHoje = (lista) =>
           lista.map((b) => {

@@ -13,7 +13,7 @@ import {
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { supabase } from '../../../services/supabase';
-import { getDataLocalYYYYMMDD, isValidUuid } from '../../../utils/security';
+import { assinarFotosEvidencia, getDataLocalYYYYMMDD, isValidUuid } from '../../../utils/security';
 
 const MEDIDAS_BUFFET_MAP = {
   '1': '1 - Descartar',
@@ -111,12 +111,21 @@ export default function RelatoriosPage() {
           .order('created_at', { ascending: false }),
       ]);
 
+      const ttlRelatorio = 60 * 60 * 24 * 7;
+      const [eqFotos, bufFotos, oleoFotos, hortiFotos, recFotos] = await Promise.all([
+        assinarFotosEvidencia(eqRes.data || [], 'foto_url', ttlRelatorio),
+        assinarFotosEvidencia(bufRes.data || [], 'foto_url', ttlRelatorio),
+        assinarFotosEvidencia(oleoRes.data || [], 'foto_url', ttlRelatorio),
+        assinarFotosEvidencia(hortiRes.data || [], 'foto_url', ttlRelatorio),
+        assinarFotosEvidencia(recRes.data || [], 'foto_url', ttlRelatorio),
+      ]);
+
       setDadosLivro({
-        equipamentos: eqRes.data || [],
-        buffet: bufRes.data || [],
-        oleo: oleoRes.data || [],
-        hortifruti: hortiRes.data || [],
-        recebimentos: recRes.data || [],
+        equipamentos: eqFotos,
+        buffet: bufFotos,
+        oleo: oleoFotos,
+        hortifruti: hortiFotos,
+        recebimentos: recFotos,
         descartes: descRes.data || [],
       });
     } catch (err) {

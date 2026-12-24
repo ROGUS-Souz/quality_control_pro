@@ -33,7 +33,7 @@ import {
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { supabase } from '../../../services/supabase';
-import { getDataLocalYYYYMMDD, isValidUuid, sanitizeText } from '../../../utils/security';
+import { assinarFotosEvidencia, getDataLocalYYYYMMDD, isValidUuid, sanitizeText } from '../../../utils/security';
 import EvidenceUploader from '../../checklists/components/EvidenceUploader';
 
 export default function EstoquePage({ defaultTab = null }) {
@@ -99,8 +99,10 @@ export default function EstoquePage({ defaultTab = null }) {
           .order('created_at', { ascending: false })
           .limit(100);
         if (!ativo || error || !Array.isArray(data)) return;
+        const dataComFotos = await assinarFotosEvidencia(data);
+        if (!ativo) return;
         setRecebimentos(
-          data.map((r) => ({
+          dataComFotos.map((r) => ({
             id: r.id,
             dataRecebimento: r.data,
             produto: r.produto,
